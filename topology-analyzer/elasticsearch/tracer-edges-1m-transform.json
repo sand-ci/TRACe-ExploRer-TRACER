@@ -1,0 +1,94 @@
+{
+  "source": {
+    "index": ["tracer-edge-observations"],
+    "query": {
+      "term": {
+        "adjacency": "observed"
+      }
+    }
+  },
+  "dest": {
+    "index": "tracer-edges-1m"
+  },
+  "frequency": "1m",
+  "sync": {
+    "time": {
+      "field": "@timestamp",
+      "delay": "60s"
+    }
+  },
+  "pivot": {
+    "group_by": {
+      "minute": {
+        "date_histogram": {
+          "field": "@timestamp",
+          "fixed_interval": "1m"
+        }
+      },
+      "from_ip": {
+        "terms": {
+          "field": "from_ip"
+        }
+      },
+      "to_ip": {
+        "terms": {
+          "field": "to_ip"
+        }
+      },
+      "ipv6": {
+        "terms": {
+          "field": "ipv6"
+        }
+      }
+    },
+    "aggregations": {
+      "observations": {
+        "value_count": {
+          "field": "source_trace_id"
+        }
+      },
+      "unique_routes": {
+        "cardinality": {
+          "field": "canonical_route_id",
+          "precision_threshold": 40000
+        }
+      },
+      "unique_sources": {
+        "cardinality": {
+          "field": "src",
+          "precision_threshold": 40000
+        }
+      },
+      "unique_destinations": {
+        "cardinality": {
+          "field": "dest",
+          "precision_threshold": 40000
+        }
+      },
+      "rtt_to_min": {
+        "min": {
+          "field": "to_rtt_ms"
+        }
+      },
+      "rtt_to_avg": {
+        "avg": {
+          "field": "to_rtt_ms"
+        }
+      },
+      "rtt_to_max": {
+        "max": {
+          "field": "to_rtt_ms"
+        }
+      }
+    }
+  },
+  "retention_policy": {
+    "time": {
+      "field": "minute",
+      "max_age": "90d"
+    }
+  },
+  "_meta": {
+    "description": "TRACER 1-minute observed edge rollup"
+  }
+}

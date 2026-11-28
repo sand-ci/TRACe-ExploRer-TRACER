@@ -1,0 +1,25 @@
+{
+  "index_patterns": ["tracer-edges-1m*"],
+  "priority": 500,
+  "_meta": {
+    "description": "TRACER 1-minute observed edge rollups"
+  },
+  "template": {
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "minute": {"type": "date"},
+        "from_ip": {"type": "ip"},
+        "to_ip": {"type": "ip"},
+        "ipv6": {"type": "boolean"},
+        "observations": {"type": "long"},
+        "unique_routes": {"type": "long"},
+        "unique_sources": {"type": "long"},
+        "unique_destinations": {"type": "long"},
+        "rtt_to_min": {"type": "float"},
+        "rtt_to_avg": {"type": "float"},
+        "rtt_to_max": {"type": "float"}
+      }
+    }
+  }
+}
