@@ -164,6 +164,26 @@ class TopologyAnalyzer:
             self._node(hop).observe(asn)
             self.hop_observation_count += 1
 
+        # The measurement source is conceptually TTL 0. A TTL-1 reply is
+        # therefore an observed first-hop adjacency; a later first response is
+        # a gap and must not be presented as direct connectivity.
+        first_ttl = ttls[0]
+        first_asn = _coerce_int(asns[0]) if asns else None
+        first_rtt = _coerce_float(rtts[0]) if rtts else None
+        if first_ttl == 1:
+            first_edge = self.edges.setdefault((src, hops[0]), EdgeStats())
+        else:
+            first_edge = self.gap_edges.setdefault((src, hops[0], first_ttl), EdgeStats())
+        first_edge.observe(
+            route_id=route_id,
+            src=src,
+            dest=dest,
+            from_asn=None,
+            to_asn=first_asn,
+            ttl_delta=first_ttl,
+            to_rtt=first_rtt,
+        )
+
         for idx in range(1, len(hops)):
             from_ip = hops[idx - 1]
             to_ip = hops[idx]
