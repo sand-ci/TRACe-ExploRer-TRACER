@@ -26,6 +26,22 @@ class TopologyAnalyzerTests(unittest.TestCase):
         self.assertIn(("2001:db8::2", "2001:db8::3", 3), analyzer.gap_edges)
         self.assertNotIn(("2001:db8::2", "2001:db8::3"), analyzer.edges)
 
+    def test_first_response_after_ttl_one_is_gap(self):
+        analyzer = TopologyAnalyzer()
+        analyzer.consume(
+            {
+                "src": "10.0.0.1",
+                "dest": "10.0.0.4",
+                "hops": ["10.0.0.3"],
+                "ttls": [3],
+                "asns": [64500],
+                "rtts": [3.0],
+                "route-sha1": "late-first-hop",
+            }
+        )
+        self.assertIn(("10.0.0.1", "10.0.0.3", 3), analyzer.gap_edges)
+        self.assertNotIn(("10.0.0.1", "10.0.0.3"), analyzer.edges)
+
     def test_loop_is_preserved(self):
         analyzer = TopologyAnalyzer()
         analyzer.consume(
@@ -69,7 +85,7 @@ class TopologyAnalyzerTests(unittest.TestCase):
 
         report = analyzer.report(top_edges=5)
         self.assertEqual(report["summary"]["trace_count"], 6)
-        self.assertEqual(report["summary"]["unique_observed_edges"], 1)
+        self.assertEqual(report["summary"]["unique_observed_edges"], 2)
         self.assertEqual(report["coverage"]["observed_edges"]["50"], 1)
         self.assertEqual(report["top_edges"][0]["observations"], 6)
 
