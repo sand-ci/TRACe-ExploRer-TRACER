@@ -1,0 +1,667 @@
+# TRACER v2 Plan
+
+Status: active design and implementation plan  
+Last updated: 2026-11-28
+
+This document is the authoritative high-level plan for TRACER v2. It records the architecture, data semantics, performance evidence, completed work, and remaining milestones. Component-specific operator instructions live in the linked documents.
+
+## 1. Goal
+
+TRACER v2 will visualize traceroute topology over useful time ranges without loading raw Elasticsearch traceroute documents into the browser.
+
+The primary design shift is:
+
+```text
+TRACER v1
+raw traceroutes -> browser -> route-specific graph construction
+
+TRACER v2
+raw traceroutes -> normalized edges -> time rollups -> topology API -> browser graph
+```
+
+The raw `ps_trace-*` indices remain the authoritative source data.
+
+## 2. Why v2 is needed
+
+The original application was designed around comparatively small query windows. Its architecture makes larger windows expensive because it returns large Elasticsearch responses to the browser and constructs graph links from individual traceroutes.
+
+Important v1 limitations identified during the v2 investigation:
+
+- Elasticsearch queries return raw trace documents to the application/browser.
+- Route diversity causes graph size to grow with the number of traces rather than with the much smaller underlying network topology.
+- The old graph logic can create misleading links across missing TTLs.
+- Incomplete traceroutes can appear to connect the last responding hop directly to the destination.
+- The historical RTT transformation subtracts adjacent cumulative RTT values. That quantity may be useful diagnostically, but it is not a measured per-link latency and can be negative.
+- The legacy `route-sha1` hashes only the hop-IP sequence after special handling of the destination. It does not encode source, destination, TTL positions, ASN, RTT, or missing-hop positions.
+
+TRACER v2 therefore treats topology as the primary interactive representation and raw traces/routes as drill-down data.
+
+## 3. Performance evidence
+
+The standalone streaming topology analyzer was built first to determine whether topology aggregation would materially reduce the data size.
+
+### One-hour raw analyzer result
+
+```text
+traces                         37,274
+hop observations              366,079
+legacy route hashes            18,097
+canonical routes               23,345
+unique nodes                    1,809
+observed edges                  5,900
+gap relationships               4,436
+ASN transitions                   436
+topology compression            62.05x
+```
+
+Observed-edge coverage:
+
+```text
+50%       319 edges
+75%       851
+90%     1,820
+95%     2,663
+99%     4,339
+```
+
+### Twenty-four-hour timed raw analyzer result
+
+```text
+traces                        882,121
+hop observations            8,690,510
+legacy route hashes           247,172
+canonical routes              298,434
+unique nodes                    2,059
+observed edges                  7,188
+gap relationships              11,645
+ASN transitions                   536
+topology compression         1,209.03x
+wall time                       177.14 s
+maximum RSS                  ~315 MiB
+```
+
+Observed-edge coverage:
+
+```text
+50%       317 edges
+75%       845
+90%     1,824
+95%     2,707
+99%     4,508
+```
+
+These measurements are the central architectural result: trace/hop volume grows roughly with the requested time interval, while the underlying topology grows slowly and quickly approaches a stable set of nodes and edges.
+
+The 24-hour raw aggregation is acceptable as an offline analysis job but is too slow for an interactive API request. Long-window interactive queries therefore need precomputed edge summaries.
+
+## 4. Target architecture
+
+```text
+UChicago Elasticsearch
+raw ps_trace-* traceroutes
+        |
+        | streaming edge extraction
+        v
+tracer-edge-observations
+short-retention normalized relationships
+        |
+        | continuous aggregation
+        v
+tracer-edges-1m
+one-minute observed-edge summaries
+        |
+        | future coarser rollups as needed
+        +--------------------+
+        |                    |
+        v                    v
+  tracer-edges-15m     tracer-edges-1h
+        \                    /
+         \                  /
+          +----------------+
+                  |
+                  v
+             FastAPI v2
+          /       |        \
+     topology    routes    traces
+          |
+          v
+      React/TS UI
+   ASN -> router -> route
+```
+
+Implemented today:
+
+- standalone streaming topology analyzer
+- normalized edge-observation extractor
+- Elasticsearch edge-observation data-stream template
+- one-minute continuous edge transform
+- rollup benchmark utility
+- FastAPI v2 `/status` and `/topology` endpoints
+
+Planned:
+
+- production scheduling/checkpointing for continuous edge extraction
+- measured rollup performance and retention tuning
+- optional 15-minute/hourly summary layers if needed
+- route and individual-trace drill-down endpoints
+- new React/TypeScript visualization
+- production service credentials and deployment
+
+## 5. Topology semantics
+
+### 5.1 TTL sequence is authoritative
+
+Traceroute hop arrays are interpreted together with their TTL arrays.
+
+A responding hop at TTL N followed by a responding hop at TTL N+1 is an observed adjacency.
+
+```text
+ttl_delta == 1 -> observed adjacency
+ttl_delta >  1 -> gap relationship
+ttl_delta <= 0 -> anomalous relationship
+```
+
+TRACER v2 must never fabricate routers for missing TTLs.
+
+### 5.2 Gaps are not edges
+
+If the trace contains:
+
+```text
+TTL 3: A
+TTL 6: B
+```
+
+TRACER knows that A preceded B in the trace, but it does not know the routers at TTLs 4 and 5. Therefore:
+
+```text
+A -- B
+```
+
+must not be rendered as a normal observed adjacency.
+
+Instead the relationship is retained separately with:
+
+```text
+ttl_delta = 3
+missing_hops = 2
+adjacency = gap
+```
+
+Gap relationships are intended as an optional diagnostic overlay, visually distinct from normal edges.
+
+### 5.3 Source to first responding hop
+
+The source is treated as conceptual TTL 0.
+
+If the first response is TTL 1, source -> first hop is an observed adjacency. If the first response occurs at a later TTL, source -> first response is a gap relationship.
+
+### 5.4 Incomplete traces
+
+An incomplete traceroute stops at its last observed hop. TRACER v2 must not invent a last-hop -> destination edge.
+
+Destination identity can still be shown as trace metadata.
+
+### 5.5 Loops and repeated hops
+
+Repeated responding IPs are preserved. Loops are real traceroute observations and should not be normalized away.
+
+### 5.6 RTT meaning
+
+`to_rtt_ms` is the traceroute RTT measured from the source to the responding hop.
+
+It must not be labeled as physical link latency.
+
+A derived difference between successive cumulative RTT values may be calculated for diagnostics, but it is not a direct link-delay measurement.
+
+## 6. Route identity
+
+### Legacy route ID
+
+The producer's historical `route-sha1` represents only the hop-IP sequence after legacy destination handling.
+
+It remains useful for compatibility and source-data correlation, but it is not a complete route identity.
+
+### Canonical v2 route ID
+
+The standalone analyzer introduced a canonical route identifier that includes:
+
+```text
+source
+destination
+ordered (TTL, hop IP) observations
+```
+
+Conceptually:
+
+```text
+(src, dest, [(ttl1, hop1), (ttl2, hop2), ...])
+```
+
+This distinguishes routes with the same responding hop list but different TTL placement or gaps.
+
+Both identifiers should be retained where useful.
+
+## 7. Edge-observation data model
+
+The current extractor writes normalized relationships to:
+
+```text
+tracer-edge-observations
+```
+
+Important fields include:
+
+```text
+@timestamp
+source_trace_id
+
+src
+dest
+ipv6
+
+route_sha1
+canonical_route_id
+
+from_ip
+to_ip
+from_ttl
+to_ttl
+ttl_delta
+adjacency
+missing_hops
+
+from_asn
+to_asn
+to_rtt_ms
+
+destination_reached
+```
+
+Document IDs are deterministic and writes use the Elasticsearch `create` operation so repeated backfills are idempotent: existing documents become duplicate conflicts rather than silent replacements.
+
+Operator details: [Edge observation data stream](../topology-analyzer/EDGE_OBSERVATIONS.md)
+
+### Retention intent
+
+Edge observations are an intermediate representation, not a replacement for raw `ps_trace-*` data. Their retention should be kept only as long as needed for recent filtered queries, troubleshooting, and rollup generation.
+
+The exact retention period should be chosen after measuring index size and query behavior.
+
+## 8. One-minute topology rollup
+
+The first summary layer is:
+
+```text
+tracer-edges-1m
+```
+
+The current continuous Elasticsearch transform includes only `adjacency=observed` relationships and groups by:
+
+```text
+minute
+from_ip
+to_ip
+ipv6
+```
+
+Metrics include:
+
+```text
+observations
+unique_routes
+unique_sources
+unique_destinations
+rtt_to_min
+rtt_to_avg
+rtt_to_max
+```
+
+Operator details: [One-minute edge rollup](../topology-analyzer/EDGE_ROLLUP.md)
+
+### Cardinality caveat
+
+Per-minute cardinalities are useful within an individual minute bucket. They must not be summed across minutes and presented as exact multi-minute unique counts.
+
+For topology rendering, observation counts and topology identity are the primary rollup metrics. Exact long-window route/source/destination cardinalities should use an appropriate dedicated query or future mergeable sketch strategy rather than naïve summation.
+
+## 9. Time-resolution strategy
+
+Only the one-minute rollup is implemented today.
+
+A tentative long-term policy is:
+
+```text
+0-15 minutes     recent/raw edge observations where useful
+15 min-6 hours   1-minute summaries
+6 hours-7 days   15-minute summaries
+>7 days          1-hour summaries
+```
+
+This is a design target, not a fixed requirement. The actual thresholds and whether 15-minute/hourly indices are necessary should be decided from measured query latency and storage cost.
+
+The API, not the browser, should choose the appropriate source.
+
+## 10. FastAPI v2 contract
+
+The first API is under:
+
+```text
+backend-v2/
+```
+
+Current endpoints:
+
+```text
+GET /api/v2/status
+
+GET /api/v2/topology
+    start=
+    end=
+    coverage=
+    ipv6=
+    src=
+    dest=
+    include_gaps=
+```
+
+The normal topology path queries `tracer-edges-1m`.
+
+Requests needing dimensions intentionally omitted from that rollup currently fall back to `tracer-edge-observations`, including:
+
+- source filter
+- destination filter
+- gap relationships
+
+The response contract remains normalized regardless of the Elasticsearch source:
+
+```json
+{
+  "window": {
+    "start": "now-24h",
+    "end": "now"
+  },
+  "resolution": "rollup_1m",
+  "coverage_requested": 90,
+  "coverage_actual": 90.0,
+  "summary": {},
+  "nodes": [],
+  "edges": []
+}
+```
+
+API details: [TRACER API v2](../backend-v2/README.md)
+
+### Planned API expansion
+
+Likely next endpoints:
+
+```text
+GET /api/v2/routes
+GET /api/v2/traces
+```
+
+The topology endpoint should remain optimized for graph construction. Raw Elasticsearch responses should not become the public API contract.
+
+## 11. Coverage-driven graph sizing
+
+A fixed arbitrary edge limit is less useful than a traffic-observation coverage threshold.
+
+The analyzer results show a remarkably stable relationship:
+
+```text
+24h topology:
+90% coverage  ~1,824 edges
+95% coverage  ~2,707 edges
+99% coverage  ~4,508 edges
+full topology  7,188 edges
+```
+
+Recommended UI defaults:
+
+```text
+Overview        90% coverage
+Detailed        95% coverage
+Near-complete   99% coverage
+Full            explicit user choice
+Gaps            hidden by default
+```
+
+This keeps browser graph size approximately stable even when the time window grows dramatically.
+
+## 12. Visualization hierarchy
+
+The v2 UI should support progressive exploration rather than rendering every raw route at once.
+
+### Level 1: ASN/network topology
+
+A compact high-level view of network-to-network transitions.
+
+The raw analyzer found only about 536 ASN transitions over the timed 24-hour sample.
+
+Before this becomes authoritative in the UI, ASN aggregation must distinguish observed adjacency from relationships spanning TTL gaps.
+
+### Level 2: router topology
+
+The primary visualization:
+
+- responding IPs as nodes
+- observed TTL-adjacent relationships as edges
+- edge weight from observation count
+- optional RTT statistics
+- optional gap overlay
+- source/destination context
+
+### Level 3: route variants
+
+Selecting routers/edges/source-destination pairs should expose canonical route variants and their frequency.
+
+### Level 4: individual traces
+
+Individual raw traceroutes are drill-down evidence, not the default graph substrate.
+
+## 13. UI direction
+
+The new frontend should be React + TypeScript.
+
+The initial visualization should favor a scalable 2D topology view. A 3D view may remain available later, but 3D should not dictate the data architecture.
+
+Initial controls should include:
+
+```text
+time range
+source
+destination
+IPv4 / IPv6
+coverage threshold
+ASN / router level
+show gaps
+```
+
+Selecting a node or edge should expose useful metrics and route/trace drill-down without requiring a new full raw-data load.
+
+## 14. Security and configuration
+
+Credentials must come from environment/configuration, never source code.
+
+Development currently uses an existing user credential. Production should use a dedicated, minimally privileged service identity or Elasticsearch API key.
+
+Required resource families currently include:
+
+```text
+raw read:
+  ps_trace-*
+
+derived write/read:
+  tracer-edge-observations*
+
+rollup write/read:
+  tracer-edges-1m*
+
+cluster:
+  transform management where the transform worker requires it
+```
+
+The service identity should receive only the privileges required by its component.
+
+A future deployment should consider separating:
+
+- extractor credentials
+- transform privileges
+- read-only API credentials
+
+## 15. Deployment model
+
+The v2 components are intentionally isolated from the legacy Django/React application so they can be validated independently.
+
+Target operational components:
+
+```text
+edge extractor worker
+Elasticsearch continuous transform(s)
+FastAPI service
+React/TypeScript frontend
+reverse proxy / TLS
+monitoring and health checks
+```
+
+The legacy application can remain available during migration.
+
+## 16. Completed milestones
+
+### Investigation and analyzer
+
+- inspected the legacy Django/React/Elasticsearch architecture
+- documented problematic route/gap/RTT semantics
+- established canonical route identity
+- built PIT + `search_after` streaming analyzer
+- measured 1-hour and 24-hour topology compression
+- demonstrated that topology saturates while raw trace volume continues to grow
+
+### Data pipeline
+
+- PR #55: normalized edge observation data stream and extractor
+- PR #56: one-minute edge rollup transform and benchmark
+- PR #58: sample Elasticsearch bulk-error reporting
+
+### API
+
+- PR #57: FastAPI v2 `/status` and `/topology`
+
+### Compatibility / CI
+
+- Python 3.9 support retained for the current deployment host
+- PR #59: Python 3.9 CI pinned to Ubuntu 24.04; Python 3.12 remains on current Ubuntu; obsolete branch runs are cancelled by workflow concurrency
+
+## 17. Current operational status
+
+The first edge-observation backfill reached the extraction stage successfully and attempted roughly the expected number of writes for a one-hour window, but Elasticsearch rejected the writes because the development user did not yet have privileges on the new TRACER v2 resource families.
+
+The required access has been requested from the Elasticsearch administrator.
+
+Once access is granted, the validation sequence is:
+
+```text
+1. Verify Elasticsearch privileges
+2. Create/verify tracer-edge-observations data stream
+3. Run a 1-minute extraction smoke test
+4. Run a 1-hour extraction backfill
+5. Compare derived counts with standalone analyzer results
+6. Install/start the tracer-edges-1m transform
+7. Benchmark the same 24-hour topology from rollups
+8. Exercise FastAPI /api/v2/status and /api/v2/topology
+```
+
+No raw `ps_trace-*` data is modified by these steps.
+
+## 18. Performance targets
+
+Initial targets:
+
+```text
+24-hour overview topology API       < 1 second preferred
+browser overview graph              ~90% coverage by default
+raw-data queries                     bounded and paginated
+browser raw trace materialization    never required for overview topology
+```
+
+These are engineering targets rather than guarantees and should be updated with measured results.
+
+## 19. Near-term milestones
+
+### Milestone A: validate the derived pipeline
+
+- obtain Elasticsearch privileges
+- complete 1-minute and 1-hour edge-observation backfills
+- verify observed-edge/gap counts against the analyzer
+- measure edge-observation index size
+- start the one-minute transform
+- benchmark 24-hour rollup latency and payload size
+
+### Milestone B: harden ingestion
+
+- make extraction continuously runnable
+- define checkpoint/watermark behavior
+- define late-arriving trace handling
+- set edge-observation retention
+- add operational metrics and failure reporting
+- decide whether a dedicated service API key is used
+
+### Milestone C: harden topology API
+
+- validate coverage selection against the rollup
+- add explicit resolution metadata
+- add route drill-down
+- add individual-trace drill-down
+- add limits/timeouts for expensive filtered observation queries
+- cache stable topology queries where useful
+
+### Milestone D: build the new UI
+
+- React + TypeScript application
+- 2D router topology
+- ASN overview
+- coverage control
+- gap overlay
+- source/destination and IP-family filtering
+- node/edge details
+- route and trace drill-down
+
+### Milestone E: production migration
+
+- deploy extractor/transform/API/frontend as managed services
+- add TLS/reverse proxy configuration
+- add monitoring
+- compare v1/v2 results on representative queries
+- document operations
+- retire or retain v1 based on validation
+
+## 20. Open questions
+
+The following should be decided from measurements rather than assumption:
+
+1. How long should `tracer-edge-observations` be retained?
+2. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed?
+3. How should exact cross-window unique route/source/destination counts be exposed, if at all?
+4. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
+5. What is the best ASN topology representation when a traceroute contains TTL gaps?
+6. Which graph library gives the best large-topology interaction performance?
+7. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
+8. What service identity/API-key split provides the cleanest least-privilege production deployment?
+9. What late-arrival window is appropriate for continuously extracted traceroutes?
+10. What retention and lifecycle policy should apply to each derived index?
+
+## 21. Design principles
+
+When extending TRACER v2, preserve these invariants:
+
+- Raw traceroutes remain authoritative.
+- Missing TTLs are never converted into fake routers or ordinary links.
+- Incomplete traces never imply destination adjacency.
+- RTT-to-hop is not labeled link latency.
+- Legacy route hashes remain compatibility identifiers, not canonical route identity.
+- The browser receives topology-oriented responses, not unrestricted raw Elasticsearch results.
+- Long-window interactive queries should use summaries rather than rebuilding topology from millions of hop observations.
+- Graph size should be controlled by meaningful coverage/resolution choices.
+- New derived data should be restartable/idempotent where practical.
+- Credentials and deployment-specific secrets stay out of source control.
