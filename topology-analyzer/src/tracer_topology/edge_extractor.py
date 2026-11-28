@@ -150,6 +150,7 @@ def write_edge_observations(
     created = 0
     duplicates = 0
     errors = 0
+    error_samples = []
 
     for ok, item in streaming_bulk(
         es,
@@ -169,5 +170,23 @@ def write_edge_observations(
             duplicates += 1
         else:
             errors += 1
+            if len(error_samples) < 5:
+                error = detail.get("error")
+                if isinstance(error, dict):
+                    error_samples.append({
+                        "status": status,
+                        "type": error.get("type"),
+                        "reason": error.get("reason"),
+                    })
+                else:
+                    error_samples.append({
+                        "status": status,
+                        "reason": str(error),
+                    })
 
-    return {"created": created, "duplicates": duplicates, "errors": errors}
+    return {
+        "created": created,
+        "duplicates": duplicates,
+        "errors": errors,
+        "error_samples": error_samples,
+    }
