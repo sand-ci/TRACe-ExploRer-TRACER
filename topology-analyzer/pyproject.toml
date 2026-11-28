@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracer-topology-analyzer"
+version = "0.1.0"
+description = "Streaming topology analyzer for TRACER traceroute data in Elasticsearch"
+requires-python = ">=3.11"
+dependencies = [
+  "elasticsearch>=9.2,<10",
+]
+
+[project.scripts]
+tracer-topology = "tracer_topology.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
