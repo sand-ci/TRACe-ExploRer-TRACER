@@ -13,7 +13,6 @@ dependencies = [
 
 [project.scripts]
 tracer-topology = "tracer_topology.cli:main"
-tracer-rollup-benchmark = "tracer_topology.rollup_benchmark:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
