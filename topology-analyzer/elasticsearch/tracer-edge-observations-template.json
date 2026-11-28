@@ -1,0 +1,33 @@
+{
+  "index_patterns": ["tracer-edge-observations*"],
+  "priority": 500,
+  "data_stream": {},
+  "_meta": {
+    "description": "TRACER normalized router-edge observations"
+  },
+  "template": {
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "source_trace_id": {"type": "keyword"},
+        "src": {"type": "keyword"},
+        "dest": {"type": "keyword"},
+        "route_sha1": {"type": "keyword"},
+        "canonical_route_id": {"type": "keyword"},
+        "from_ip": {"type": "ip"},
+        "to_ip": {"type": "ip"},
+        "from_ttl": {"type": "integer"},
+        "to_ttl": {"type": "integer"},
+        "ttl_delta": {"type": "integer"},
+        "adjacency": {"type": "keyword"},
+        "missing_hops": {"type": "integer"},
+        "from_asn": {"type": "long"},
+        "to_asn": {"type": "long"},
+        "to_rtt_ms": {"type": "float"},
+        "destination_reached": {"type": "boolean"},
+        "ipv6": {"type": "boolean"}
+      }
+    }
+  }
+}
