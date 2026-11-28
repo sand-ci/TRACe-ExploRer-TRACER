@@ -30,7 +30,7 @@ For an initial backfill, create the transform after loading edge observations. I
 ## Benchmark
 
 ```bash
-tracer-rollup-benchmark --start now-24h --end now
+python -m tracer_topology.rollup_benchmark --start now-24h --end now
 ```
 
 Compare `unique_observed_edges`, `rolled_observations`, and edge coverage with the raw topology analyzer. The rollup benchmark uses a composite aggregation over edge identity, so it does not require loading every minute bucket into Python.
