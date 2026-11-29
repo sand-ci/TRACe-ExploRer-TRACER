@@ -54,3 +54,15 @@ The initial shell provides:
 - a deliberate placeholder for the future graph renderer.
 
 The graph library, ASN/router hierarchy, and route/trace drill-down UI are future work.
+
+## Visual identity
+
+The frontend shell uses the TRACER v2 identity defined in [`docs/branding/`](../docs/branding/):
+
+- the routed-T app mark is served from `public/tracer-v2-app-icon.svg`;
+- `src/brand.css` mirrors the canonical project brand tokens for runtime styling;
+- solid links represent observed consecutive-hop adjacency;
+- dashed links represent gap relationships across missing traceroute responses;
+- cyan is used for active route/source emphasis and orange for destinations.
+
+This branding layer does not choose or constrain the eventual topology-rendering library.
