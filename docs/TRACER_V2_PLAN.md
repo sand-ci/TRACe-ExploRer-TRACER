@@ -714,12 +714,48 @@ The legacy application can remain available during migration.
 
 The first edge-observation backfill reached the extraction stage successfully and attempted roughly the expected number of writes for a one-hour window, but Elasticsearch rejected the writes because the development user did not yet have privileges on the new TRACER v2 resource families.
 
-The Elasticsearch administrator reports that the requested rights have now been granted. The next step is to verify the effective privileges with `_security/user/_has_privileges`; the grant should not be treated as operationally complete until that check succeeds.
+The Elasticsearch administrator reports that the requested rights have now been granted. Effective privileges were subsequently verified with `_security/user/_has_privileges`.
+
+Verified development-account result:
+
+```text
+cluster:
+  manage_transform              true
+  manage_index_templates        true
+
+ps_trace-*:
+  read                          true
+  view_index_metadata           true
+
+tracer-edge-observations*:
+  create_doc                    true
+  create_index                  true
+  read                          true
+  view_index_metadata           true
+  monitor                       false
+  manage_data_stream_lifecycle  false
+
+tracer-edges-1m*:
+  create_index                  true
+  index                         true
+  read                          true
+  view_index_metadata           true
+  manage                        true
+  delete                        true
+  monitor                       true
+```
+
+Conclusion: all privileges required for bounded pipeline validation are present. The two missing observation-stream privileges are operational extras:
+
+- `monitor` is needed to inspect index store statistics directly for empirical storage sizing.
+- `manage_data_stream_lifecycle` is needed if this account is expected to configure data-stream retention itself.
+
+Neither missing privilege blocks edge extraction or the current transform path.
 
 The updated validation sequence is:
 
 ```text
-1. Verify effective Elasticsearch privileges, including transform/template rights.
+1. Effective Elasticsearch privileges verified: pipeline minimum is satisfied; observation-stream `monitor` and `manage_data_stream_lifecycle` are the only missing validation/lifecycle extras.
 2. Verify or explicitly create tracer-edge-observations.
 3. Run a fixed 1-minute extraction smoke test.
 4. Run a fixed 1-hour extraction backfill.
