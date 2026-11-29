@@ -348,6 +348,7 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
   });
 
   await page.goto("/?validation_edge_rank=1");
+  await page.getByLabel("View").selectOption("router");
   await page.getByLabel("Start").fill("2026-11-29T19:00:00Z");
   await page.getByLabel("End").fill("2026-11-29T20:00:00Z");
   await page.getByRole("button", { name: /load topology/i }).click();
@@ -544,6 +545,7 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   });
 
   await page.goto("/");
+  await page.getByLabel("View").selectOption("router");
   await page.getByRole("button", { name: /load topology/i }).click();
 
   const graph = page.locator('.topology-panel[aria-label="Interactive topology graph"]');
@@ -662,7 +664,10 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   });
 
   await page.goto("/");
-  await page.getByLabel("View").selectOption("asn");
+  await expect(page.getByLabel("View")).toHaveValue("asn");
+  await expect(
+    page.getByText("Observed inter-AS transition", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /load topology/i }).click();
 
   await expect(page.getByLabel("Search ASN")).toBeVisible();

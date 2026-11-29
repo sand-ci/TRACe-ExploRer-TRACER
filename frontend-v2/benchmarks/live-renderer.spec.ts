@@ -129,6 +129,7 @@ test("live production topology renderer benchmark", async ({ page }) => {
       await page.getByLabel("Start").fill(benchmarkStart);
       await page.getByLabel("End").fill(benchmarkEnd);
       await page.getByLabel("Coverage").selectOption(String(coverage));
+      await page.getByLabel("View").selectOption("router");
       await page.getByLabel("Address family").selectOption("all");
 
       const gapToggle = page.getByRole("checkbox");
