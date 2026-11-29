@@ -1,7 +1,7 @@
 # TRACER v2 Plan
 
 Status: active design and implementation plan  
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 This document is the authoritative high-level plan for TRACER v2. It records the architecture, data semantics, performance evidence, completed work, and remaining milestones. Component-specific operator instructions live in the linked documents.
 
@@ -94,6 +94,28 @@ These measurements are the central architectural result: trace/hop volume grows 
 
 The 24-hour raw aggregation is acceptable as an offline analysis job but is too slow for an interactive API request. Long-window interactive queries therefore need precomputed edge summaries.
 
+### Independent validation of expected derived-document rate
+
+The current edge extractor emits one normalized edge-observation document for each observed traceroute hop after truncating to the common `hops`/`ttls` length. The standalone analyzer counts hop observations using the same truncation rule. Therefore, for valid records:
+
+```text
+expected tracer-edge-observations documents ~= hop_observations
+```
+
+Measured rates:
+
+```text
+1-hour analyzer:      366,079 hop observations
+24-hour extrapolation: ~8.79M documents/day
+
+24-hour analyzer:   8,690,510 hop observations
+expected output:      ~8.69M documents/day
+```
+
+The cluster administrator independently estimated approximately 9-10M edge-observation documents/day. The analyzer and extractor therefore corroborate the document-count estimate to within normal traffic variation.
+
+The administrator also estimated approximately 3-5 GB/day for `tracer-edge-observations`, with `tracer-edges-1m` at roughly one-half to one-third of the document volume. The document count is now independently validated; the storage estimate still requires an empirical Elasticsearch measurement because Lucene compression, shard count, replicas, segment overhead, and field cardinality materially affect on-disk size.
+
 ## 4. Target architecture
 
 ```text
@@ -146,6 +168,31 @@ Planned:
 - route and individual-trace drill-down endpoints
 - new React/TypeScript visualization
 - production service credentials and deployment
+
+### Architecture decision gate after storage validation
+
+The 9-10M documents/day estimate by itself is not sufficient reason to abandon the normalized-observation -> Elasticsearch-transform design. The target cluster is a large NVMe-backed Elasticsearch deployment, so the operational cost must be measured on that cluster rather than inferred from document count alone.
+
+Before committing to either the current two-stage design or a direct raw-trace -> minute-summary worker, benchmark both the storage cost and query/transform behavior.
+
+Keep the current architecture through the bounded validation phase:
+
+```text
+ps_trace-* -> tracer-edge-observations -> tracer-edges-1m
+```
+
+Then choose between:
+
+```text
+A. Keep two-stage design
+   if storage, transform load, and filtered-query value are acceptable.
+
+B. Direct aggregation
+   ps_trace-* -> Python minute aggregation -> tracer-edges-1m
+   if the observation stream adds unacceptable storage/indexing cost relative to its diagnostic and filtering value.
+```
+
+This is an evidence-based decision gate, not a predetermined migration to direct aggregation.
 
 ## 5. Topology semantics
 
@@ -288,6 +335,10 @@ Edge observations are an intermediate representation, not a replacement for raw 
 
 The exact retention period should be chosen after measuring index size and query behavior.
 
+The current planning estimate is approximately 9-10M documents/day. Because the cluster administrator estimates 3-5 GB/day for this stream, continuous ingestion must not be enabled indefinitely without an explicit lifecycle policy or another bounded-retention mechanism.
+
+Initial validation should use fixed, bounded backfills (1 minute, then 1 hour, then up to 6 hours if the first measurements look healthy). A temporary short retention such as 24-48 hours is reasonable for validation, but the production retention period remains a measurement-driven decision.
+
 ## 8. One-minute topology rollup
 
 The first summary layer is:
@@ -324,6 +375,10 @@ Operator details: [One-minute edge rollup](../topology-analyzer/EDGE_ROLLUP.md)
 Per-minute cardinalities are useful within an individual minute bucket. They must not be summed across minutes and presented as exact multi-minute unique counts.
 
 For topology rendering, observation counts and topology identity are the primary rollup metrics. Exact long-window route/source/destination cardinalities should use an appropriate dedicated query or future mergeable sketch strategy rather than naïve summation.
+
+### Rollup retention is provisional
+
+The current transform configuration contains a 90-day retention policy. That value is a development placeholder, not an approved production retention target. The cluster administrator estimates that the one-minute rollup could still produce roughly one-third to one-half as many documents as the observation stream, so the actual daily document count and primary/replica storage must be measured before retaining 90 days of data.
 
 ## 9. Time-resolution strategy
 
@@ -500,7 +555,47 @@ rollup write/read:
 
 cluster:
   transform management where the transform worker requires it
+  index-template management where templates are installed/updated
 ```
+
+For the current development workflow, the effective privileges should be verified explicitly rather than inferred from a role assignment. The pipeline-critical checks are:
+
+```text
+cluster:
+  manage_transform
+  manage_index_templates
+
+ps_trace-*:
+  read
+  view_index_metadata
+
+tracer-edge-observations*:
+  create_doc
+  create_index
+  read
+  view_index_metadata
+
+tracer-edges-1m*:
+  create_index
+  index
+  read
+  view_index_metadata
+  manage
+  delete
+```
+
+Additional privileges useful for validation/operations:
+
+```text
+tracer-edge-observations*:
+  monitor
+  manage_data_stream_lifecycle
+
+tracer-edges-1m*:
+  monitor
+```
+
+`monitor` permits index store statistics needed for empirical storage sizing. `manage_data_stream_lifecycle` permits configuring retention directly on the edge-observation data stream. These are useful for validation and operations but are distinct from the minimum transform write path.
 
 The service identity should receive only the privileges required by its component.
 
@@ -557,20 +652,26 @@ The legacy application can remain available during migration.
 
 The first edge-observation backfill reached the extraction stage successfully and attempted roughly the expected number of writes for a one-hour window, but Elasticsearch rejected the writes because the development user did not yet have privileges on the new TRACER v2 resource families.
 
-The required access has been requested from the Elasticsearch administrator.
+The Elasticsearch administrator reports that the requested rights have now been granted. The next step is to verify the effective privileges with `_security/user/_has_privileges`; the grant should not be treated as operationally complete until that check succeeds.
 
-Once access is granted, the validation sequence is:
+The updated validation sequence is:
 
 ```text
-1. Verify Elasticsearch privileges
-2. Create/verify tracer-edge-observations data stream
-3. Run a 1-minute extraction smoke test
-4. Run a 1-hour extraction backfill
-5. Compare derived counts with standalone analyzer results
-6. Install/start the tracer-edges-1m transform
-7. Benchmark the same 24-hour topology from rollups
-8. Exercise FastAPI /api/v2/status and /api/v2/topology
+1. Verify effective Elasticsearch privileges, including transform/template rights.
+2. Verify or explicitly create tracer-edge-observations.
+3. Run a fixed 1-minute extraction smoke test.
+4. Run a fixed 1-hour extraction backfill.
+5. Verify created document count against analyzer hop_observation_count.
+6. Measure primary and total store size, document count, shard count, and replicas.
+7. Extrapolate bytes/document and bytes/day from the fixed window.
+8. If healthy, extend to a 6-hour sample for a less noisy storage estimate.
+9. Start the tracer-edges-1m transform on the bounded sample.
+10. Measure rollup document count, primary/replica store size, checkpoint time, and query latency.
+11. Compare the two-stage pipeline with a direct-aggregation alternative before choosing the production ingestion design.
+12. Exercise FastAPI /api/v2/status and /api/v2/topology against the measured rollup.
 ```
+
+No raw `ps_trace-*` data is modified by these steps.
 
 No raw `ps_trace-*` data is modified by these steps.
 
@@ -591,12 +692,16 @@ These are engineering targets rather than guarantees and should be updated with 
 
 ### Milestone A: validate the derived pipeline
 
-- obtain Elasticsearch privileges
-- complete 1-minute and 1-hour edge-observation backfills
-- verify observed-edge/gap counts against the analyzer
-- measure edge-observation index size
-- start the one-minute transform
-- benchmark 24-hour rollup latency and payload size
+- verify the administrator-granted Elasticsearch privileges
+- complete fixed 1-minute and 1-hour edge-observation backfills
+- verify edge-observation document count against analyzer hop observations
+- measure primary/replica bytes per document and extrapolated daily storage
+- extend to a 6-hour sample if the 1-hour result is healthy
+- start the one-minute transform on bounded data
+- measure rollup document rate, storage, checkpoint cost, and query latency
+- decide whether the two-stage observation stream earns its storage/indexing cost
+- choose the production retention/lifecycle policy before continuous ingestion
+- benchmark a representative 24-hour topology only after the bounded storage test passes
 
 ### Milestone B: harden ingestion
 
@@ -640,16 +745,18 @@ These are engineering targets rather than guarantees and should be updated with 
 
 The following should be decided from measurements rather than assumption:
 
-1. How long should `tracer-edge-observations` be retained?
-2. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed?
-3. How should exact cross-window unique route/source/destination counts be exposed, if at all?
-4. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
-5. What is the best ASN topology representation when a traceroute contains TTL gaps?
-6. Which graph library gives the best large-topology interaction performance?
-7. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-8. What service identity/API-key split provides the cleanest least-privilege production deployment?
-9. What late-arrival window is appropriate for continuously extracted traceroutes?
-10. What retention and lifecycle policy should apply to each derived index?
+1. What is the empirically measured primary and replicated storage cost per edge-observation document?
+2. Does the normalized observation stream provide enough filtering/debugging value to justify a two-stage pipeline, or should production aggregate directly into minute summaries?
+3. How long should `tracer-edge-observations` be retained?
+4. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed?
+5. How should exact cross-window unique route/source/destination counts be exposed, if at all?
+6. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
+7. What is the best ASN topology representation when a traceroute contains TTL gaps?
+8. Which graph library gives the best large-topology interaction performance?
+9. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
+10. What service identity/API-key split provides the cleanest least-privilege production deployment?
+11. What late-arrival window is appropriate for continuously extracted traceroutes?
+12. What retention and lifecycle policy should apply to each derived index?
 
 ## 21. Design principles
 
