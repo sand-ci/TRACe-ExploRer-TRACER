@@ -93,3 +93,14 @@ This creates `docs/branding/generated/` with:
 - `tracer-v2-presentation-title.png` at 1920×1080
 
 The SVG files remain the canonical source of truth.
+
+
+## Technical illustrations
+
+The following diagrams are intended for README, documentation, architecture reviews, and presentations:
+
+- `tracer-v2-architecture.svg` — current v2 data path from UChicago Elasticsearch through edge extraction, one-minute rollups, FastAPI v2, and the React/TypeScript UI. Optional future 15-minute/hourly rollups are shown separately as planned layers.
+- `tracer-v2-topology-hierarchy.svg` — ASN/network → router/IP → route variants → individual traceroute exploration hierarchy.
+- `tracer-v2-topology-compression.svg` — representative 24-hour result showing how 882,121 traceroutes / 8,690,510 hop observations reduce to 2,059 nodes, 7,188 observed edges, and 536 ASN transitions (≈1,209× topology compression).
+
+These diagrams follow the same network-semantics convention as the logo system: solid links indicate observed adjacency; dashed links indicate gap relationships across missing responses.
