@@ -1,8 +1,12 @@
 # TRACER API v2 drill-down contract
 
-This document defines the planned API contract for drilling from topology to route examples and then to individual traceroutes.
+This document defines the API contract for drilling from topology to route examples and then to individual traceroutes.
 
-It is a contract/design document. The endpoints described here are not implemented yet.
+Implementation status:
+
+- `GET /api/v2/routes` — implemented
+- `GET /api/v2/traces` — planned
+- `GET /api/v2/traces/{trace_id}` — planned
 
 ## 1. Design goals
 
@@ -64,7 +68,7 @@ The UI should use the selected edge plus the current topology window as the star
 
 ## 3. Route summaries
 
-Planned endpoint:
+Implemented endpoint:
 
 ```text
 GET /api/v2/routes
@@ -131,7 +135,7 @@ cursor
     opaque continuation token supplied by the API
 ```
 
-The API should reject an invalid or expired cursor rather than interpreting it as a raw Elasticsearch `after_key`.
+The API rejects an invalid cursor rather than interpreting it as a raw Elasticsearch `after_key`. The current route cursor is an opaque, versioned encoding of the internal composite continuation key and is only accepted by the route endpoint.
 
 ### 3.3 Route identity
 
@@ -205,7 +209,7 @@ Proposed response:
 
 It must not mean the number of edge-observation documents, because one traceroute produces multiple normalized edge documents.
 
-The implementation should therefore count distinct `source_trace_id` values.
+The implementation counts distinct `source_trace_id` values by grouping on canonical route ID plus source trace ID before constructing route summaries.
 
 ### 3.6 Representative trace
 
@@ -217,7 +221,7 @@ representative_trace_id
 
 This lets the UI open one concrete traceroute without issuing an additional route-to-trace lookup first.
 
-The representative trace selection policy should be deterministic, for example the most recent matching trace in the requested window.
+The representative trace selection policy is deterministic: the most recent matching trace in the requested window is selected, with trace ID as the tie-breaker.
 
 ## 4. Trace listing
 
@@ -476,10 +480,20 @@ The intended UI flow is:
    gaps, RTTs, ASNs, and destination status
 ```
 
-## 11. Implementation gate
+## 11. Retention and implementation gate
 
-The contracts above should be implemented only after confirming that the observation-stream retention window supports the intended drill-down interval.
+The implemented route endpoint uses the normalized observation stream, which currently has 48-hour retention.
 
-If short observation retention makes older route drill-down unavailable, the API must report that limitation explicitly rather than silently returning incomplete historical route data.
+Every route response identifies:
+
+```text
+source.name = edge_observations
+source.retention = 48h
+source.historical_completeness = bounded_by_retention
+```
+
+This makes the drill-down limitation explicit instead of implying route completeness across the longer topology-rollup history.
 
 The topology endpoint remains independently usable from long-retention rollups.
+
+Before implementing the trace-list and trace-detail stages, validate their expected query cost and confirm that raw-trace retention supports the intended UI workflow.

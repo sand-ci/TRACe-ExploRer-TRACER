@@ -30,13 +30,20 @@ uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000
 ```text
 GET /api/v2/status
 GET /api/v2/topology?start=now-24h&end=now&coverage=90
+GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
 ```
 
 The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
 
 The response always has the same node/edge graph contract regardless of the selected Elasticsearch source.
 
-Planned topology-to-route-to-trace drill-down contract: [API_DRILLDOWN_CONTRACT.md](API_DRILLDOWN_CONTRACT.md)
+Topology-to-route-to-trace drill-down contract: [API_DRILLDOWN_CONTRACT.md](API_DRILLDOWN_CONTRACT.md)
+
+The first drill-down stage, `/api/v2/routes`, is implemented against `tracer-edge-observations`. Route observation counts are distinct `source_trace_id` values rather than edge-document counts, and list pagination uses an opaque API cursor.
+
+Relationship lookup requires `from_ip` and `to_ip` together. When those are supplied without `adjacency`, the endpoint defaults to `observed`.
+
+The observation stream currently has 48-hour retention. Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
 
 
 ## Benchmark the topology API
