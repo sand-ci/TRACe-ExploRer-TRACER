@@ -193,3 +193,161 @@ systemctl list-timers tracer-health-check.timer
 
 The timer runs every five minutes. It records health in journald but deliberately does not hard-code an email, paging, or monitoring vendor. External monitoring can consume the command exit code or journal output once the notification destination is chosen.
 
+
+
+## 8. Managed TRACER v2 API service
+
+The FastAPI process must be managed by systemd. A manually started Uvicorn process can remain bound to port 8000 after a repository update and continue serving stale application code even after `git pull` and `pip install -e .`.
+
+The managed unit uses:
+
+```text
+WorkingDirectory=/root/ansible/playbooks/TRACe-ExploRer-TRACER/backend-v2
+ExecStart=/root/ansible/playbooks/TRACe-ExploRer-TRACER/backend-v2/.venv/bin/uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000 --workers 1
+EnvironmentFile=/etc/tracer/api.env
+```
+
+The local-only bind is intentional. External exposure should be handled separately by the planned reverse proxy/TLS layer.
+
+### Install the API environment file
+
+```bash
+install -d -m 0750 /etc/tracer
+install -m 0600 deploy/systemd/api.env.example /etc/tracer/api.env
+vi /etc/tracer/api.env
+```
+
+Do not commit credentials.
+
+### Update the API checkout and virtual environment
+
+```bash
+cd /root/ansible/playbooks/TRACe-ExploRer-TRACER
+git pull --ff-only
+
+cd backend-v2
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+deactivate
+```
+
+### Identify any existing process on port 8000
+
+Before installing the managed service, inspect the existing listener:
+
+```bash
+ss -ltnp 'sport = :8000'
+```
+
+If a manually started Uvicorn process is present, inspect its PID and command before stopping it:
+
+```bash
+ps -fp <pid>
+```
+
+Stop only the confirmed stale API process:
+
+```bash
+kill -TERM <pid>
+```
+
+Then verify port 8000 is free:
+
+```bash
+ss -ltnp 'sport = :8000'
+```
+
+Do not use a broad `pkill uvicorn` because other unrelated Uvicorn services may exist on the host.
+
+### Install and verify the unit
+
+```bash
+install -m 0644 deploy/systemd/tracer-api.service /etc/systemd/system/
+systemctl daemon-reload
+
+systemd-analyze verify /etc/systemd/system/tracer-api.service
+systemctl cat tracer-api.service
+```
+
+### Start and validate
+
+```bash
+systemctl start tracer-api.service
+systemctl status tracer-api.service --no-pager
+journalctl -u tracer-api.service -n 100 --no-pager
+```
+
+Verify the service responds with the current API:
+
+```bash
+curl -fsS http://127.0.0.1:8000/api/v2/status
+curl -fsS 'http://127.0.0.1:8000/api/v2/topology?start=now-1h&end=now&coverage=90'
+```
+
+After PR #99 or later is deployed, also verify the drill-down endpoints are present:
+
+```bash
+curl -fsS 'http://127.0.0.1:8000/api/v2/routes?start=now-1h&end=now&src=<known-source>'
+curl -fsS 'http://127.0.0.1:8000/api/v2/traces?start=now-1h&end=now&src=<known-source>'
+```
+
+Use real recent selectors in place of `<known-source>`.
+
+### Enable on boot
+
+Only after manual validation succeeds:
+
+```bash
+systemctl enable tracer-api.service
+```
+
+### Deployment procedure after future code updates
+
+For backend-v2 changes:
+
+```bash
+cd /root/ansible/playbooks/TRACe-ExploRer-TRACER
+git pull --ff-only
+
+cd backend-v2
+source .venv/bin/activate
+python -m pip install -e .
+deactivate
+
+systemctl restart tracer-api.service
+systemctl status tracer-api.service --no-pager
+curl -fsS http://127.0.0.1:8000/api/v2/status
+```
+
+A successful repository update is not considered deployed until the managed API service has been restarted and its health endpoint has been verified.
+
+### Health-check integration
+
+Keep this entry in `/etc/tracer/edge-worker.env`:
+
+```text
+TRACER_API_URL=http://127.0.0.1:8000
+```
+
+The existing `tracer-health-check` timer will then validate both `/api/v2/status` and a representative topology request every five minutes.
+
+### Production benchmark evidence
+
+The route drill-down benchmark on `umansb` completed successfully for a representative high-traffic one-hour edge:
+
+```text
+limit 25:
+  page 1 median  0.068 s
+  page 2 median  0.087 s
+  maximum        0.126 s
+  response       about 10.3 KB/page
+  cursor         present
+
+limit 50:
+  median         about 0.07 s
+  response       about 20 KB/page
+```
+
+This clears the route-query decision gate for continuing with bounded trace drill-down. The result does not remove the need to benchmark the raw trace-detail lookup separately.
