@@ -800,6 +800,14 @@ The legacy application can remain available during migration.
 
 ## 17. Current operational status
 
+The production PR #63 timestamp migration completed successfully on 2026-11-29. The production observation stream now writes `event.ingested`, and the `tracer-edges-1m` continuous transform synchronizes on `event.ingested` while continuing to group topology by measurement `@timestamp`.
+
+Production validation proved both the normal post-cutover path and a deliberate late-arrival historical minute. The transform remained green with zero index/search failures, and the FastAPI topology response matched the rollup benchmark exactly.
+
+Important data-stream idempotency rule: deterministic document IDs make overlapping writes idempotent only when the conflicting ID is checked against the same concrete backing index. After a data-stream rollover, do not assume a repeated ID in the new write backing index will deduplicate against an older backing index. Historical reconciliation must therefore use an explicit cross-generation strategy or a window known to be absent from the stream.
+
+Detailed cutover evidence is recorded in `docs/TRACER_V2_PRODUCTION_CUTOVER.md`.
+
 The first edge-observation backfill reached the extraction stage successfully and attempted roughly the expected number of writes for a one-hour window, but Elasticsearch rejected the writes because the development user did not yet have privileges on the new TRACER v2 resource families.
 
 The Elasticsearch administrator reports that the requested rights have now been granted. Effective privileges were subsequently verified with `_security/user/_has_privileges`.
@@ -822,8 +830,8 @@ tracer-edge-observations*:
   view_index_metadata           true
   monitor                       true
   manage_data_stream_lifecycle  true
-  manage                        false
-  delete                        false
+  manage                        true
+  delete                        true
 
 tracer-edges-*:
   create_index                  true
@@ -835,14 +843,9 @@ tracer-edges-*:
   monitor                       true
 ```
 
-Conclusion: all privileges required for bounded validation are present, including observation-stream monitoring and data-stream lifecycle management.
+Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-Production migration remains blocked on two additional privileges for `tracer-edge-observations*`:
-
-- `manage` is required for the production data-stream mapping/rollover work needed by the PR #63 `event.ingested` migration.
-- `delete` is required for cleanup of temporary validation resources and related lifecycle operations.
-
-Until both privileges are granted, leave the existing production observation stream and transform unchanged and continue only with non-destructive validation work.
+The remaining production blockers are operational rather than privilege-related: bounded lifecycle/retention, continuous extractor scheduling/checkpointing, monitoring, and steady-state storage/load measurement.
 
 The updated validation sequence is:
 
@@ -962,16 +965,22 @@ The bounded rollup benchmark currently satisfies the sub-second API target for t
 
 ### Milestone A: validate the derived pipeline
 
-- verify the administrator-granted Elasticsearch privileges
-- complete fixed 1-minute and 1-hour edge-observation backfills
-- verify edge-observation document count against analyzer hop observations
-- measure primary/replica bytes per document and extrapolated daily storage
-- extend to a 6-hour sample if the 1-hour result is healthy
-- start the one-minute transform on bounded data
-- measure rollup document rate, storage, checkpoint cost, and query latency
+Completed:
+
+- verified the administrator-granted Elasticsearch privileges
+- completed fixed 1-minute and 1-hour edge-observation backfills
+- verified edge-observation document count against analyzer hop observations
+- measured bounded storage/query behavior
+- validated the one-minute transform
+- validated `event.ingested` continuous synchronization in production
+- validated deliberate late-arrival handling in production
+- validated FastAPI topology output against the production rollup
+
+Remaining architecture-decision measurements:
+
+- measure steady-state primary/replica bytes per document and daily storage under continuous ingestion
+- benchmark a representative fully populated 24-hour production topology
 - decide whether the two-stage observation stream earns its storage/indexing cost
-- choose the production retention/lifecycle policy before continuous ingestion
-- benchmark a representative 24-hour topology only after the bounded storage test passes
 
 ### Milestone B: harden ingestion
 
