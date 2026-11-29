@@ -36,6 +36,8 @@ The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `includ
 
 The response always has the same node/edge graph contract regardless of the selected Elasticsearch source.
 
+Planned topology-to-route-to-trace drill-down contract: [API_DRILLDOWN_CONTRACT.md](API_DRILLDOWN_CONTRACT.md)
+
 
 ## Benchmark the topology API
 
