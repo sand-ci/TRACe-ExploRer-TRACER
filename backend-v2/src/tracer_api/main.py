@@ -10,6 +10,7 @@ from .config import Settings
 from .elastic import build_client
 from .routes import query_route_summaries
 from .topology import build_nodes, query_observation_edges, query_rollup_edges, select_edges
+from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
 from .traces import query_trace_summaries
 
 
@@ -277,3 +278,43 @@ def traces(
         "traces": trace_rows,
         "next_cursor": next_cursor,
     }
+
+
+
+@app.get("/api/v2/traces/{trace_id}")
+def trace_detail(trace_id: str):
+    cfg = settings()
+
+    try:
+        raw = fetch_raw_trace(
+            es_client(),
+            index=cfg.es_index_raw,
+            trace_id=trace_id,
+        )
+    except DuplicateTraceIdError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required raw traceroute index is not available",
+        ) from exc
+
+    if raw is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Trace {trace_id!r} was not found in the raw traceroute source",
+        )
+
+    try:
+        return normalize_raw_trace(
+            raw,
+            index_pattern=cfg.es_index_raw,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Raw trace {trace_id!r} could not be normalized: {exc}",
+        ) from exc
