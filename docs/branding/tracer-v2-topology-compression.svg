@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 topology compression</title>
+<desc id="desc">A 24-hour traceroute sample of about 882 thousand traces and 8.69 million hop observations collapses to roughly 2,059 nodes, 7,188 observed edges, and 536 ASN transitions.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06142F"/><stop offset="1" stop-color="#0B2D63"/></linearGradient><linearGradient id="funnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00D6E8" stop-opacity=".2"/><stop offset=".65" stop-color="#00C2FF" stop-opacity=".45"/><stop offset="1" stop-color="#FF8A00" stop-opacity=".65"/></linearGradient></defs>
+<rect width="1600" height="900" rx="30" fill="url(#bg)"/>
+<text x="72" y="88" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="800">Millions of observations → compact topology</text>
+<text x="72" y="130" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="23">Representative 24-hour raw analyzer result</text>
+
+<!-- cloud -->
+<g fill="#00C2FF" opacity=".7">
+  <circle cx="190" cy="290" r="7"/><circle cx="235" cy="245" r="5"/><circle cx="270" cy="310" r="8"/><circle cx="330" cy="260" r="6"/><circle cx="390" cy="325" r="7"/><circle cx="445" cy="275" r="5"/>
+  <circle cx="205" cy="370" r="5"/><circle cx="255" cy="410" r="7"/><circle cx="310" cy="365" r="5"/><circle cx="365" cy="420" r="8"/><circle cx="430" cy="380" r="6"/><circle cx="475" cy="440" r="5"/>
+  <circle cx="160" cy="455" r="6"/><circle cx="220" cy="505" r="8"/><circle cx="290" cy="475" r="5"/><circle cx="350" cy="525" r="6"/><circle cx="410" cy="490" r="8"/><circle cx="490" cy="540" r="5"/>
+</g>
+<g stroke="#5B7DBE" stroke-width="2" opacity=".32"><path d="M190 290 270 310 330 260 390 325 445 275M205 370 310 365 365 420 430 380M160 455 255 410 350 525 410 490 490 540M235 245 205 370M330 260 365 420M445 275 430 380"/></g>
+<text x="320" y="625" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="40" font-weight="800">882,121 traceroutes</text>
+<text x="320" y="670" text-anchor="middle" fill="#00D6E8" font-family="Inter,system-ui,sans-serif" font-size="34" font-weight="800">8,690,510 hop observations</text>
+<text x="320" y="710" text-anchor="middle" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="22">volume grows roughly with the time window</text>
+
+<!-- funnel -->
+<path d="M545 245 C760 300 780 360 950 400 C780 440 760 505 545 560 Z" fill="url(#funnel)"/>
+<text x="745" y="385" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">aggregate by</text>
+<text x="745" y="422" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">topology</text>
+<text x="745" y="470" text-anchor="middle" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="20">preserve observed vs gap semantics</text>
+
+<!-- compact graph -->
+<g stroke="#5B7DBE" stroke-width="6" opacity=".8" fill="none"><path d="M1090 255 1190 205 1305 250 1390 205M1090 255 1150 365 1260 335 1305 250M1150 365 1110 490 1230 545 1350 470 1260 335M1350 470 1450 375 1390 205"/></g>
+<path d="M1110 490 1150 365 1260 335" fill="none" stroke="#00D6E8" stroke-width="12" stroke-linecap="round"/>
+<path d="M1260 335 1350 470" fill="none" stroke="#A6B4C8" stroke-width="10" stroke-linecap="round" stroke-dasharray="16 15"/>
+<path d="M1350 470 1450 375" fill="none" stroke="#FF8A00" stroke-width="12" stroke-linecap="round"/>
+<g fill="#071B42" stroke="#00C2FF" stroke-width="7"><circle cx="1090" cy="255" r="16"/><circle cx="1190" cy="205" r="16"/><circle cx="1305" cy="250" r="16"/><circle cx="1390" cy="205" r="16"/><circle cx="1150" cy="365" r="16"/><circle cx="1260" cy="335" r="16"/><circle cx="1110" cy="490" r="16"/><circle cx="1230" cy="545" r="16"/><circle cx="1350" cy="470" r="16"/></g><circle cx="1450" cy="375" r="22" fill="#071B42" stroke="#FF8A00" stroke-width="9"/>
+
+<text x="1280" y="625" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="40" font-weight="800">2,059 unique nodes</text>
+<text x="1280" y="670" text-anchor="middle" fill="#00D6E8" font-family="Inter,system-ui,sans-serif" font-size="34" font-weight="800">7,188 observed edges</text>
+<text x="1280" y="710" text-anchor="middle" fill="#FFB35A" font-family="Inter,system-ui,sans-serif" font-size="30" font-weight="800">536 ASN transitions</text>
+<text x="1280" y="750" text-anchor="middle" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="22">underlying topology grows much more slowly</text>
+
+<rect x="575" y="690" width="390" height="110" rx="24" fill="#071B42" stroke="#00C2FF" stroke-width="3"/>
+<text x="770" y="735" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="24" font-weight="700">Topology compression</text>
+<text x="770" y="780" text-anchor="middle" fill="#00D6E8" font-family="Inter,system-ui,sans-serif" font-size="40" font-weight="800">≈ 1,209×</text>
+</svg>

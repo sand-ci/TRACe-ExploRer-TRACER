@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 visualization hierarchy</title>
+<desc id="desc">Four levels of exploration: ASN topology, router IP topology, route variants, and individual traceroutes.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7FAFF"/><stop offset="1" stop-color="#EDF4FC"/></linearGradient><filter id="s"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#071B42" flood-opacity=".11"/></filter></defs>
+<rect width="1500" height="900" rx="30" fill="url(#bg)"/>
+<text x="70" y="80" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="800">TRACER v2 — visualization hierarchy</text>
+<text x="70" y="120" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="23">Zoom from network-level structure to one traceroute without changing the underlying path semantics.</text>
+
+<!-- stack -->
+<g filter="url(#s)">
+<path d="M120 230 650 180 820 275 290 325z" fill="#FFFFFF" stroke="#00C2FF" stroke-width="4"/>
+<path d="M120 395 650 345 820 440 290 490z" fill="#FFFFFF" stroke="#5B7DBE" stroke-width="4"/>
+<path d="M120 560 650 510 820 605 290 655z" fill="#FFFFFF" stroke="#7EA6D3" stroke-width="4"/>
+<path d="M120 725 650 675 820 770 290 820z" fill="#FFFFFF" stroke="#A6B4C8" stroke-width="4"/>
+</g>
+
+<!-- ASN -->
+<g stroke="#FF8A00" stroke-width="7" fill="#FFFFFF"><path d="M260 273 390 236 520 275 640 225" fill="none"/><circle cx="260" cy="273" r="15"/><circle cx="390" cy="236" r="15"/><circle cx="520" cy="275" r="15"/><circle cx="640" cy="225" r="15"/></g>
+<!-- Router -->
+<g stroke="#0B5FB5" stroke-width="6" fill="#FFFFFF"><path d="M235 438 325 397 420 437 505 389 610 435 690 388" fill="none"/><path d="M325 397 400 382M420 437 465 462M505 389 565 375M610 435 650 464" fill="none" opacity=".7"/><circle cx="235" cy="438" r="11"/><circle cx="325" cy="397" r="11"/><circle cx="420" cy="437" r="11"/><circle cx="505" cy="389" r="11"/><circle cx="610" cy="435" r="11"/><circle cx="690" cy="388" r="11"/></g>
+<!-- Routes -->
+<g fill="none" stroke-linecap="round"><path d="M230 594 340 552 455 592 565 548 690 587" stroke="#00C2FF" stroke-width="9"/><path d="M230 607 330 585 445 620 575 575 690 602" stroke="#5B7DBE" stroke-width="5" opacity=".75"/><path d="M455 592 565 548" stroke="#A6B4C8" stroke-width="9" stroke-dasharray="15 14"/></g>
+<g fill="#FFFFFF" stroke="#00C2FF" stroke-width="6"><circle cx="230" cy="594" r="11"/><circle cx="340" cy="552" r="11"/><circle cx="455" cy="592" r="11"/><circle cx="565" cy="548" r="11"/><circle cx="690" cy="587" r="11"/></g>
+<circle cx="690" cy="587" r="16" fill="#FFFFFF" stroke="#FF8A00" stroke-width="7"/>
+
+<!-- individual trace -->
+<g fill="none" stroke-linecap="round"><path d="M235 756 330 714 420 752" stroke="#00C2FF" stroke-width="9"/><path d="M420 752 545 710" stroke="#A6B4C8" stroke-width="9" stroke-dasharray="15 14"/><path d="M545 710 665 748" stroke="#00C2FF" stroke-width="9"/></g>
+<g fill="#FFFFFF" stroke="#00C2FF" stroke-width="6"><circle cx="235" cy="756" r="11"/><circle cx="330" cy="714" r="11"/><circle cx="420" cy="752" r="11"/><circle cx="545" cy="710" r="11"/></g><circle cx="665" cy="748" r="16" fill="#FFFFFF" stroke="#FF8A00" stroke-width="7"/>
+
+<!-- labels -->
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="920" y="240" fill="#071B42" font-size="31" font-weight="800">ASN / network topology</text><text x="920" y="278" fill="#5B7DBE" font-size="22">AS-to-AS structure; broad network context</text>
+  <text x="920" y="405" fill="#071B42" font-size="31" font-weight="800">Router / IP topology</text><text x="920" y="443" fill="#5B7DBE" font-size="22">Observed router-level relationships</text>
+  <text x="920" y="570" fill="#071B42" font-size="31" font-weight="800">Route variants</text><text x="920" y="608" fill="#5B7DBE" font-size="22">Multiple observed paths between endpoints</text>
+  <text x="920" y="735" fill="#071B42" font-size="31" font-weight="800">Individual traceroute</text><text x="920" y="773" fill="#5B7DBE" font-size="22">One measurement, hop-by-hop with missing TTLs preserved</text>
+</g>
+<g transform="translate(1020 815)"><line x1="0" y1="0" x2="70" y2="0" stroke="#0B5FB5" stroke-width="8" stroke-linecap="round"/><text x="88" y="7" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="18">observed adjacency</text><line x1="265" y1="0" x2="335" y2="0" stroke="#7EA6D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="12 12"/><text x="353" y="7" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="18">gap relationship</text></g>
+</svg>
