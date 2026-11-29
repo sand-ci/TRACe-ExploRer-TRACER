@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 820" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 operational health visual language</title>
+<desc id="desc">Reference board for healthy, warning, critical and neutral operational status states plus worker, transform and API threshold treatments.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+</defs>
+<rect width="1500" height="820" rx="28" fill="url(#bg)"/>
+<text x="65" y="75" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">TRACER v2 — operational health states</text>
+<text x="65" y="113" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="21">Status colors are operational UI chrome; topology cyan/orange semantics remain unchanged.</text>
+
+<!-- status cards -->
+<g font-family="Inter,system-ui,sans-serif">
+  <rect x="60" y="155" width="315" height="180" rx="22" fill="#081D3F" stroke="#3DDC97" stroke-width="2"/>
+  <circle cx="112" cy="220" r="24" fill="#3DDC97"/>
+  <path d="M100 220l9 9 17-20" fill="none" stroke="#041024" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="155" y="214" fill="#3DDC97" font-size="25" font-weight="800">Healthy</text>
+  <text x="155" y="243" fill="#B9C9E2" font-size="16">exit code 0</text>
+  <text x="90" y="292" fill="#DDE8F7" font-size="15">Within target; no operator action.</text>
+
+  <rect x="397" y="155" width="315" height="180" rx="22" fill="#081D3F" stroke="#F6C453" stroke-width="2"/>
+  <path d="M449 194l28 50h-56z" fill="#F6C453"/>
+  <line x1="449" y1="208" x2="449" y2="226" stroke="#041024" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="449" cy="235" r="3.5" fill="#041024"/>
+  <text x="492" y="214" fill="#F6C453" font-size="25" font-weight="800">Warning</text>
+  <text x="492" y="243" fill="#B9C9E2" font-size="16">exit code 1</text>
+  <text x="427" y="292" fill="#DDE8F7" font-size="15">Degraded; investigate before backlog grows.</text>
+
+  <rect x="734" y="155" width="315" height="180" rx="22" fill="#081D3F" stroke="#FF5C6C" stroke-width="2"/>
+  <path d="M786 194l20 8 8 20-8 20-20 8-20-8-8-20 8-20z" fill="#FF5C6C"/>
+  <line x1="786" y1="207" x2="786" y2="228" stroke="#041024" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="786" cy="238" r="3.5" fill="#041024"/>
+  <text x="829" y="214" fill="#FF5C6C" font-size="25" font-weight="800">Critical</text>
+  <text x="829" y="243" fill="#B9C9E2" font-size="16">exit code 2</text>
+  <text x="764" y="292" fill="#DDE8F7" font-size="15">Service-impacting; operator action required.</text>
+
+  <rect x="1071" y="155" width="365" height="180" rx="22" fill="#081D3F" stroke="#8EA3BE" stroke-width="2"/>
+  <circle cx="1123" cy="220" r="24" fill="#8EA3BE"/>
+  <line x1="1112" y1="220" x2="1134" y2="220" stroke="#041024" stroke-width="6" stroke-linecap="round"/>
+  <text x="1166" y="214" fill="#DDE8F7" font-size="25" font-weight="800">Informational</text>
+  <text x="1166" y="243" fill="#B9C9E2" font-size="16">no automatic failure</text>
+  <text x="1101" y="292" fill="#DDE8F7" font-size="15">Example: source-record skip counters.</text>
+</g>
+
+<!-- threshold panels -->
+<rect x="60" y="375" width="660" height="360" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="90" y="421" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">Lag thresholds</text>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="90" y="470" fill="#DDE8F7" font-size="18" font-weight="700">Worker watermark lag</text>
+  <text x="645" y="470" text-anchor="end" fill="#B9C9E2" font-size="14">healthy example ≈123 s</text>
+  <rect x="90" y="492" width="560" height="24" rx="12" fill="#06152F"/>
+  <rect x="90" y="492" width="224" height="24" rx="12" fill="#3DDC97"/>
+  <rect x="314" y="492" width="336" height="24" fill="#F6C453"/>
+  <rect x="594" y="492" width="56" height="24" rx="0 12 12 0" fill="#FF5C6C"/>
+  <line x1="314" y1="484" x2="314" y2="525" stroke="#FFFFFF" stroke-width="2"/>
+  <line x1="594" y1="484" x2="594" y2="525" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="314" y="548" text-anchor="middle" fill="#B9C9E2" font-size="13">warning 240 s</text>
+  <text x="594" y="548" text-anchor="middle" fill="#B9C9E2" font-size="13">critical 600 s</text>
+
+  <text x="90" y="604" fill="#DDE8F7" font-size="18" font-weight="700">Transform checkpoint lag</text>
+  <rect x="90" y="626" width="560" height="24" rx="12" fill="#06152F"/>
+  <rect x="90" y="626" width="187" height="24" rx="12" fill="#3DDC97"/>
+  <rect x="277" y="626" width="317" height="24" fill="#F6C453"/>
+  <rect x="594" y="626" width="56" height="24" rx="0 12 12 0" fill="#FF5C6C"/>
+  <line x1="277" y1="618" x2="277" y2="659" stroke="#FFFFFF" stroke-width="2"/>
+  <line x1="594" y1="618" x2="594" y2="659" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="277" y="682" text-anchor="middle" fill="#B9C9E2" font-size="13">warning 300 s</text>
+  <text x="594" y="682" text-anchor="middle" fill="#B9C9E2" font-size="13">critical 900 s</text>
+</g>
+
+<rect x="750" y="375" width="686" height="360" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="780" y="421" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">Representative topology latency</text>
+<text x="780" y="453" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="15">Health probe: now-1h → now · 90% coverage</text>
+
+<rect x="790" y="500" width="560" height="32" rx="16" fill="#06152F"/>
+<rect x="790" y="500" width="112" height="32" rx="16" fill="#3DDC97"/>
+<rect x="902" y="500" width="448" height="32" fill="#F6C453"/>
+<rect x="1260" y="500" width="90" height="32" rx="0 16 16 0" fill="#FF5C6C"/>
+<line x1="902" y1="489" x2="902" y2="544" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="1260" y1="489" x2="1260" y2="544" stroke="#FFFFFF" stroke-width="2"/>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="902" y="572" text-anchor="middle" fill="#B9C9E2" font-size="14">warning 1 s</text>
+  <text x="1260" y="572" text-anchor="middle" fill="#B9C9E2" font-size="14">critical 5 s</text>
+
+  <circle cx="820" cy="625" r="10" fill="#3DDC97"/>
+  <text x="845" y="632" fill="#DDE8F7" font-size="17">Display returned edges/nodes and resolution with the latency.</text>
+
+  <circle cx="820" cy="675" r="10" fill="#8EA3BE"/>
+  <text x="845" y="682" fill="#DDE8F7" font-size="17">One probe is not a latency distribution; avoid trend claims without history.</text>
+</g>
+
+<text x="65" y="780" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">Operational colors belong to health/status UI only. Network destination orange remains #FF8A00 inside topology visualizations.</text>
+</svg>
