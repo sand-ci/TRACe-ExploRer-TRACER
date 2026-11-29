@@ -7,6 +7,33 @@ import type { AddressFamily, SelectedTopologyEdge, TopologyResponse } from "./ty
 
 const coverageOptions = [90, 95, 99, 100];
 
+function validationEdgeRank(): number | null {
+  const value = new URLSearchParams(window.location.search).get("validation_edge_rank");
+  if (!value) return null;
+  const rank = Number.parseInt(value, 10);
+  return Number.isFinite(rank) && rank >= 1 ? rank : null;
+}
+
+function selectValidationEdge(
+  data: TopologyResponse,
+  rank: number,
+): SelectedTopologyEdge | null {
+  const ordered = [...data.edges].sort(
+    (a, b) =>
+      b.observations - a.observations ||
+      a.source.localeCompare(b.source) ||
+      a.target.localeCompare(b.target),
+  );
+  const edge = ordered[rank - 1];
+  if (!edge) return null;
+  return {
+    source: edge.source,
+    target: edge.target,
+    observations: edge.observations,
+    adjacency: edge.adjacency ?? "observed",
+  };
+}
+
 export default function App() {
   const [start, setStart] = useState("now-1h");
   const [end, setEnd] = useState("now");
@@ -27,6 +54,11 @@ export default function App() {
     try {
       const result = await fetchTopology({ start, end, coverage, family, includeGaps });
       setData(result);
+
+      const edgeRank = validationEdgeRank();
+      if (edgeRank !== null) {
+        setSelectedEdge(selectValidationEdge(result, edgeRank));
+      }
     } catch (err) {
       setData(null);
       setError(err instanceof Error ? err.message : "Topology request failed");

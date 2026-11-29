@@ -11,8 +11,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:renderer": "playwright test",
-    "benchmark:renderer-live": "playwright test -c playwright.live.config.ts",
-    "test:drilldown": "playwright test tests/drilldown.spec.ts"
+    "benchmark:renderer-live": "playwright test benchmarks/live-renderer.spec.ts -c playwright.live.config.ts",
+    "test:drilldown": "playwright test tests/drilldown.spec.ts",
+    "validate:drilldown-live": "playwright test benchmarks/live-drilldown.spec.ts -c playwright.live.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",

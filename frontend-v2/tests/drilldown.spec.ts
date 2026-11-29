@@ -263,3 +263,99 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
 
   expect(pageErrors, pageErrors.map((error) => error.message).join("\n")).toEqual([]);
 });
+
+
+test("validation_edge_rank opens the real drill-down panel after topology load", async ({ page }) => {
+  await page.route("**/api/v2/topology?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: {
+          start: "2026-11-29T19:00:00Z",
+          end: "2026-11-29T20:00:00Z",
+        },
+        resolution: "rollup_1m",
+        coverage_requested: 90,
+        coverage_actual: 100,
+        filters: {
+          ipv6: null,
+          src: null,
+          dest: null,
+          include_gaps: false,
+        },
+        summary: {
+          total_observations: 318,
+          returned_observations: 318,
+          total_edges: 1,
+          returned_edges: 1,
+          returned_nodes: 2,
+        },
+        nodes: [
+          { id: "192.0.2.1", observations: 318 },
+          { id: "192.0.2.2", observations: 318 },
+        ],
+        edges: [
+          {
+            source: "192.0.2.1",
+            target: "192.0.2.2",
+            observations: 318,
+            rtt_to_ms: { min: 1.2, max: 2.3 },
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/routes?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: {
+          start: "2026-11-29T19:00:00Z",
+          end: "2026-11-29T20:00:00Z",
+        },
+        source: {
+          name: "edge_observations",
+          retention: "48h",
+          historical_completeness: "bounded_by_retention",
+        },
+        filters: {
+          from_ip: "192.0.2.1",
+          to_ip: "192.0.2.2",
+          adjacency: "observed",
+          src: null,
+          dest: null,
+          ipv6: null,
+          route_id: null,
+        },
+        summary: { returned_routes: 1 },
+        routes: [
+          {
+            route_id: "route-a",
+            legacy_route_sha1: "legacy-a",
+            src: "192.0.2.10",
+            dest: "192.0.2.99",
+            ipv6: false,
+            observations: 318,
+            first_seen: "2026-11-29T19:02:01Z",
+            last_seen: "2026-11-29T19:59:48Z",
+            representative_trace_id: "trace-a",
+          },
+        ],
+        next_cursor: null,
+      }),
+    });
+  });
+
+  await page.goto("/?validation_edge_rank=1");
+  await page.getByLabel("Start").fill("2026-11-29T19:00:00Z");
+  await page.getByLabel("End").fill("2026-11-29T20:00:00Z");
+  await page.getByRole("button", { name: /load topology/i }).click();
+
+  const panel = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: /192\.0\.2\.1.*192\.0\.2\.2/ }),
+  ).toBeVisible();
+  await expect(panel.getByText("318 trace observations")).toBeVisible();
+});
