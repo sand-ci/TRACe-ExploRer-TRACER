@@ -6,7 +6,7 @@ Implementation status:
 
 - `GET /api/v2/routes` — implemented
 - `GET /api/v2/traces` — implemented
-- `GET /api/v2/traces/{trace_id}` — planned
+- `GET /api/v2/traces/{trace_id}` — implemented
 
 ## 1. Design goals
 
@@ -315,13 +315,17 @@ Like route summaries, trace listing is bounded by the current 48-hour `tracer-ed
 
 ## 5. Individual trace detail
 
-Planned endpoint:
+Implemented endpoint:
 
 ```text
 GET /api/v2/traces/{trace_id}
 ```
 
 This endpoint returns the individual traceroute needed for route/path inspection.
+
+The implementation queries the configured raw `ps_trace-*` source by exact Elasticsearch document ID. `source_trace_id` in the observation stream is derived from this raw document ID, so no route identifier has to exist in the raw record.
+
+The raw source is authoritative. The public response identifies the configured raw source pattern but does not expose the matched Elasticsearch backing index.
 
 Proposed response:
 
@@ -394,13 +398,19 @@ ttl_delta <= 0
 
 ### Incomplete trace
 
-The API must not invent a last-hop-to-destination relationship when the destination was not actually reached.
+The API does not invent a last-hop-to-destination relationship when the destination was not actually reached. Relationships are constructed only between the conceptual source at TTL 0 and observed replies, and between consecutive observed replies.
 
 ### RTT
 
 `rtt_ms` is source-to-hop traceroute RTT.
 
 It must not be described as per-link latency.
+
+### Raw-array normalization
+
+The detail endpoint preserves only positions for which both a hop IP and TTL are known. If optional ASN or RTT arrays are shorter, the missing values are returned as `null`. Invalid/non-finite RTT values are returned as `null`.
+
+A missing raw trace returns 404. If the same raw document ID appears in more than one index matched by the configured wildcard, the API returns 409 instead of selecting one arbitrarily.
 
 ## 7. Data-source strategy
 
@@ -511,4 +521,6 @@ The topology endpoint remains independently usable from long-retention rollups.
 
 The trace-list stage is now implemented from the observation stream and remains bounded by its 48-hour retention.
 
-Before implementing `/api/v2/traces/{trace_id}`, confirm raw-trace retention and validate the exact raw-document lookup path. The detail endpoint must preserve TTL gaps and incomplete-trace semantics when it normalizes the authoritative raw record.
+The trace-detail stage now uses the authoritative raw source by exact document ID and preserves TTL gaps and incomplete-trace semantics.
+
+The raw source retention duration is intentionally not hard-coded in the API contract because it is managed independently of the 48-hour observation stream and seven-day topology rollup lifecycle. Production validation should use recent trace IDs returned by the trace-list endpoint.
