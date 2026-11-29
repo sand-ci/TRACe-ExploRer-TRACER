@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1050" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 topology visual language</title>
+<desc id="desc">Reference board showing router node roles, observed and gap edges, selection states, ASN grouping, route variants, and coverage behavior.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06142F"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1600" height="1050" rx="28" fill="url(#bg)"/>
+<text x="70" y="82" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="46" font-weight="800">TRACER v2 — topology visual language</text>
+<text x="70" y="123" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="23">Keep the base graph quiet; reserve bright cyan and orange for path meaning and interaction.</text>
+
+<!-- Nodes panel -->
+<rect x="60" y="165" width="720" height="330" rx="22" fill="#0A234D" stroke="#345A8E" stroke-width="2"/>
+<text x="92" y="213" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">Node roles</text>
+
+<g font-family="Inter,system-ui,sans-serif" font-size="18" fill="#B9C9E2">
+  <circle cx="145" cy="300" r="13" fill="#071B42" stroke="#5B7DBE" stroke-width="5"/>
+  <text x="110" y="345">Router</text>
+
+  <circle cx="290" cy="300" r="22" fill="#071B42" stroke="#00D6E8" stroke-width="7"/>
+  <circle cx="290" cy="300" r="9" fill="#071B42" stroke="#00D6E8" stroke-width="3"/>
+  <text x="262" y="345">Source</text>
+
+  <circle cx="445" cy="300" r="23" fill="#071B42" stroke="#FF8A00" stroke-width="8"/>
+  <circle cx="445" cy="300" r="7" fill="#FF8A00"/>
+  <text x="397" y="345">Destination</text>
+
+  <circle cx="605" cy="300" r="19" fill="#F5F8FF" stroke="#00C2FF" stroke-width="7" filter="url(#glow)"/>
+  <text x="570" y="345">Selected</text>
+
+  <circle cx="145" cy="420" r="16" fill="#071B42" stroke="#00C2FF" stroke-width="6"/>
+  <circle cx="145" cy="420" r="25" fill="none" stroke="#00C2FF" stroke-width="2"/>
+  <text x="114" y="463">Hover</text>
+
+  <rect x="257" y="392" width="140" height="57" rx="25" fill="#123665" stroke="#5B7DBE" stroke-width="3"/>
+  <text x="327" y="428" text-anchor="middle" fill="#FFFFFF" font-size="21" font-weight="700">AS3356</text>
+  <text x="287" y="463">ASN node</text>
+
+  <circle cx="520" cy="420" r="13" fill="#071B42" stroke="#5B7DBE" stroke-width="5" opacity=".23"/>
+  <text x="483" y="463">Dimmed</text>
+
+  <circle cx="662" cy="420" r="15" fill="#071B42" stroke="#00C2FF" stroke-width="5"/>
+  <circle cx="662" cy="420" r="25" fill="none" stroke="#F5F8FF" stroke-width="3" stroke-dasharray="5 4"/>
+  <text x="628" y="463">Focus</text>
+</g>
+
+<!-- Edges panel -->
+<rect x="820" y="165" width="720" height="330" rx="22" fill="#0A234D" stroke="#345A8E" stroke-width="2"/>
+<text x="852" y="213" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">Edge semantics</text>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <line x1="875" y1="285" x2="1115" y2="285" stroke="#5B7DBE" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="875" cy="285" r="11" fill="#071B42" stroke="#5B7DBE" stroke-width="4"/><circle cx="1115" cy="285" r="11" fill="#071B42" stroke="#5B7DBE" stroke-width="4"/>
+  <text x="1150" y="292" fill="#FFFFFF" font-size="21" font-weight="700">Observed adjacency</text>
+
+  <line x1="875" y1="355" x2="1115" y2="355" stroke="#7EA6D3" stroke-width="5" stroke-linecap="round" stroke-dasharray="13 12"/>
+  <circle cx="875" cy="355" r="11" fill="#071B42" stroke="#7EA6D3" stroke-width="4"/><circle cx="1115" cy="355" r="11" fill="#071B42" stroke="#7EA6D3" stroke-width="4"/>
+  <text x="1150" y="362" fill="#FFFFFF" font-size="21" font-weight="700">Gap relationship</text>
+
+  <line x1="875" y1="425" x2="1115" y2="425" stroke="#00C2FF" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="875" cy="425" r="13" fill="#071B42" stroke="#00D6E8" stroke-width="5"/><circle cx="1115" cy="425" r="14" fill="#071B42" stroke="#FF8A00" stroke-width="6"/>
+  <text x="1150" y="432" fill="#FFFFFF" font-size="21" font-weight="700">Selected observed route</text>
+</g>
+
+<!-- focus example -->
+<rect x="60" y="535" width="980" height="430" rx="22" fill="#081D3F" stroke="#345A8E" stroke-width="2"/>
+<text x="92" y="583" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">Route focus inside dense topology</text>
+<text x="92" y="615" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="18">Dim non-route context; preserve a selected gap as dashed.</text>
+
+<!-- ASN hulls -->
+<path d="M130 690 C200 625 360 625 420 700 C450 770 390 865 250 875 C135 862 90 770 130 690Z" fill="#5B7DBE" fill-opacity=".07" stroke="#5B7DBE" stroke-opacity=".28" stroke-width="3"/>
+<text x="145" y="678" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="17" font-weight="700">AS6453</text>
+<path d="M470 665 C570 615 760 635 830 710 C855 790 790 875 630 880 C510 865 440 780 470 665Z" fill="#5B7DBE" fill-opacity=".07" stroke="#5B7DBE" stroke-opacity=".28" stroke-width="3"/>
+<text x="490" y="661" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="17" font-weight="700">AS3356</text>
+
+<!-- Context topology -->
+<g stroke="#5B7DBE" stroke-width="4" opacity=".22" fill="none">
+  <path d="M165 740 250 690 340 740 400 820"/><path d="M250 690 270 805 400 820"/><path d="M340 740 505 715 610 665 720 725 820 690"/><path d="M505 715 555 820 690 845 795 790 820 690"/><path d="M610 665 690 845"/>
+</g>
+<g fill="#071B42" stroke="#5B7DBE" stroke-width="4" opacity=".34">
+  <circle cx="165" cy="740" r="10"/><circle cx="250" cy="690" r="10"/><circle cx="340" cy="740" r="10"/><circle cx="400" cy="820" r="10"/><circle cx="270" cy="805" r="10"/><circle cx="505" cy="715" r="10"/><circle cx="610" cy="665" r="10"/><circle cx="720" cy="725" r="10"/><circle cx="820" cy="690" r="10"/><circle cx="555" cy="820" r="10"/><circle cx="690" cy="845" r="10"/><circle cx="795" cy="790" r="10"/>
+</g>
+
+<!-- selected route -->
+<path d="M130 835 250 760 390 785" fill="none" stroke="#00C2FF" stroke-width="9" stroke-linecap="round"/>
+<path d="M390 785 565 740" fill="none" stroke="#7EA6D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="15 14"/>
+<path d="M565 740 690 705 860 755" fill="none" stroke="#00C2FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="130" cy="835" r="20" fill="#071B42" stroke="#00D6E8" stroke-width="7"/>
+<circle cx="250" cy="760" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="390" cy="785" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="565" cy="740" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="690" cy="705" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="860" cy="755" r="21" fill="#071B42" stroke="#FF8A00" stroke-width="8"/><circle cx="860" cy="755" r="6" fill="#FF8A00"/>
+
+<!-- Side principles -->
+<rect x="1080" y="535" width="460" height="430" rx="22" fill="#0A234D" stroke="#345A8E" stroke-width="2"/>
+<text x="1112" y="583" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">Overview rules</text>
+<g font-family="Inter,system-ui,sans-serif" font-size="20" fill="#DDE8F7">
+  <text x="1115" y="640">• Start at 90% coverage</text>
+  <text x="1115" y="688">• Hide gaps by default</text>
+  <text x="1115" y="736">• Log-scale / clamp edge width</text>
+  <text x="1115" y="784">• Labels on interaction</text>
+  <text x="1115" y="832">• Avoid arrowheads on every edge</text>
+  <text x="1115" y="880">• Keep ASN hulls low contrast</text>
+  <text x="1115" y="928">• Do not encode meaning by color alone</text>
+</g>
+</svg>
