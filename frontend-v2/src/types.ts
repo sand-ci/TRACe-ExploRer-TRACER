@@ -1,4 +1,5 @@
 export type AddressFamily = "all" | "ipv4" | "ipv6";
+export type TopologyView = "router" | "asn";
 export type TopologyAdjacency = "observed" | "gap" | "anomalous";
 
 export interface TopologyNode {
@@ -22,6 +23,7 @@ export interface SelectedTopologyEdge {
   target: string;
   observations: number;
   adjacency: TopologyAdjacency;
+  kind?: TopologyView;
 }
 
 export interface TopologyResponse {
@@ -29,7 +31,7 @@ export interface TopologyResponse {
     start: string;
     end: string;
   };
-  resolution: "rollup_1m" | "edge_observations";
+  resolution: "rollup_1m" | "edge_observations" | "asn_observations";
   coverage_requested: number;
   coverage_actual: number;
   filters: {
@@ -81,6 +83,8 @@ export interface RouteListResponse {
     dest: string | null;
     ipv6: boolean | null;
     route_id: string | null;
+    from_asn?: number | null;
+    to_asn?: number | null;
   };
   summary: {
     returned_routes: number;
