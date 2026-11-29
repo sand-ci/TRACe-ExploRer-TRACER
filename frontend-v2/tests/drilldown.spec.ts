@@ -569,3 +569,112 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   await expect(graph).toHaveAttribute("data-trace-overlay", "trace-explore");
   await expect(graph.getByText("Selected trace highlighted; unrelated topology is dimmed.")).toBeVisible();
 });
+
+
+test("ASN overview drills into routes using ASN transition filters", async ({ page }) => {
+  let routeRequestUrl = "";
+
+  await page.route("**/api/v2/topology/asn?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        resolution: "asn_observations",
+        coverage_requested: 90,
+        coverage_actual: 91.2,
+        filters: {
+          ipv6: null,
+          src: null,
+          dest: null,
+          include_gaps: false,
+        },
+        summary: {
+          total_observations: 100,
+          returned_observations: 92,
+          total_edges: 2,
+          returned_edges: 2,
+          returned_nodes: 3,
+        },
+        nodes: [
+          { id: "AS64500", observations: 80 },
+          { id: "AS64501", observations: 70 },
+          { id: "AS64502", observations: 20 },
+        ],
+        edges: [
+          {
+            source: "AS64500",
+            target: "AS64501",
+            observations: 72,
+            adjacency: "observed",
+            rtt_to_ms: { min: null, max: null },
+          },
+          {
+            source: "AS64501",
+            target: "AS64502",
+            observations: 20,
+            adjacency: "observed",
+            rtt_to_ms: { min: null, max: null },
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/routes?**", async (route) => {
+    routeRequestUrl = route.request().url();
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        source: {
+          name: "edge_observations",
+          retention: "48h",
+          historical_completeness: "bounded_by_retention",
+        },
+        filters: {
+          from_ip: null,
+          to_ip: null,
+          adjacency: "observed",
+          src: null,
+          dest: null,
+          ipv6: null,
+          route_id: null,
+          from_asn: 64500,
+          to_asn: 64501,
+        },
+        summary: { returned_routes: 1 },
+        routes: [
+          {
+            route_id: "route-asn",
+            legacy_route_sha1: "legacy-asn",
+            src: "192.0.2.10",
+            dest: "192.0.2.99",
+            ipv6: false,
+            observations: 12,
+            first_seen: "2026-11-29T21:00:00Z",
+            last_seen: "2026-11-29T21:59:00Z",
+            representative_trace_id: "trace-asn",
+          },
+        ],
+        next_cursor: null,
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("View").selectOption("asn");
+  await page.getByRole("button", { name: /load topology/i }).click();
+
+  await expect(page.getByLabel("Search ASN")).toBeVisible();
+  await expect(page.getByText("Top ASNs")).toBeVisible();
+
+  await page.locator(".relationship-item").first().click();
+
+  await expect(page.getByText("12 trace observations")).toBeVisible();
+
+  const url = new URL(routeRequestUrl);
+  expect(url.searchParams.get("from_asn")).toBe("64500");
+  expect(url.searchParams.get("to_asn")).toBe("64501");
+  expect(url.searchParams.get("adjacency")).toBe("observed");
+  expect(url.searchParams.get("from_ip")).toBeNull();
+});
