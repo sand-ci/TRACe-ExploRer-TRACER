@@ -80,7 +80,11 @@ def fetch_raw_trace(es, *, index: str, trace_id: str) -> Optional[Dict[str, Any]
     return source
 
 
-def normalize_raw_trace(record: Dict[str, Any]) -> Dict[str, Any]:
+def normalize_raw_trace(
+    record: Dict[str, Any],
+    *,
+    index_pattern: str = "ps_trace-*",
+) -> Dict[str, Any]:
     trace_id = str(record.get("_id") or "")
     if not trace_id:
         raise ValueError("Raw trace is missing its document ID")
@@ -165,7 +169,8 @@ def normalize_raw_trace(record: Dict[str, Any]) -> Dict[str, Any]:
         "destination_reached": bool(record.get("destination_reached")),
         "source": {
             "name": "raw_ps_trace",
-            "index_pattern": "ps_trace-*",
+            "index_pattern": index_pattern,
+            "matched_index": record.get("_index"),
             "authoritative": True,
         },
         "hops": hop_rows,
