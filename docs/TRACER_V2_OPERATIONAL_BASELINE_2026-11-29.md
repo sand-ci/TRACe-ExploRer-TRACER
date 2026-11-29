@@ -200,3 +200,105 @@ watermark_lag_seconds
 ```
 
 These metrics make it possible to distinguish healthy zero-error indexing from silent source-record rejection and to alert on growing ingest lag.
+
+
+## Live drill-down production validation
+
+After deploying the raw trace-detail endpoint and PR #107 validator to `umansb`, the complete backend drill-down chain passed against live production data.
+
+Validation window:
+
+```text
+start       now-1h
+end         now
+coverage    90%
+edge rank   1
+```
+
+Topology stage:
+
+```text
+resolution             rollup_1m
+coverage actual        90.006%
+total observations     291,006
+returned observations  261,924
+total edges              5,866
+returned edges           1,838
+returned nodes           1,123
+latency                 0.401 s
+response size          313,946 bytes
+```
+
+Selected topology relationship:
+
+```text
+2001:630:0:10::1a -> 2001:630:0:10::1e1
+observations  1,706
+adjacency     observed
+```
+
+Route stage:
+
+```text
+returned routes         25
+cursor present          yes
+latency                 0.222 s
+response size          10,286 bytes
+```
+
+Selected canonical route:
+
+```text
+route_id     0463e51aafc779236cecb785f036b23a542e3f4c9508f3adcfa7ce4c93ca6b59
+legacy_sha1  ebf38d0cb2cccb688e2ee1a08909416572816a2a
+src          2001:630:40:ef:0:0:0:7b
+dest         2001:720:420:c003:0:0:0:3
+ipv6         true
+observations 6
+```
+
+Trace-list stage:
+
+```text
+returned traces         6
+cursor present          no
+latency                 0.102 s
+response size           2,448 bytes
+```
+
+Selected trace:
+
+```text
+trace_id             b310785f-67e1-4e38-9e7c-e2f3731f3338
+timestamp            2026-11-29T21:47:05.605030551Z
+destination_reached  false
+```
+
+Raw-detail stage:
+
+```text
+latency                 0.406 s
+response size           3,089 bytes
+hop replies             13
+relationships           13
+gap relationships        1
+anomalous relationships  0
+raw source              ps_trace-*
+authoritative           true
+```
+
+All validator checks passed:
+
+```text
+trace_id_consistency             passed
+route_id_consistency             passed
+raw_source_authoritative         passed
+relationship_semantics           passed
+relationship_count               passed
+rtt_values                       passed
+incomplete_trace_destination     passed
+```
+
+This is the first production proof that the complete TRACER v2 drill-down chain preserves the required gap and incomplete-trace semantics against a real raw traceroute.
+
+The raw detail request was slower than the selected route and trace-list requests in this sample, but it remained sub-second. This is a single production sample, not a latency distribution or SLO.
