@@ -174,3 +174,15 @@ The recommendation is tied to measured production targets: approximately 1,831 e
 Supporting visual:
 
 - `tracer-v2-renderer-architecture.svg` — renderer stack, measured validation envelope, and topology-semantic fit
+
+
+## Renderer acceptance package
+
+The first Sigma/Graphology implementation should be validated against [`TRACER_V2_RENDERER_ACCEPTANCE.md`](TRACER_V2_RENDERER_ACCEPTANCE.md).
+
+Supporting assets:
+
+- `renderer-acceptance-fixture.json` — deterministic topology fixture using current API-compatible node/edge fields plus renderer-only selection/position state
+- `tracer-v2-renderer-acceptance.svg` — expected semantic rendering for the fixture
+
+The acceptance package defines visual correctness, interaction checks, measured production graph-size tests, and the evidence that should accompany the first functional renderer PR.
