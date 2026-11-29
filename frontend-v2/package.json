@@ -13,7 +13,8 @@
     "test:renderer": "playwright test",
     "benchmark:renderer-live": "playwright test benchmarks/live-renderer.spec.ts -c playwright.live.config.ts",
     "test:drilldown": "playwright test tests/drilldown.spec.ts",
-    "validate:drilldown-live": "playwright test benchmarks/live-drilldown.spec.ts -c playwright.live.config.ts"
+    "validate:drilldown-live": "playwright test benchmarks/live-drilldown.spec.ts -c playwright.live.config.ts",
+    "validate:asn-live": "playwright test benchmarks/live-asn-drilldown.spec.ts -c playwright.live.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",
