@@ -845,7 +845,7 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The remaining production blockers are operational rather than privilege-related: bounded lifecycle/retention, continuous extractor scheduling/checkpointing, monitoring, and steady-state storage/load measurement.
+The production lifecycle, checkpointed continuous extractor, and end-to-end worker validation are now complete. The remaining production blockers are managed-service deployment, monitoring/failure reporting, service-identity hardening, and steady-state storage/load measurement.
 
 The updated validation sequence is:
 
@@ -984,18 +984,21 @@ Remaining architecture-decision measurements:
 
 ### Milestone B: harden ingestion
 
-Implemented in the continuous-worker branch:
+Completed:
 
 - one-shot continuous extraction command suitable for systemd/cron scheduling
 - durable raw-ingest watermark using `ingest_timestamp`
 - bounded safety-delayed processing windows
 - atomic checkpoint persistence and single-instance locking
 - incomplete-window retry protection across observation-stream rollovers
+- 48-hour lifecycle on `tracer-edge-observations`
+- 7-day retention on `tracer-edges-1m`
+- two-run production worker validation from raw ingest through FastAPI
+- managed systemd service/timer deployment files prepared
 
 Remaining:
 
-- deploy and validate the worker against production raw ingestion
-- set edge-observation retention
+- install and validate the managed systemd unit on the production host
 - add operational metrics and failure reporting
 - decide whether a dedicated service API key is used
 
