@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 selected route focus example</title>
+<desc id="desc">Example of a selected traceroute-derived route highlighted in cyan and orange over a dimmed dense router topology, with a dashed gap preserved in the selected path.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <filter id="g"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1600" height="900" rx="28" fill="url(#bg)"/>
+<text x="70" y="82" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="800">Selected route focus</text>
+<text x="70" y="122" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="23">Selected observed segments stay bright; missing-hop spans stay dashed even when selected.</text>
+
+<!-- hulls -->
+<path d="M80 270 C170 180 470 160 610 280 C650 450 520 620 260 635 C100 590 35 430 80 270Z" fill="#5B7DBE" fill-opacity=".055" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="105" y="248" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="700">AS6453</text>
+<path d="M610 210 C790 140 1110 185 1205 340 C1215 535 1010 680 750 640 C610 560 555 380 610 210Z" fill="#5B7DBE" fill-opacity=".055" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="640" y="216" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="700">AS3356</text>
+<path d="M1165 250 C1310 180 1515 260 1545 400 C1530 600 1375 690 1195 615 C1115 525 1110 365 1165 250Z" fill="#5B7DBE" fill-opacity=".055" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="1200" y="252" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="700">AS1299</text>
+
+<!-- dense background -->
+<g opacity=".21" stroke="#5B7DBE" stroke-width="3.5" fill="none">
+  <path d="M130 355 250 255 370 330 470 235 585 350"/>
+  <path d="M130 355 220 500 365 450 500 545 585 350"/>
+  <path d="M250 255 365 450M370 330 220 500M470 235 500 545"/>
+  <path d="M585 350 690 280 790 385 900 255 1010 390 1110 300 1210 420"/>
+  <path d="M690 280 730 520 900 255 925 530 1110 300 1080 545 1210 420"/>
+  <path d="M730 520 925 530 1080 545"/>
+  <path d="M1210 420 1305 300 1430 390 1500 300M1210 420 1320 560 1430 390 1490 560"/>
+</g>
+<g opacity=".28" fill="#071B42" stroke="#5B7DBE" stroke-width="4">
+  <circle cx="130" cy="355" r="10"/><circle cx="250" cy="255" r="10"/><circle cx="370" cy="330" r="10"/><circle cx="470" cy="235" r="10"/><circle cx="585" cy="350" r="10"/><circle cx="220" cy="500" r="10"/><circle cx="365" cy="450" r="10"/><circle cx="500" cy="545" r="10"/>
+  <circle cx="690" cy="280" r="10"/><circle cx="790" cy="385" r="10"/><circle cx="900" cy="255" r="10"/><circle cx="1010" cy="390" r="10"/><circle cx="1110" cy="300" r="10"/><circle cx="1210" cy="420" r="10"/><circle cx="730" cy="520" r="10"/><circle cx="925" cy="530" r="10"/><circle cx="1080" cy="545" r="10"/>
+  <circle cx="1305" cy="300" r="10"/><circle cx="1430" cy="390" r="10"/><circle cx="1500" cy="300" r="10"/><circle cx="1320" cy="560" r="10"/><circle cx="1490" cy="560" r="10"/>
+</g>
+
+<!-- route -->
+<path d="M115 570 250 470 390 500 555 400" fill="none" stroke="#00C2FF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M555 400 760 365" fill="none" stroke="#7EA6D3" stroke-width="9" stroke-linecap="round" stroke-dasharray="17 16"/>
+<path d="M760 365 940 425 1115 385 1280 465 1460 405" fill="none" stroke="#00C2FF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+<circle cx="115" cy="570" r="24" fill="#071B42" stroke="#00D6E8" stroke-width="9" filter="url(#g)"/>
+<circle cx="250" cy="470" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="390" cy="500" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="555" cy="400" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="760" cy="365" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="940" cy="425" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="1115" cy="385" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="1280" cy="465" r="14" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+<circle cx="1460" cy="405" r="27" fill="#071B42" stroke="#FF8A00" stroke-width="10" filter="url(#g)"/><circle cx="1460" cy="405" r="8" fill="#FF8A00"/>
+
+<!-- bottom status -->
+<rect x="70" y="740" width="1460" height="98" rx="20" fill="#0A234D" stroke="#345A8E" stroke-width="2"/>
+<circle cx="105" cy="789" r="10" fill="#071B42" stroke="#00D6E8" stroke-width="5"/>
+<text x="132" y="797" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="20">Source</text>
+<line x1="255" y1="789" x2="315" y2="789" stroke="#00C2FF" stroke-width="6" stroke-linecap="round"/>
+<text x="335" y="797" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="20">Observed selected route</text>
+<line x1="610" y1="789" x2="670" y2="789" stroke="#7EA6D3" stroke-width="6" stroke-dasharray="10 9"/>
+<text x="690" y="797" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="20">Missing-hop gap</text>
+<circle cx="930" cy="789" r="12" fill="#071B42" stroke="#FF8A00" stroke-width="6"/><circle cx="930" cy="789" r="4" fill="#FF8A00"/>
+<text x="955" y="797" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="20">Destination</text>
+<text x="1195" y="797" fill="#00D6E8" font-family="Inter,system-ui,sans-serif" font-size="21" font-weight="800">90% coverage · context dimmed</text>
+</svg>
