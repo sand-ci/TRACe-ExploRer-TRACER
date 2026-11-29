@@ -820,10 +820,12 @@ tracer-edge-observations*:
   create_index                  true
   read                          true
   view_index_metadata           true
-  monitor                       false
-  manage_data_stream_lifecycle  false
+  monitor                       true
+  manage_data_stream_lifecycle  true
+  manage                        false
+  delete                        false
 
-tracer-edges-1m*:
+tracer-edges-*:
   create_index                  true
   index                         true
   read                          true
@@ -833,17 +835,19 @@ tracer-edges-1m*:
   monitor                       true
 ```
 
-Conclusion: all privileges required for bounded pipeline validation are present. The two missing observation-stream privileges are operational extras:
+Conclusion: all privileges required for bounded validation are present, including observation-stream monitoring and data-stream lifecycle management.
 
-- `monitor` is needed to inspect index store statistics directly for empirical storage sizing.
-- `manage_data_stream_lifecycle` is needed if this account is expected to configure data-stream retention itself.
+Production migration remains blocked on two additional privileges for `tracer-edge-observations*`:
 
-Neither missing privilege blocks edge extraction or the current transform path.
+- `manage` is required for the production data-stream mapping/rollover work needed by the PR #63 `event.ingested` migration.
+- `delete` is required for cleanup of temporary validation resources and related lifecycle operations.
+
+Until both privileges are granted, leave the existing production observation stream and transform unchanged and continue only with non-destructive validation work.
 
 The updated validation sequence is:
 
 ```text
-1. Effective Elasticsearch privileges verified: pipeline minimum is satisfied; observation-stream `monitor` and `manage_data_stream_lifecycle` are the only missing validation/lifecycle extras.
+1. Effective Elasticsearch privileges verified: bounded validation privileges are satisfied; production cutover is waiting only on observation-stream `manage` and `delete`.
 2. Verify or explicitly create tracer-edge-observations.
 3. Run a fixed 1-minute extraction smoke test.
 4. Run a fixed 1-hour extraction backfill.
