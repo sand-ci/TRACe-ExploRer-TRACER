@@ -340,7 +340,7 @@ export default function App() {
                   type="search"
                   value={nodeSearch}
                   placeholder={view === "asn" ? "AS number, e.g. AS7922" : "IPv4 or IPv6 address"}
-                  onChange={(event) => setRouterSearch(event.target.value)}
+                  onChange={(event) => setNodeSearch(event.target.value)}
                 />
               </label>
 
