@@ -9,6 +9,8 @@ from elasticsearch import Elasticsearch
 SOURCE_FIELDS = [
     "@timestamp",
     "timestamp",
+    "created_at",
+    "ingest_timestamp",
     "src",
     "dest",
     "hops",
@@ -31,9 +33,10 @@ def iter_traces(
     ipv6: bool | None = None,
     src: str | None = None,
     dest: str | None = None,
+    time_field: str = "@timestamp",
 ) -> Iterator[dict[str, Any]]:
     filters: list[dict[str, Any]] = [
-        {"range": {"@timestamp": {"gte": start, "lt": end}}},
+        {"range": {time_field: {"gte": start, "lt": end}}},
     ]
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
@@ -55,7 +58,7 @@ def iter_traces(
                 "query": {"bool": {"filter": filters}},
                 "_source": SOURCE_FIELDS,
                 "sort": [
-                    {"@timestamp": {"order": "asc", "format": "strict_date_optional_time_nanos"}},
+                    {time_field: {"order": "asc", "format": "strict_date_optional_time_nanos"}},
                     {"_shard_doc": "asc"},
                 ],
                 "track_total_hits": False,
