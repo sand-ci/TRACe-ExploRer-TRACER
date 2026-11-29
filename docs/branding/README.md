@@ -136,3 +136,10 @@ Supporting source artwork:
 - `tracer-v2-topology-workspace-mockup.svg` — full desktop analysis workspace showing controls, topology canvas, selected route, gap semantics, and contextual inspector
 
 Important implementation boundary: the mockup includes planned route/trace drill-down states to illustrate the intended UX. Those panels are design references for the documented `/api/v2/routes` and `/api/v2/traces` contracts and should not be interpreted as already-implemented backend behavior.
+
+
+## Operational baseline visual
+
+`tracer-v2-operational-baseline.svg` summarizes the first one-hour steady-state production baseline from 2026-11-29.
+
+It is intended for architecture reviews, project updates, README/documentation callouts, and presentations. The visual uses only measured values from `docs/TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md` and explicitly keeps the fully populated 24-hour production benchmark as a pending decision gate.
