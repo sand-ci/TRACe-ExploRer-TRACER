@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 social preview</title>
+<desc id="desc">TRACER v2 identity with a highlighted traceroute through a research-network topology.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06142F"/><stop offset="1" stop-color="#0B2D63"/></linearGradient>
+  <linearGradient id="trace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00D6E8"/><stop offset=".7" stop-color="#00C2FF"/><stop offset="1" stop-color="#FF8A00"/></linearGradient>
+</defs>
+<rect width="1280" height="640" fill="url(#bg)"/>
+<g opacity=".55" stroke="#5B7DBE" stroke-width="4" fill="none">
+  <path d="M735 115 870 78 1010 132 1145 86"/>
+  <path d="M735 115 805 228 955 218 1010 132"/>
+  <path d="M805 228 760 358 930 416 1085 337 955 218"/>
+  <path d="M930 416 1128 478 1085 337 1170 255 1010 132"/>
+  <path d="M760 358 690 482 930 416"/>
+</g>
+<g fill="#0A234D" stroke="#00C2FF" stroke-width="7">
+  <circle cx="735" cy="115" r="15"/><circle cx="870" cy="78" r="15"/><circle cx="1010" cy="132" r="15"/><circle cx="1145" cy="86" r="15"/>
+  <circle cx="805" cy="228" r="15"/><circle cx="955" cy="218" r="15"/><circle cx="760" cy="358" r="15"/><circle cx="930" cy="416" r="15"/>
+  <circle cx="1085" cy="337" r="15"/><circle cx="1170" cy="255" r="15"/><circle cx="1128" cy="478" r="15"/><circle cx="690" cy="482" r="15"/>
+</g>
+<path d="M690 482 760 358 805 228" fill="none" stroke="url(#trace)" stroke-width="13" stroke-linecap="round"/>
+<path d="M805 228 955 218" fill="none" stroke="#A6B4C8" stroke-width="11" stroke-linecap="round" stroke-dasharray="18 18"/>
+<path d="M955 218 1085 337 1170 255" fill="none" stroke="url(#trace)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="690" cy="482" r="24" fill="#071B42" stroke="#00D6E8" stroke-width="10"/>
+<circle cx="1170" cy="255" r="28" fill="#071B42" stroke="#FF8A00" stroke-width="11"/><circle cx="1170" cy="255" r="9" fill="#FF8A00"/>
+<g transform="translate(56 78)">
+  <path fill="#FFFFFF" d="M26 16h210l-13 56h-56l-33 154H71l33-154H13z"/>
+  <path d="M83 199 104 160 123 126 130 72 74 47 147 47" fill="none" stroke="#00C2FF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M147 47h52" fill="none" stroke="#A6B4C8" stroke-width="8" stroke-linecap="round" stroke-dasharray="10 10"/>
+  <circle cx="210" cy="47" r="14" fill="#071B42" stroke="#FF8A00" stroke-width="8"/>
+</g>
+<text x="320" y="180" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="118" font-weight="800" letter-spacing="3">TRACER</text>
+<text x="930" y="180" fill="#FF8A00" font-family="Inter, system-ui, sans-serif" font-size="76" font-weight="800">v2</text>
+<text x="72" y="385" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="46" font-weight="700">Explore real Internet paths.</text>
+<text x="72" y="440" fill="#B9C9E2" font-family="Inter, system-ui, sans-serif" font-size="31">Traceroute measurements → observed topology → interactive visualization</text>
+<text x="72" y="520" fill="#00D6E8" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="700" letter-spacing="2">RESEARCH &amp; EDUCATION NETWORKING</text>
+</svg>
