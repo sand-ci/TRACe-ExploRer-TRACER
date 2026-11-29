@@ -163,6 +163,7 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
   const rendererRef = useRef<Sigma<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
   const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<RendererTelemetry | null>(null);
 
   const selectedNodeData = useMemo(
     () => data.nodes.find((node) => node.id === selectedNode) ?? null,
@@ -174,6 +175,7 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
     if (!container) return;
 
     setSelectedNode(null);
+    setTelemetry(null);
     const graphBuildStarted = performance.now();
     const graph = buildGraph(data);
     const graphBuildMs = performance.now() - graphBuildStarted;
@@ -287,13 +289,15 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
       layout.stop();
       const layoutRunMs = performance.now() - layoutStarted;
       renderer.getCamera().reset({ duration: 350 });
-      onTelemetry?.({
+      const completedTelemetry: RendererTelemetry = {
         nodeCount: graph.order,
         edgeCount: graph.size,
         graphBuildMs,
         rendererInitMs,
         layoutRunMs,
-      });
+      };
+      setTelemetry(completedTelemetry);
+      onTelemetry?.(completedTelemetry);
     }, graph.order > 1500 ? 3200 : 2200);
 
     return () => {
@@ -330,7 +334,16 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
   }
 
   return (
-    <section className="panel topology-panel" aria-label="Interactive topology graph">
+    <section
+      className="panel topology-panel"
+      aria-label="Interactive topology graph"
+      data-renderer-ready={telemetry ? "true" : "false"}
+      data-renderer-nodes={telemetry?.nodeCount ?? data.nodes.length}
+      data-renderer-edges={telemetry?.edgeCount ?? data.edges.length}
+      data-renderer-graph-build-ms={telemetry?.graphBuildMs ?? ""}
+      data-renderer-init-ms={telemetry?.rendererInitMs ?? ""}
+      data-renderer-layout-ms={telemetry?.layoutRunMs ?? ""}
+    >
       <div className="topology-toolbar">
         <div>
           <p className="eyebrow">Sigma.js WebGL topology</p>
