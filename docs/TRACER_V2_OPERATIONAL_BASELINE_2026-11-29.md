@@ -302,3 +302,130 @@ incomplete_trace_destination     passed
 This is the first production proof that the complete TRACER v2 drill-down chain preserves the required gap and incomplete-trace semantics against a real raw traceroute.
 
 The raw detail request was slower than the selected route and trace-list requests in this sample, but it remained sub-second. This is a single production sample, not a latency distribution or SLO.
+
+
+## ASN overview production validation
+
+After deploying PR #111 and the PR #112 validator to `umansb`, the live ASN overview and drill-down chain passed against production data.
+
+Validation window:
+
+```text
+start       now-1h
+end         now
+coverage    90%
+edge rank   1
+```
+
+Router topology for the same window:
+
+```text
+resolution             rollup_1m
+coverage actual        90.005%
+total observations     291,412
+returned observations  262,285
+total edges              5,799
+returned edges           1,830
+returned nodes           1,112
+latency                 0.446 s
+response size          312,051 bytes
+```
+
+ASN topology:
+
+```text
+resolution             asn_observations
+coverage actual        90.220%
+total observations      50,849
+returned observations   45,876
+total edges                 252
+returned edges               86
+returned nodes               52
+latency                 0.277 s
+response size           12,327 bytes
+```
+
+Structural reduction relative to the router topology:
+
+```text
+nodes ratio             0.0468
+edges ratio             0.0470
+node reduction          95.32%
+edge reduction          95.30%
+```
+
+Selected observed inter-AS transition:
+
+```text
+AS20965 -> AS2200
+observations  3,510
+adjacency     observed
+```
+
+Route stage:
+
+```text
+returned routes         25
+cursor present          yes
+latency                 0.182 s
+response size          10,345 bytes
+```
+
+Selected canonical route:
+
+```text
+route_id     0030ef2935361bd385e0991fb565e532cafc3c050e9da2e639e8c471dc34c4b8
+legacy_sha1  e200bc4829b80dcd3a41524060c56fbce243534e
+src          2607:f8f0:c11:700b:0:0:0:60
+dest         2001:660:5009:9:193:48:99:76
+ipv6         true
+observations 6
+```
+
+Trace stage:
+
+```text
+returned traces         6
+cursor present          no
+latency                 0.057 s
+response size           2,484 bytes
+```
+
+Selected trace:
+
+```text
+trace_id             835013ed-7ce8-42a7-ab92-24b298b8611f
+timestamp            2026-11-29T22:28:11.182079843Z
+destination_reached  true
+```
+
+Raw-detail stage:
+
+```text
+latency                  0.187 s
+response size            3,942 bytes
+hop replies                 17
+relationships               17
+gap relationships            1
+anomalous relationships      0
+raw source              ps_trace-*
+authoritative           true
+```
+
+All validator checks passed:
+
+```text
+asn_resolution                  passed
+observed_asn_semantics          passed
+inter_as_transition             passed
+asn_graph_is_smaller            passed
+route_filter_consistency        passed
+trace_id_consistency            passed
+route_id_consistency            passed
+raw_source_authoritative        passed
+relationship_semantics          passed
+relationship_count              passed
+rtt_values                      passed
+```
+
+This validates the ASN overview as a materially smaller structural entry point while preserving drill-down into real canonical routes, traces, and authoritative raw traceroute semantics.
