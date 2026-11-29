@@ -1,0 +1,70 @@
+# TRACER v2 visual identity
+
+This directory contains the initial visual-identity system for **TRACER v2 (TRACe ExploRer)**.
+
+The design is intentionally specific to traceroute-derived topology rather than generic "connected dots" imagery. The primary mark is a routed **T** containing an active path, an explicitly dashed gap, and a destination node.
+
+## Primary assets
+
+| Asset | Purpose |
+| --- | --- |
+| `tracer-v2-mark.svg` | Standalone mark for light backgrounds |
+| `tracer-v2-mark-dark.svg` | Standalone mark for dark backgrounds |
+| `tracer-v2-logo-horizontal.svg` | Horizontal wordmark for light backgrounds |
+| `tracer-v2-logo-horizontal-dark.svg` | Horizontal wordmark for dark backgrounds |
+| `tracer-v2-social-preview.svg` | Source artwork for GitHub/social-preview graphics |
+| `tracer-v2-network-semantics.svg` | Documentation graphic for observed links vs. gap relationships |
+| `brand-tokens.css` | Shared color tokens for the v2 frontend and documentation |
+
+## Visual semantics
+
+TRACER should preserve the distinction between **observed adjacency** and **unknown intermediate hops** wherever topology is drawn.
+
+- **Observed link:** solid line between consecutive responding traceroute hops, i.e. TTL N → TTL N+1.
+- **Gap relationship:** dashed line when one or more intervening TTLs did not respond.
+- A dashed gap is **not** a claim of physical router-to-router adjacency.
+- **Cyan** is the primary active-trace/source color.
+- **Orange** is reserved for destination/terminal emphasis.
+- Background topology should normally remain quieter than the highlighted route.
+
+## Palette
+
+- Primary Navy: `#071B42`
+- Secondary Navy: `#0B2D63`
+- Tracer Cyan: `#00C2FF`
+- Bright Cyan: `#00D6E8`
+- Link Blue: `#5B7DBE`
+- Gap / Unknown: `#A6B4C8`
+- Destination Orange: `#FF8A00`
+- Light Background: `#F5F8FF`
+- Dark Background: `#07142E`
+
+## Name treatment
+
+Use **TRACER** as the primary project name. Use **TRACER v2** when the version distinction is useful.
+
+The historical expansion **TRACe ExploRer** may be used as explanatory or heritage text, but it should not compete with the main TRACER wordmark.
+
+## Intended uses
+
+These assets are suitable as source artwork for:
+
+- GitHub/project identity
+- README and documentation headers
+- presentation title slides
+- application header/navigation
+- favicon or app-icon derivation
+- social-preview graphics
+- architecture and network-semantics diagrams
+
+## Small-size guidance
+
+At favicon or very small app-icon sizes, use the standalone routed-T mark and remove nonessential text. Preserve the solid-vs-dashed distinction, but simplify node detail if required for legibility.
+
+## Typography
+
+Use **Inter** where available, with a modern system-sans fallback stack. The SVG wordmarks include fallback fonts so they remain portable.
+
+## Implementation note
+
+The SVG files are source assets and should remain the canonical editable versions. Raster derivatives can be generated as needed for specific deployment surfaces.
