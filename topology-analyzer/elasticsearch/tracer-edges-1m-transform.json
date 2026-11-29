@@ -85,7 +85,7 @@
   "retention_policy": {
     "time": {
       "field": "minute",
-      "max_age": "90d"
+      "max_age": "7d"
     }
   },
   "_meta": {
