@@ -156,11 +156,11 @@ For narrower screens:
 - source/destination/gap semantics require non-color cues;
 - tooltips must not be the only way to access essential values.
 
-## Implementation boundary
+## Renderer implementation direction
 
-This mockup intentionally does not choose Cytoscape.js, Sigma.js, D3, React Flow, a WebGL-specific renderer, or another graph library.
+The first renderer prototype should use **Sigma.js v4 + Graphology + a ForceAtlas2 Web Worker**, as documented in [`TRACER_V2_RENDERER_RECOMMENDATION.md`](TRACER_V2_RENDERER_RECOMMENDATION.md).
 
-The visual hierarchy should survive whichever renderer is chosen. Implementation should first prove performance with representative node/edge counts, then map the renderer's styling primitives onto the semantic tokens in topology-visual-tokens.css.
+The visual hierarchy remains renderer-independent, and Cytoscape.js remains the primary fallback if profiling with real TRACER data exposes an incompatibility. The prototype must first prove interaction performance at the measured one-hour envelopes before ASN contours or other advanced renderer layers are added.
 
 ## Related design references
 
