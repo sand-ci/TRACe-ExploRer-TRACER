@@ -1,0 +1,25 @@
+:root {
+  /* Synced with docs/branding/brand-tokens.css */
+  --tracer-navy: #071b42;
+  --tracer-navy-2: #0b2d63;
+  --tracer-cyan: #00c2ff;
+  --tracer-cyan-bright: #00d6e8;
+  --tracer-link-blue: #5b7dbe;
+  --tracer-gap: #a6b4c8;
+  --tracer-destination: #ff8a00;
+  --tracer-light-bg: #f5f8ff;
+  --tracer-dark-bg: #07142e;
+  --tracer-surface: #ffffff;
+
+  --tracer-observed-link: #0b5fb5;
+  --tracer-gap-link: #7ea6d3;
+  --tracer-source: #00d6e8;
+  --tracer-route: #00c2ff;
+  --tracer-destination-node: #ff8a00;
+
+  --tracer-text: #eef5ff;
+  --tracer-text-muted: #b9c9e2;
+  --tracer-panel: rgba(11, 45, 99, 0.54);
+  --tracer-panel-strong: rgba(7, 27, 66, 0.92);
+  --tracer-border: rgba(91, 125, 190, 0.42);
+}
