@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test:renderer": "playwright test"
+    "test:renderer": "playwright test",
+    "benchmark:renderer-live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",
