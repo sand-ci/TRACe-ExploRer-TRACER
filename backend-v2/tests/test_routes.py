@@ -239,6 +239,38 @@ class RouteApiTests(unittest.TestCase):
             "observed",
         )
 
+    def test_route_endpoint_filters_by_asn_transition(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch(
+            "tracer_api.main.query_route_summaries",
+            return_value=([], None),
+        ) as query:
+            response = self.client.get(
+                "/api/v2/routes",
+                params={
+                    "start": "now-1h",
+                    "from_asn": 64500,
+                    "to_asn": 64501,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["adjacency"], "observed")
+        self.assertEqual(response.json()["filters"]["from_asn"], 64500)
+        self.assertEqual(response.json()["filters"]["to_asn"], 64501)
+        self.assertEqual(query.call_args.kwargs["from_asn"], 64500)
+        self.assertEqual(query.call_args.kwargs["to_asn"], 64501)
+        self.assertEqual(query.call_args.kwargs["adjacency"], "observed")
+
+    def test_route_endpoint_requires_paired_asns(self):
+        response = self.client.get(
+            "/api/v2/routes",
+            params={"start": "now-1h", "from_asn": 64500},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("must be supplied together", response.json()["detail"])
+
     def test_route_endpoint_requires_paired_edge_ips(self):
         response = self.client.get(
             "/api/v2/routes",
