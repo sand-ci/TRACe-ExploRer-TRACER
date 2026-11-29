@@ -130,6 +130,30 @@ The identical 1h/6h/24h topology reflects the bounded historical rollup currentl
 
 These single-run measurements are not intended as a latency distribution or cache study. They do demonstrate that the current topology API meets the initial sub-second interactive target for the validated rollup and graph sizes, including the full 5,864-edge one-hour graph.
 
+### Steady-state one-hour production baseline
+
+After enabling the managed worker, a one-hour production baseline on 2026-11-29 measured approximately 8.98M edge-observation documents/day. The active observation backing index used about 271 primary bytes/document and 543 replicated bytes/document, projecting to approximately 2.27 GiB/day primary and 4.54 GiB/day replicated.
+
+The one-minute rollup used about 164 primary bytes/document and 322 replicated bytes/document. At the observed rollup growth rate, this projects to approximately 0.37 GiB/day primary and 0.72 GiB/day replicated.
+
+At the current 48-hour observation retention and seven-day one-minute-rollup retention, the combined steady-state derived-data estimate is approximately 14 GiB replicated.
+
+The managed worker stayed caught up at approximately the configured 120-second safety delay plus normal timer overhead, with zero reported worker errors during the sampled hour. The transform remained green with zero index/search failures.
+
+A fixed-end one-hour API sweep over the continuously populated rollup returned:
+
+```text
+coverage   latency    response bytes   returned edges   returned nodes
+90%        0.423 s       312,377           1,831            1,113
+95%        0.391 s       439,697           2,677            1,311
+99%        0.315 s       685,992           4,390            1,530
+100%       0.329 s       913,582           5,981            1,680
+```
+
+The 90% overview reduced the edge set by about 69% while retaining 90.001% of observations. These are individual requests rather than a latency distribution; differences among the four timings should not be interpreted as inherent coverage-level performance.
+
+Detailed evidence: [TRACER v2 one-hour production operational baseline](TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md).
+
 ### Independent validation of expected derived-document rate
 
 The current edge extractor emits one normalized edge-observation document for each observed traceroute hop after truncating to the common `hops`/`ttls` length. The standalone analyzer counts hop observations using the same truncation rule. Therefore, for valid records:
@@ -853,7 +877,7 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The production lifecycle, checkpointed continuous extractor, and end-to-end worker validation are now complete. The remaining production blockers are managed-service deployment, monitoring/failure reporting, service-identity hardening, and steady-state storage/load measurement.
+The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, and first steady-state one-hour storage/load baseline are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Remaining production hardening work centers on monitoring/failure reporting, service-identity hardening, and a fully populated 24-hour production topology benchmark.
 
 The updated validation sequence is:
 
@@ -984,11 +1008,15 @@ Completed:
 - validated deliberate late-arrival handling in production
 - validated FastAPI topology output against the production rollup
 
-Remaining architecture-decision measurements:
+Completed architecture decisions:
 
-- measure steady-state primary/replica bytes per document and daily storage under continuous ingestion
-- benchmark a representative fully populated 24-hour production topology
-- decide whether the two-stage observation stream earns its storage/indexing cost
+- measured steady-state primary/replica bytes per document and daily storage under continuous ingestion
+- retained the two-stage observation stream based on modest measured storage cost and its filtering/debugging value
+- retained 90% coverage as the default overview based on a continuously populated one-hour benchmark
+
+Remaining architecture-decision measurement:
+
+- benchmark a representative fully populated 24-hour production topology before deciding whether 15-minute/hourly rollup tiers are necessary
 
 ### Milestone B: harden ingestion
 
@@ -1004,10 +1032,15 @@ Completed:
 - two-run production worker validation from raw ingest through FastAPI
 - managed systemd service/timer deployment files prepared
 
+Completed:
+
+- managed systemd service/timer installed and validated on the production host
+- steady-state worker operation validated for approximately one hour with zero reported errors
+- worker observability counters, skip reasons, runtime, and watermark lag added
+
 Remaining:
 
-- install and validate the managed systemd unit on the production host
-- add operational metrics and failure reporting
+- define alerting/monitoring thresholds and delivery
 - decide whether a dedicated service API key is used
 
 ### Milestone C: harden topology API
@@ -1043,10 +1076,7 @@ Remaining:
 
 The following should be decided from measurements rather than assumption:
 
-1. What is the empirically measured primary and replicated storage cost per edge-observation document?
-2. Does the normalized observation stream provide enough filtering/debugging value to justify a two-stage pipeline, or should production aggregate directly into minute summaries?
-3. How long should `tracer-edge-observations` be retained?
-4. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed?
+1. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed after a fully populated 24-hour benchmark?
 5. How should exact cross-window unique route/source/destination counts be exposed, if at all?
 6. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
 7. What is the best ASN topology representation when a traceroute contains TTL gaps?
