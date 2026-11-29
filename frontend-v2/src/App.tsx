@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 
-import { fetchTopology } from "./api";
+import { fetchAsnTopology, fetchTopology } from "./api";
 import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
 import type {
@@ -8,6 +8,7 @@ import type {
   SelectedTopologyEdge,
   TopologyEdge,
   TopologyResponse,
+  TopologyView,
   TraceDetailResponse,
 } from "./types";
 
@@ -20,18 +21,23 @@ function validationEdgeRank(): number | null {
   return Number.isFinite(rank) && rank >= 1 ? rank : null;
 }
 
-function selectedEdgeFromTopology(edge: TopologyEdge): SelectedTopologyEdge {
+function selectedEdgeFromTopology(
+  edge: TopologyEdge,
+  kind: TopologyView = "router",
+): SelectedTopologyEdge {
   return {
     source: edge.source,
     target: edge.target,
     observations: edge.observations,
     adjacency: edge.adjacency ?? "observed",
+    kind,
   };
 }
 
 function selectValidationEdge(
   data: TopologyResponse,
   rank: number,
+  kind: TopologyView,
 ): SelectedTopologyEdge | null {
   const ordered = [...data.edges].sort(
     (a, b) =>
@@ -40,7 +46,7 @@ function selectValidationEdge(
       a.target.localeCompare(b.target),
   );
   const edge = ordered[rank - 1];
-  return edge ? selectedEdgeFromTopology(edge) : null;
+  return edge ? selectedEdgeFromTopology(edge, kind) : null;
 }
 
 function edgeMatchesSelection(
@@ -59,12 +65,13 @@ export default function App() {
   const [start, setStart] = useState("now-1h");
   const [end, setEnd] = useState("now");
   const [coverage, setCoverage] = useState(90);
+  const [view, setView] = useState<TopologyView>("router");
   const [family, setFamily] = useState<AddressFamily>("all");
   const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
-  const [routerSearch, setRouterSearch] = useState("");
+  const [nodeSearch, setNodeSearch] = useState("");
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,7 +106,7 @@ export default function App() {
 
   const routerMatches = useMemo(() => {
     if (!data) return [];
-    const query = routerSearch.trim().toLowerCase();
+    const query = nodeSearch.trim().toLowerCase();
     if (!query) return rankedNodes;
     return data.nodes
       .filter((node) => node.id.toLowerCase().includes(query))
@@ -108,7 +115,7 @@ export default function App() {
           b.observations - a.observations || a.id.localeCompare(b.id),
       )
       .slice(0, 12);
-  }, [data, rankedNodes, routerSearch]);
+  }, [data, rankedNodes, nodeSearch]);
 
   function clearExploration() {
     setFocusedNode(null);
@@ -116,7 +123,7 @@ export default function App() {
     setActiveTraceDetail(null);
   }
 
-  function focusRouter(nodeId: string) {
+  function focusNode(nodeId: string) {
     setFocusedNode(nodeId);
     setSelectedEdge(null);
     setActiveTraceDetail(null);
@@ -135,12 +142,20 @@ export default function App() {
     clearExploration();
 
     try {
-      const result = await fetchTopology({ start, end, coverage, family, includeGaps });
+      const query = {
+        start,
+        end,
+        coverage,
+        family,
+        includeGaps: view === "router" ? includeGaps : false,
+      };
+      const result =
+        view === "asn" ? await fetchAsnTopology(query) : await fetchTopology(query);
       setData(result);
 
       const edgeRank = validationEdgeRank();
       if (edgeRank !== null) {
-        setSelectedEdge(selectValidationEdge(result, edgeRank));
+        setSelectedEdge(selectValidationEdge(result, edgeRank, view));
       }
     } catch (err) {
       setData(null);
@@ -209,6 +224,21 @@ export default function App() {
           </label>
 
           <label>
+            View
+            <select
+              value={view}
+              onChange={(event) => {
+                const next = event.target.value as TopologyView;
+                setView(next);
+                if (next === "asn") setIncludeGaps(false);
+              }}
+            >
+              <option value="router">Router topology</option>
+              <option value="asn">ASN overview</option>
+            </select>
+          </label>
+
+          <label>
             Address family
             <select
               value={family}
@@ -226,9 +256,16 @@ export default function App() {
               <input
                 type="checkbox"
                 checked={includeGaps}
+                disabled={view === "asn"}
                 onChange={(event) => setIncludeGaps(event.target.checked)}
               />
-              <span>{includeGaps ? "Include gaps" : "Observed links only"}</span>
+              <span>
+                {view === "asn"
+                  ? "Observed inter-AS only"
+                  : includeGaps
+                    ? "Include gaps"
+                    : "Observed links only"}
+              </span>
             </span>
           </label>
 
@@ -292,24 +329,35 @@ export default function App() {
               </div>
 
               <p className="exploration-help">
-                Search for a router or start from the busiest routers and relationships.
-                The graph will isolate the selection instead of making you hunt through
-                the full topology.
+                {view === "asn"
+                  ? "Start from the busiest autonomous systems and observed inter-AS transitions. Select a transition to inspect the real routes and traces that crossed it."
+                  : "Search for a router or start from the busiest routers and relationships. The graph will isolate the selection instead of making you hunt through the full topology."}
               </p>
 
               <label className="router-search">
-                Search router / IP
+                {view === "asn" ? "Search ASN" : "Search router / IP"}
                 <input
                   type="search"
-                  value={routerSearch}
-                  placeholder="IPv4 or IPv6 address"
+                  value={nodeSearch}
+                  placeholder={view === "asn" ? "AS number, e.g. AS7922" : "IPv4 or IPv6 address"}
                   onChange={(event) => setRouterSearch(event.target.value)}
                 />
               </label>
 
-              <section className="exploration-section" aria-label="Router choices">
+              <section
+                className="exploration-section"
+                aria-label={view === "asn" ? "ASN choices" : "Router choices"}
+              >
                 <div className="exploration-section-heading">
-                  <h3>{routerSearch.trim() ? "Matching routers" : "Top routers"}</h3>
+                  <h3>
+                    {nodeSearch.trim()
+                      ? view === "asn"
+                        ? "Matching ASNs"
+                        : "Matching routers"
+                      : view === "asn"
+                        ? "Top ASNs"
+                        : "Top routers"}
+                  </h3>
                   <span>observations</span>
                 </div>
                 <div className="exploration-list">
@@ -318,14 +366,16 @@ export default function App() {
                       className={`exploration-item ${focusedNode === node.id ? "selected" : ""}`}
                       type="button"
                       key={node.id}
-                      onClick={() => focusRouter(node.id)}
+                      onClick={() => focusNode(node.id)}
                     >
                       <code>{node.id}</code>
                       <strong>{node.observations.toLocaleString()}</strong>
                     </button>
                   ))}
                   {routerMatches.length === 0 && (
-                    <p className="exploration-empty">No returned router matches this search.</p>
+                    <p className="exploration-empty">
+                      No returned {view === "asn" ? "ASN" : "router"} matches this search.
+                    </p>
                   )}
                 </div>
               </section>
@@ -344,7 +394,9 @@ export default function App() {
                         className={`exploration-item relationship-item ${selected ? "selected" : ""}`}
                         type="button"
                         key={`${edge.source}|${edge.target}|${adjacency}`}
-                        onClick={() => selectRelationship(selectedEdgeFromTopology(edge))}
+                        onClick={() =>
+                          selectRelationship(selectedEdgeFromTopology(edge, view))
+                        }
                       >
                         <span className="relationship-addresses">
                           <code>{edge.source}</code>
@@ -366,14 +418,14 @@ export default function App() {
               data={data}
               focusedNodeId={focusedNode}
               selectedEdge={selectedEdge}
-              traceDetail={activeTraceDetail}
+              traceDetail={view === "router" ? activeTraceDetail : null}
               onSelectNode={(node) => {
                 setFocusedNode(node);
                 setSelectedEdge(null);
                 setActiveTraceDetail(null);
               }}
               onSelectEdge={(edge) => {
-                setSelectedEdge(edge);
+                setSelectedEdge(edge ? { ...edge, kind: view } : null);
                 setFocusedNode(null);
                 setActiveTraceDetail(null);
               }}
@@ -385,7 +437,9 @@ export default function App() {
               edge={selectedEdge}
               start={data.window.start}
               end={data.window.end}
-              onTraceDetailChange={setActiveTraceDetail}
+              onTraceDetailChange={
+                view === "router" ? setActiveTraceDetail : undefined
+              }
               onClose={() => {
                 setSelectedEdge(null);
                 setActiveTraceDetail(null);
