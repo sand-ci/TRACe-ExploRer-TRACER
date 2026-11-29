@@ -984,9 +984,17 @@ Remaining architecture-decision measurements:
 
 ### Milestone B: harden ingestion
 
-- make extraction continuously runnable
-- define checkpoint/watermark behavior
-- define late-arriving trace handling
+Implemented in the continuous-worker branch:
+
+- one-shot continuous extraction command suitable for systemd/cron scheduling
+- durable raw-ingest watermark using `ingest_timestamp`
+- bounded safety-delayed processing windows
+- atomic checkpoint persistence and single-instance locking
+- incomplete-window retry protection across observation-stream rollovers
+
+Remaining:
+
+- deploy and validate the worker against production raw ingestion
 - set edge-observation retention
 - add operational metrics and failure reporting
 - decide whether a dedicated service API key is used

@@ -62,3 +62,63 @@ curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
 
 This lifecycle applies to the data stream and its backing indices. The raw `ps_trace-*` indices remain authoritative.
 
+## Continuous extraction worker
+
+`tracer-edge-worker` is the scheduler-safe production entry point for continuous extraction.
+
+It checkpoints the raw source by `ingest_timestamp`, not traceroute measurement `@timestamp`. A 24-hour production sample contained 894,526 traces and all 894,526 had `ingest_timestamp`, `created_at`, and `@timestamp` populated.
+
+The worker is intentionally one-shot rather than a permanent daemon:
+
+```text
+load durable watermark
+        |
+        v
+choose bounded ingest_timestamp interval
+        |
+        v
+record interval + current target backing index as in-progress
+        |
+        v
+extract/write normalized observations
+        |
+        +-- errors --> leave checkpoint unchanged
+        |
+        v
+advance watermark atomically
+```
+
+The default safety delay is 120 seconds and the default maximum interval is 300 seconds. These are operational defaults, not topology semantics.
+
+### First run
+
+Initialize from a known raw-ingestion boundary:
+
+```bash
+tracer-edge-worker \
+  --initial-start 2026-11-29T18:00:00Z
+```
+
+`--initial-start` refers to raw `ingest_timestamp`, not traceroute `@timestamp`.
+
+The default state path is:
+
+```text
+/var/lib/tracer/tracer-edge-worker.json
+```
+
+Override it with `--state-file` or `TRACER_EDGE_STATE_FILE`.
+
+### Scheduling
+
+A systemd timer or cron job can invoke the worker once per minute. Multiple overlapping invocations are prevented with a file lock.
+
+A successful run advances the watermark only after all bulk writes complete without non-409 errors. Elasticsearch 409 create conflicts remain harmless duplicates.
+
+### Rollover safety
+
+Before writing an interval, the worker records the current concrete backing index of `tracer-edge-observations`.
+
+If a run fails after writing some documents, the same interval is retried. If the data stream rolls over before that retry, the worker refuses automatic replay because deterministic document IDs do not deduplicate across backing-index generations.
+
+That failure requires operator reconciliation instead of risking duplicate logical observations across backing indices.
