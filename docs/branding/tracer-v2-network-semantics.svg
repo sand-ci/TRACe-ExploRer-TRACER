@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 360" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 network-link visual semantics</title>
+<desc id="desc">Solid links represent consecutive responding traceroute hops. Dashed links represent relationships across one or more missing hop responses.</desc>
+<rect width="1100" height="360" rx="28" fill="#F5F8FF"/>
+<text x="60" y="70" fill="#071B42" font-family="Inter, system-ui, sans-serif" font-size="38" font-weight="800">Network semantics</text>
+<g transform="translate(70 125)">
+  <circle cx="45" cy="45" r="20" fill="#FFFFFF" stroke="#00C2FF" stroke-width="8"/>
+  <path d="M70 45h225" stroke="#0B5FB5" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="320" cy="45" r="20" fill="#FFFFFF" stroke="#00C2FF" stroke-width="8"/>
+  <text x="380" y="38" fill="#071B42" font-family="Inter, system-ui, sans-serif" font-size="27" font-weight="700">Observed link</text>
+  <text x="380" y="72" fill="#5B7DBE" font-family="Inter, system-ui, sans-serif" font-size="22">Consecutive responding hops: TTL N → TTL N+1</text>
+</g>
+<g transform="translate(70 230)">
+  <circle cx="45" cy="45" r="20" fill="#FFFFFF" stroke="#7EA6D3" stroke-width="8"/>
+  <path d="M70 45h225" stroke="#7EA6D3" stroke-width="12" stroke-linecap="round" stroke-dasharray="18 18"/>
+  <circle cx="320" cy="45" r="20" fill="#FFFFFF" stroke="#7EA6D3" stroke-width="8"/>
+  <text x="380" y="38" fill="#071B42" font-family="Inter, system-ui, sans-serif" font-size="27" font-weight="700">Gap relationship</text>
+  <text x="380" y="72" fill="#5B7DBE" font-family="Inter, system-ui, sans-serif" font-size="22">One or more missing responses; not a claimed physical adjacency</text>
+</g>
+</svg>
