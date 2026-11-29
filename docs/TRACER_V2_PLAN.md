@@ -771,6 +771,35 @@ The updated validation sequence is:
 
 No raw `ps_trace-*` data is modified by these steps.
 
+### First fixed-window validation result
+
+A one-minute fixed-window validation was completed for:
+
+```text
+2026-11-29T14:34:38Z -> 2026-11-29T14:35:38Z
+```
+
+Standalone analyzer:
+
+```text
+trace_count                   546
+hop_observations            5,130
+unique_observed_edges       1,565
+unique_gap_relationships      372
+```
+
+Edge extractor over the exact same timestamps:
+
+```text
+created                     5,130
+duplicates                      0
+errors                          0
+```
+
+This is an exact one-to-one match between analyzer hop observations and emitted edge-observation documents for the sampled window. It validates the extractor document-rate model and confirms that the granted development privileges are sufficient for successful writes.
+
+The next validation step is a fixed one-hour window using the same analyzer/extractor timestamp pair, followed by document-count and storage measurements where permitted.
+
 No raw `ps_trace-*` data is modified by these steps.
 
 ## 18. Performance targets
