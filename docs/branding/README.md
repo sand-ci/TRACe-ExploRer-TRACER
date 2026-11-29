@@ -156,3 +156,21 @@ Supporting references:
 - `tracer-v2-operations-panel.svg` — example operations drawer/panel
 
 Operational status colors are deliberately separate from topology semantics. In particular, destination orange remains reserved for network destinations and is not reused as the warning color.
+
+
+## Renderer recommendation
+
+The first concrete 2D topology-renderer direction is documented in [`TRACER_V2_RENDERER_RECOMMENDATION.md`](TRACER_V2_RENDERER_RECOMMENDATION.md).
+
+Recommended prototype stack:
+
+- Sigma.js v4
+- Graphology
+- ForceAtlas2 Web Worker layout
+- direct React lifecycle integration rather than requiring a wrapper library
+
+The recommendation is tied to measured production targets: approximately 1,831 edges / 1,113 nodes at the 90% one-hour overview and 5,981 edges / 1,680 nodes for the full one-hour graph.
+
+Supporting visual:
+
+- `tracer-v2-renderer-architecture.svg` — renderer stack, measured validation envelope, and topology-semantic fit
