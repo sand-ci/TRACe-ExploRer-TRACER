@@ -359,3 +359,213 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
   ).toBeVisible();
   await expect(panel.getByText("318 trace observations")).toBeVisible();
 });
+
+
+test("exploration workspace drives router focus and raw trace overlay", async ({ page }) => {
+  await page.route("**/api/v2/topology?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        resolution: "rollup_1m",
+        coverage_requested: 90,
+        coverage_actual: 90.01,
+        filters: {
+          ipv6: null,
+          src: null,
+          dest: null,
+          include_gaps: false,
+        },
+        summary: {
+          total_observations: 1000,
+          returned_observations: 900,
+          total_edges: 3,
+          returned_edges: 3,
+          returned_nodes: 4,
+        },
+        nodes: [
+          { id: "192.0.2.1", observations: 800 },
+          { id: "192.0.2.2", observations: 650 },
+          { id: "192.0.2.3", observations: 300 },
+          { id: "192.0.2.4", observations: 100 },
+        ],
+        edges: [
+          {
+            source: "192.0.2.1",
+            target: "192.0.2.2",
+            observations: 700,
+            rtt_to_ms: { min: 1, max: 2 },
+          },
+          {
+            source: "192.0.2.2",
+            target: "192.0.2.3",
+            observations: 250,
+            rtt_to_ms: { min: 2, max: 3 },
+          },
+          {
+            source: "192.0.2.3",
+            target: "192.0.2.4",
+            observations: 75,
+            rtt_to_ms: { min: 3, max: 4 },
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/routes?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        source: {
+          name: "edge_observations",
+          retention: "48h",
+          historical_completeness: "bounded_by_retention",
+        },
+        filters: {
+          from_ip: "192.0.2.1",
+          to_ip: "192.0.2.2",
+          adjacency: "observed",
+          src: null,
+          dest: null,
+          ipv6: null,
+          route_id: null,
+        },
+        summary: { returned_routes: 1 },
+        routes: [
+          {
+            route_id: "route-explore",
+            legacy_route_sha1: "legacy-explore",
+            src: "192.0.2.10",
+            dest: "192.0.2.4",
+            ipv6: false,
+            observations: 42,
+            first_seen: "2026-11-29T21:00:00Z",
+            last_seen: "2026-11-29T21:59:00Z",
+            representative_trace_id: "trace-explore",
+          },
+        ],
+        next_cursor: null,
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/traces?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        source: {
+          name: "edge_observations",
+          retention: "48h",
+          historical_completeness: "bounded_by_retention",
+        },
+        filters: {
+          route_id: "route-explore",
+          from_ip: null,
+          to_ip: null,
+          adjacency: null,
+          src: null,
+          dest: null,
+          ipv6: null,
+        },
+        summary: { returned_traces: 1 },
+        traces: [
+          {
+            trace_id: "trace-explore",
+            timestamp: "2026-11-29T21:59:00Z",
+            route_id: "route-explore",
+            legacy_route_sha1: "legacy-explore",
+            src: "192.0.2.10",
+            dest: "192.0.2.4",
+            ipv6: false,
+            destination_reached: false,
+          },
+        ],
+        next_cursor: null,
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/traces/trace-explore", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        trace_id: "trace-explore",
+        timestamp: "2026-11-29T21:59:00Z",
+        route_id: "route-explore",
+        legacy_route_sha1: "legacy-explore",
+        src: "192.0.2.10",
+        dest: "192.0.2.4",
+        ipv6: false,
+        destination_reached: false,
+        source: {
+          name: "raw_ps_trace",
+          index_pattern: "ps_trace-*",
+          authoritative: true,
+        },
+        hops: [
+          { ttl: 1, ip: "192.0.2.1", asn: 64500, rtt_ms: 1.1 },
+          { ttl: 2, ip: "192.0.2.2", asn: 64500, rtt_ms: 2.2 },
+          { ttl: 4, ip: "192.0.2.3", asn: 64501, rtt_ms: 5.5 },
+        ],
+        relationships: [
+          {
+            from_ip: "192.0.2.10",
+            to_ip: "192.0.2.1",
+            from_ttl: 0,
+            to_ttl: 1,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.1",
+            to_ip: "192.0.2.2",
+            from_ttl: 1,
+            to_ttl: 2,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.2",
+            to_ip: "192.0.2.3",
+            from_ttl: 2,
+            to_ttl: 4,
+            ttl_delta: 2,
+            adjacency: "gap",
+            missing_hops: 1,
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /load topology/i }).click();
+
+  const graph = page.locator('.topology-panel[aria-label="Interactive topology graph"]');
+  await expect(graph).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find a useful starting point" })).toBeVisible();
+
+  await page.getByLabel("Search router / IP").fill("192.0.2.3");
+  await page.getByRole("button", { name: /192\.0\.2\.3.*300/ }).click();
+  await expect(graph).toHaveAttribute("data-focused-node", "192.0.2.3");
+
+  await page.locator(".relationship-item").first().click();
+  await expect(graph).toHaveAttribute(
+    "data-selected-edge",
+    "192.0.2.1->192.0.2.2:observed",
+  );
+
+  const drilldown = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
+  await expect(drilldown).toBeVisible();
+  await drilldown.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.4/ }).click();
+  await drilldown.getByRole("button", { name: /Destination not reached/ }).click();
+
+  await expect(drilldown.getByText("Raw source authoritative")).toBeVisible();
+  await expect(graph).toHaveAttribute("data-trace-overlay", "trace-explore");
+  await expect(graph.getByText("Selected trace highlighted; unrelated topology is dimmed.")).toBeVisible();
+});
