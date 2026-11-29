@@ -370,6 +370,8 @@ rtt_to_max
 
 Operator details: [One-minute edge rollup](../topology-analyzer/EDGE_ROLLUP.md)
 
+Production migration procedure: [TRACER v2 production cutover runbook](TRACER_V2_PRODUCTION_CUTOVER.md)
+
 ### Cardinality caveat
 
 Per-minute cardinalities are useful within an individual minute bucket. They must not be summed across minutes and presented as exact multi-minute unique counts.
