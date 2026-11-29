@@ -5,6 +5,7 @@ export interface TopologyQuery {
   end: string;
   coverage: number;
   family: AddressFamily;
+  includeGaps: boolean;
 }
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -15,6 +16,10 @@ export async function fetchTopology(query: TopologyQuery): Promise<TopologyRespo
     end: query.end,
     coverage: String(query.coverage)
   });
+
+  if (query.includeGaps) {
+    params.set("include_gaps", "true");
+  }
 
   if (query.family === "ipv4") {
     params.set("ipv6", "false");

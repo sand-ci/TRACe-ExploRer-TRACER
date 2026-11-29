@@ -1,8 +1,8 @@
 # TRACER frontend v2
 
-Minimal React/TypeScript shell for the TRACER v2 topology API.
+React/TypeScript frontend for the TRACER v2 topology API, including the first Sigma.js + Graphology WebGL topology renderer.
 
-This initial frontend intentionally does not select a graph-rendering library. It establishes the typed API contract and user controls first.
+The first renderer implementation follows the project recommendation in `docs/branding/TRACER_V2_RENDERER_RECOMMENDATION.md`: Sigma.js v4 + Graphology with a ForceAtlas2 Web Worker.
 
 ## Requirements
 
@@ -51,9 +51,15 @@ The initial shell provides:
 - typed `/api/v2/topology` requests;
 - loading and error states;
 - topology summary cards;
-- a deliberate placeholder for the future graph renderer.
+- Sigma.js WebGL topology rendering;
+- Graphology graph construction from the typed API response;
+- deterministic initial positions followed by a ForceAtlas2 Web Worker layout;
+- node hover and selection with neighborhood dimming;
+- logarithmically clamped edge widths;
+- native dashed rendering for gap relationships;
+- an off-by-default gap overlay that requests `include_gaps=true` only when enabled.
 
-The graph library, ASN/router hierarchy, and route/trace drill-down UI are future work.
+ASN grouping, selected-route rendering, edge inspection, and route/trace drill-down remain future work.
 
 ## Visual identity
 
@@ -66,3 +72,16 @@ The frontend shell uses the TRACER v2 identity defined in [`docs/branding/`](../
 - cyan is used for active route/source emphasis and orange for destinations.
 
 This branding layer does not choose or constrain the eventual topology-rendering library.
+
+
+## Renderer validation
+
+The renderer should be evaluated against the acceptance package in [`docs/branding/TRACER_V2_RENDERER_ACCEPTANCE.md`](../docs/branding/TRACER_V2_RENDERER_ACCEPTANCE.md).
+
+Measured one-hour production reference sizes:
+
+- 90% overview: 1,831 edges / 1,113 nodes
+- 100% graph: 5,981 edges / 1,680 nodes
+- engineering stress target: at least ~12K edges / ~3.4K nodes
+
+The gap overlay intentionally changes the API source from the one-minute rollup to edge observations because the rollup does not contain gap identity. It remains disabled by default.
