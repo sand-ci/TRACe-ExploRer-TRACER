@@ -170,7 +170,6 @@ def normalize_raw_trace(
         "source": {
             "name": "raw_ps_trace",
             "index_pattern": index_pattern,
-            "matched_index": record.get("_index"),
             "authoritative": True,
         },
         "hops": hop_rows,
