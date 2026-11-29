@@ -144,6 +144,15 @@ def evaluate_transform_stats(
         level = "critical"
         messages.append("transform checkpoint time upper bound is missing")
 
+    index_failures = int(counters.get("index_failures") or 0)
+    search_failures = int(counters.get("search_failures") or 0)
+    if index_failures:
+        level = "critical"
+        messages.append(f"transform has {index_failures} index failures")
+    if search_failures:
+        level = "critical"
+        messages.append(f"transform has {search_failures} search failures")
+
     if not messages:
         messages.append("transform is started, green, and current")
 
@@ -157,8 +166,8 @@ def evaluate_transform_stats(
         "checkpoint_lag_seconds": round(transform_lag, 3) if transform_lag is not None else None,
         "warning_lag_seconds": warning_lag_seconds,
         "critical_lag_seconds": critical_lag_seconds,
-        "index_failures": int(counters.get("index_failures") or 0),
-        "search_failures": int(counters.get("search_failures") or 0),
+        "index_failures": index_failures,
+        "search_failures": search_failures,
     }
 
 
