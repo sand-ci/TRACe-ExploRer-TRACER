@@ -251,3 +251,15 @@ Record browser/hardware context with any performance observations.
 **Recommended first implementation: Sigma.js v4 + Graphology + ForceAtlas2 worker.**
 
 This resolves the previous open-ended library search into a concrete prototype direction while retaining Cytoscape.js as the fallback if real TRACER data exposes an incompatibility.
+
+
+## Acceptance reference
+
+Before treating the first Sigma renderer as complete, validate it against [`TRACER_V2_RENDERER_ACCEPTANCE.md`](TRACER_V2_RENDERER_ACCEPTANCE.md).
+
+Use:
+
+- `renderer-acceptance-fixture.json` for deterministic semantic rendering
+- `tracer-v2-renderer-acceptance.svg` as the expected visual reference
+
+The deterministic fixture tests semantics only. Performance validation must still use the measured production one-hour graph sizes plus the separate engineering stress target.
