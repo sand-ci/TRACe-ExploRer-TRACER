@@ -5,7 +5,7 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import Sigma, { DEFAULT_STYLES } from "sigma";
 import type { SigmaOptions } from "sigma/types";
-import { layerDashed, layerPlain } from "sigma/rendering";
+import { extremityArrow, layerDashed, layerPlain } from "sigma/rendering";
 
 import type {
   SelectedTopologyEdge,
@@ -37,6 +37,7 @@ interface RendererNodeAttributes {
   label: string;
   observations: number;
   role: NodeRole;
+  labelClass: "key" | "normal";
 }
 
 interface RendererEdgeAttributes {
@@ -54,6 +55,7 @@ interface RendererEdgeAttributes {
 
 const rendererPrimitives = {
   edges: {
+    extremities: [extremityArrow()],
     variables: {
       dashColor: { type: "color", default: TRANSPARENT },
       dashSize: { type: "number", default: 0 },
@@ -108,8 +110,18 @@ interface TopologyGraphProps {
   onSelectEdge?: (edge: SelectedTopologyEdge | null) => void;
 }
 
-function scaledNodeSize(observations: number, maxObservations: number): number {
-  if (maxObservations <= 1) return 4;
+function scaledNodeSize(
+  observations: number,
+  maxObservations: number,
+  isAsn: boolean,
+): number {
+  if (maxObservations <= 1) return isAsn ? 7 : 4;
+
+  if (isAsn) {
+    const ratio = Math.sqrt(observations / maxObservations);
+    return 4.5 + ratio * 10.5;
+  }
+
   const ratio = Math.log1p(observations) / Math.log1p(maxObservations);
   return 2.8 + ratio * 4.4;
 }
@@ -154,10 +166,22 @@ function buildGraph(
     allowSelfLoops: true,
   });
 
+  const isAsn = data.resolution === "asn_observations";
   const sortedNodes = [...data.nodes].sort((a, b) => a.id.localeCompare(b.id));
   const maxNodeObservations = Math.max(
     1,
     ...sortedNodes.map((node) => node.observations),
+  );
+  const keyAsnIds = new Set(
+    isAsn
+      ? [...data.nodes]
+          .sort(
+            (a, b) =>
+              b.observations - a.observations || a.id.localeCompare(b.id),
+          )
+          .slice(0, 10)
+          .map((node) => node.id)
+      : [],
   );
 
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -167,7 +191,11 @@ function buildGraph(
     const angle = index * goldenAngle;
     const radius = 0.12 + Math.sqrt(index / denominator) * 0.88;
     const role = roleForNode(node.id, data);
-    const baseSize = scaledNodeSize(node.observations, maxNodeObservations);
+    const baseSize = scaledNodeSize(
+      node.observations,
+      maxNodeObservations,
+      isAsn,
+    );
     const baseColor = roleColor(role);
 
     graph.addNode(node.id, {
@@ -180,6 +208,7 @@ function buildGraph(
       label: node.id,
       observations: node.observations,
       role,
+      labelClass: keyAsnIds.has(node.id) ? "key" : "normal",
     });
   });
 
@@ -264,6 +293,8 @@ export default function TopologyGraph({
   onSelectEdgeRef.current = onSelectEdge;
   onTelemetryRef.current = onTelemetry;
 
+  const isAsn = data.resolution === "asn_observations";
+
   const selectedNodeData = useMemo(
     () =>
       focusedNodeId
@@ -294,10 +325,24 @@ export default function TopologyGraph({
             labelVisibility: "hidden",
           },
           {
+            matchData: "labelClass",
+            cases: {
+              key: {
+                labelVisibility: "visible",
+                labelDepth: "topNodes",
+                labelColor: "#d9ecff",
+                labelSize: 11,
+                labelBackgroundColor: "rgba(7, 20, 46, 0.78)",
+                labelBackgroundPadding: 2,
+              },
+            },
+          },
+          {
             whenState: "isHovered",
             then: {
               labelVisibility: "visible",
               depth: "topNodes",
+              labelDepth: "topNodes",
             },
           },
           {
@@ -309,7 +354,14 @@ export default function TopologyGraph({
             },
           },
         ],
-        edges: [DEFAULT_STYLES.edges, { size: { attribute: "size" } }],
+        edges: [
+          DEFAULT_STYLES.edges,
+          {
+            size: { attribute: "size" },
+            color: { attribute: "plainColor" },
+          },
+          ...(isAsn ? [{ head: "arrow" as const }] : []),
+        ],
       },
       settings: {
         itemSizesReference: "screen",
@@ -508,10 +560,55 @@ export default function TopologyGraph({
     });
 
     renderer.refresh({ skipIndexation: true });
-  }, [focusedNodeId, selectedEdge, traceDetail]);
+
+    if (isAsn && focusedNodeId && graph.hasNode(focusedNodeId)) {
+      const display = renderer.getNodeDisplayData(focusedNodeId);
+      if (display) {
+        const degree = graph.degree(focusedNodeId);
+        const ratio = degree >= 12 ? 0.62 : degree >= 6 ? 0.5 : 0.4;
+        void renderer.getCamera().animate(
+          { x: display.x, y: display.y, ratio },
+          { duration: 400, easing: "cubicInOut" },
+        );
+      }
+    }
+  }, [focusedNodeId, selectedEdge, traceDetail, isAsn]);
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
+  }
+
+  function fitFocusedNeighborhood() {
+    const renderer = rendererRef.current;
+    const graph = graphRef.current;
+    if (
+      !renderer ||
+      !graph ||
+      !focusedNodeId ||
+      !graph.hasNode(focusedNodeId)
+    ) {
+      return;
+    }
+
+    const display = renderer.getNodeDisplayData(focusedNodeId);
+    if (!display) return;
+
+    const degree = graph.degree(focusedNodeId);
+    const ratio = degree >= 12 ? 0.62 : degree >= 6 ? 0.5 : 0.4;
+
+    void renderer.getCamera().animate(
+      { x: display.x, y: display.y, ratio },
+      { duration: 400, easing: "cubicInOut" },
+    );
+  }
+
+  function returnToOverview() {
+    onSelectNodeRef.current?.(null);
+    onSelectEdgeRef.current?.(null);
+    void rendererRef.current?.getCamera().reset({
+      duration: 400,
+      easing: "cubicInOut",
+    });
   }
 
   return (
@@ -531,6 +628,9 @@ export default function TopologyGraph({
           : ""
       }
       data-trace-overlay={traceDetail?.trace_id ?? ""}
+      data-topology-mode={isAsn ? "asn" : "router"}
+      data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
+      data-directed-edges={isAsn ? "true" : "false"}
     >
       <div className="topology-toolbar">
         <div>
@@ -545,11 +645,33 @@ export default function TopologyGraph({
               : selectedEdge
                 ? "Selected relationship highlighted; choose a route and trace below."
                 : focusedNodeId
-                  ? "One-hop neighborhood highlighted around the selected router."
-                  : "Use the exploration panel to focus the graph."}
+                  ? isAsn
+                    ? "One-hop inter-AS neighborhood highlighted around the selected ASN."
+                    : "One-hop neighborhood highlighted around the selected router."
+                  : isAsn
+                    ? "Top ASNs are labeled; arrows show observed transition direction."
+                    : "Use the exploration panel to focus the graph."}
           </p>
         </div>
         <div className="topology-toolbar-actions">
+          {isAsn && focusedNodeId && (
+            <>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={fitFocusedNeighborhood}
+              >
+                Fit neighborhood
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={returnToOverview}
+              >
+                Return to overview
+              </button>
+            </>
+          )}
           <button className="secondary-button" type="button" onClick={resetView}>
             Fit graph
           </button>
@@ -561,12 +683,15 @@ export default function TopologyGraph({
         <div className="topology-canvas-key" aria-label="Graph semantics">
           <span>
             <i className="link-swatch observed" aria-hidden="true" />
-            Observed
+            {isAsn ? "Observed inter-AS" : "Observed"}
           </span>
-          <span>
-            <i className="link-swatch gap" aria-hidden="true" />
-            Gap
-          </span>
+          {!isAsn && (
+            <span>
+              <i className="link-swatch gap" aria-hidden="true" />
+              Gap
+            </span>
+          )}
+          {isAsn && <span>Arrows show transition direction</span>}
           {(selectedEdge || traceDetail) && (
             <span>
               <i className="link-swatch active" aria-hidden="true" />
@@ -579,13 +704,21 @@ export default function TopologyGraph({
       <div className="topology-status">
         <span>{data.coverage_actual.toFixed(3)}% actual coverage</span>
         <span>{data.resolution}</span>
-        <span>{data.filters.include_gaps ? "gaps included" : "gaps hidden"}</span>
+        <span>
+          {isAsn
+            ? "observed inter-AS only"
+            : data.filters.include_gaps
+              ? "gaps included"
+              : "gaps hidden"}
+        </span>
       </div>
 
       {selectedNodeData && (
         <aside className="node-inspector" aria-live="polite">
           <div>
-            <span className="metric-label">Focused router</span>
+            <span className="metric-label">
+              {isAsn ? "Focused ASN" : "Focused router"}
+            </span>
             <strong>{selectedNodeData.id}</strong>
           </div>
           <div>
@@ -597,7 +730,7 @@ export default function TopologyGraph({
             <strong>One-hop neighborhood</strong>
           </div>
           <p>
-            Choose a ranked relationship or another router to move the investigation.
+            Choose a ranked relationship or another {isAsn ? "ASN" : "router"} to move the investigation.
           </p>
         </aside>
       )}
