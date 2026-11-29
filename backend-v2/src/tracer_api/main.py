@@ -10,7 +10,7 @@ from .config import Settings
 from .elastic import build_client
 from .frontend_static import mount_frontend_from_env
 from .routes import query_route_summaries
-from .topology import build_nodes, query_observation_edges, query_rollup_edges, select_edges
+from .topology import build_nodes, query_asn_edges, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
 from .traces import query_trace_summaries
 
@@ -130,6 +130,61 @@ def topology(
 
 
 
+@app.get("/api/v2/topology/asn")
+def topology_asn(
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    end: str = Query("now"),
+    coverage: int = Query(90, ge=1, le=100),
+    ipv6: Optional[bool] = Query(None),
+):
+    try:
+        all_edges = query_asn_edges(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            ipv6=ipv6,
+        )
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for ASN topology",
+        ) from exc
+
+    selected, actual = select_edges(all_edges, coverage)
+    nodes = build_nodes(selected)
+    total_observations = sum(int(edge["observations"]) for edge in all_edges)
+    returned_observations = sum(int(edge["observations"]) for edge in selected)
+
+    return {
+        "window": {"start": start, "end": end},
+        "resolution": "asn_observations",
+        "coverage_requested": coverage,
+        "coverage_actual": actual,
+        "filters": {
+            "ipv6": ipv6,
+            "src": None,
+            "dest": None,
+            "include_gaps": False,
+        },
+        "summary": {
+            "total_observations": total_observations,
+            "returned_observations": returned_observations,
+            "total_edges": len(all_edges),
+            "returned_edges": len(selected),
+            "returned_nodes": len(nodes),
+        },
+        "nodes": nodes,
+        "edges": selected,
+        "source": {
+            "name": "edge_observations",
+            "retention": "48h",
+            "historical_completeness": "bounded_by_retention",
+            "semantics": "observed inter-AS transitions with both endpoint ASNs known",
+        },
+    }
+
+
 @app.get("/api/v2/routes")
 def routes(
     start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
@@ -141,6 +196,8 @@ def routes(
     dest: Optional[str] = Query(None),
     ipv6: Optional[bool] = Query(None),
     route_id: Optional[str] = Query(None),
+    from_asn: Optional[int] = Query(None, ge=1),
+    to_asn: Optional[int] = Query(None, ge=1),
     limit: int = Query(25, ge=1, le=100),
     cursor: Optional[str] = Query(None),
 ):
@@ -149,9 +206,19 @@ def routes(
             status_code=400,
             detail="from_ip and to_ip must be supplied together",
         )
+    if (from_asn is None) != (to_asn is None):
+        raise HTTPException(
+            status_code=400,
+            detail="from_asn and to_asn must be supplied together",
+        )
+    if from_ip is not None and from_asn is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="router relationship and ASN relationship filters are mutually exclusive",
+        )
 
     effective_adjacency = adjacency
-    if from_ip is not None and effective_adjacency is None:
+    if (from_ip is not None or from_asn is not None) and effective_adjacency is None:
         effective_adjacency = "observed"
 
     try:
@@ -167,6 +234,8 @@ def routes(
             dest=dest,
             ipv6=ipv6,
             route_id=route_id,
+            from_asn=from_asn,
+            to_asn=to_asn,
             limit=limit,
             cursor=cursor,
         )
@@ -193,6 +262,8 @@ def routes(
             "dest": dest,
             "ipv6": ipv6,
             "route_id": route_id,
+            "from_asn": from_asn,
+            "to_asn": to_asn,
         },
         "summary": {
             "returned_routes": len(route_rows),

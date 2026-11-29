@@ -51,6 +51,8 @@ def _filters(
     dest: Optional[str],
     ipv6: Optional[bool],
     route_id: Optional[str],
+    from_asn: Optional[int],
+    to_asn: Optional[int],
 ) -> List[Dict[str, Any]]:
     filters: List[Dict[str, Any]] = [
         {"range": {"@timestamp": {"gte": start, "lt": end}}},
@@ -69,6 +71,10 @@ def _filters(
         filters.append({"term": {"ipv6": ipv6}})
     if route_id is not None:
         filters.append({"term": {"canonical_route_id": route_id}})
+    if from_asn is not None:
+        filters.append({"term": {"from_asn": from_asn}})
+    if to_asn is not None:
+        filters.append({"term": {"to_asn": to_asn}})
     return filters
 
 
@@ -186,6 +192,8 @@ def query_route_summaries(
     dest: Optional[str] = None,
     ipv6: Optional[bool] = None,
     route_id: Optional[str] = None,
+    from_asn: Optional[int] = None,
+    to_asn: Optional[int] = None,
     limit: int = 25,
     cursor: Optional[str] = None,
     page_size: int = DEFAULT_PAGE_SIZE,
@@ -201,6 +209,8 @@ def query_route_summaries(
         dest=dest,
         ipv6=ipv6,
         route_id=route_id,
+        from_asn=from_asn,
+        to_asn=to_asn,
     )
 
     routes: List[Dict[str, Any]] = []

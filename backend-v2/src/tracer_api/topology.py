@@ -160,3 +160,86 @@ def query_observation_edges(
         observation_agg={"value_count": {"field": "source_trace_id"}},
         include_adjacency=include_gaps,
     )
+
+
+def query_asn_edges(
+    es,
+    *,
+    index: str,
+    start: str,
+    end: str,
+    ipv6: Optional[bool],
+    page_size: int = 1000,
+) -> List[Dict[str, Any]]:
+    """Aggregate observed inter-AS transitions from normalized edge observations.
+
+    Only directly observed router adjacencies with both endpoint ASNs known are
+    eligible. Same-AS router edges are intentionally omitted because this view
+    represents transitions between autonomous systems, not internal topology.
+    """
+
+    filters: List[Dict[str, Any]] = [
+        {"range": {"@timestamp": {"gte": start, "lt": end}}},
+        {"term": {"adjacency": "observed"}},
+        {"exists": {"field": "from_asn"}},
+        {"exists": {"field": "to_asn"}},
+    ]
+    if ipv6 is not None:
+        filters.append({"term": {"ipv6": ipv6}})
+
+    after: Optional[Dict[str, Any]] = None
+    edges: List[Dict[str, Any]] = []
+
+    while True:
+        composite: Dict[str, Any] = {
+            "size": page_size,
+            "sources": [
+                {"from_asn": {"terms": {"field": "from_asn"}}},
+                {"to_asn": {"terms": {"field": "to_asn"}}},
+            ],
+        }
+        if after is not None:
+            composite["after"] = after
+
+        response = es.search(
+            index=index,
+            size=0,
+            query={"bool": {"filter": filters}},
+            aggs={
+                "asn_edges": {
+                    "composite": composite,
+                    "aggs": {
+                        "observations": {
+                            "value_count": {"field": "source_trace_id"}
+                        }
+                    },
+                }
+            },
+            track_total_hits=False,
+        )
+
+        aggregation = response["aggregations"]["asn_edges"]
+        buckets = aggregation.get("buckets") or []
+
+        for bucket in buckets:
+            key = bucket["key"]
+            from_asn = int(key["from_asn"])
+            to_asn = int(key["to_asn"])
+            if from_asn == to_asn:
+                continue
+
+            edges.append(
+                {
+                    "source": f"AS{from_asn}",
+                    "target": f"AS{to_asn}",
+                    "observations": int(round(bucket["observations"]["value"])),
+                    "adjacency": "observed",
+                    "rtt_to_ms": {"min": None, "max": None},
+                }
+            )
+
+        after = aggregation.get("after_key")
+        if not buckets or after is None:
+            break
+
+    return edges

@@ -18,9 +18,11 @@ export interface TopologyQuery {
 export interface RouteQuery {
   start: string;
   end: string;
-  fromIp: string;
-  toIp: string;
-  adjacency: TopologyAdjacency;
+  fromIp?: string;
+  toIp?: string;
+  fromAsn?: number;
+  toAsn?: number;
+  adjacency?: TopologyAdjacency;
   cursor?: string | null;
   limit?: number;
 }
@@ -67,15 +69,40 @@ export async function fetchTopology(query: TopologyQuery): Promise<TopologyRespo
   );
 }
 
+export async function fetchAsnTopology(query: TopologyQuery): Promise<TopologyResponse> {
+  const params = new URLSearchParams({
+    start: query.start,
+    end: query.end,
+    coverage: String(query.coverage),
+  });
+
+  if (query.family === "ipv4") {
+    params.set("ipv6", "false");
+  } else if (query.family === "ipv6") {
+    params.set("ipv6", "true");
+  }
+
+  return getJson<TopologyResponse>(
+    `/api/v2/topology/asn?${params.toString()}`,
+    "ASN topology request",
+  );
+}
+
 export async function fetchRoutes(query: RouteQuery): Promise<RouteListResponse> {
   const params = new URLSearchParams({
     start: query.start,
     end: query.end,
-    from_ip: query.fromIp,
-    to_ip: query.toIp,
-    adjacency: query.adjacency,
     limit: String(query.limit ?? 25),
   });
+  if (query.fromIp && query.toIp) {
+    params.set("from_ip", query.fromIp);
+    params.set("to_ip", query.toIp);
+  }
+  if (query.fromAsn !== undefined && query.toAsn !== undefined) {
+    params.set("from_asn", String(query.fromAsn));
+    params.set("to_asn", String(query.toAsn));
+  }
+  if (query.adjacency) params.set("adjacency", query.adjacency);
   if (query.cursor) params.set("cursor", query.cursor);
 
   return getJson<RouteListResponse>(

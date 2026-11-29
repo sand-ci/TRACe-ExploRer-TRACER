@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from tracer_api.config import Settings
 from tracer_api.main import app
-from tracer_api.topology import build_nodes, select_edges
+from tracer_api.topology import build_nodes, query_asn_edges, select_edges
 
 
 class TopologyHelpersTests(unittest.TestCase):
@@ -29,6 +29,51 @@ class TopologyHelpersTests(unittest.TestCase):
         nodes = build_nodes(edges)
         ids = {node["id"] for node in nodes}
         self.assertEqual(ids, {"a", "b", "c"})
+
+
+    def test_asn_edges_exclude_same_asn_transitions(self):
+        es = MagicMock()
+        es.search.return_value = {
+            "aggregations": {
+                "asn_edges": {
+                    "buckets": [
+                        {
+                            "key": {"from_asn": 64500, "to_asn": 64500},
+                            "observations": {"value": 12},
+                        },
+                        {
+                            "key": {"from_asn": 64500, "to_asn": 64501},
+                            "observations": {"value": 8},
+                        },
+                    ]
+                }
+            }
+        }
+
+        edges = query_asn_edges(
+            es,
+            index="tracer-edge-observations",
+            start="now-1h",
+            end="now",
+            ipv6=None,
+        )
+
+        self.assertEqual(
+            edges,
+            [
+                {
+                    "source": "AS64500",
+                    "target": "AS64501",
+                    "observations": 8,
+                    "adjacency": "observed",
+                    "rtt_to_ms": {"min": None, "max": None},
+                }
+            ],
+        )
+        filters = es.search.call_args.kwargs["query"]["bool"]["filter"]
+        self.assertIn({"term": {"adjacency": "observed"}}, filters)
+        self.assertIn({"exists": {"field": "from_asn"}}, filters)
+        self.assertIn({"exists": {"field": "to_asn"}}, filters)
 
 
 class ApiTests(unittest.TestCase):
@@ -208,6 +253,31 @@ class ApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 503)
         self.assertIn("Required topology index is not available", response.json()["detail"])
+
+    def test_asn_topology_uses_observation_stream(self):
+        edges = [
+            {
+                "source": "AS64500",
+                "target": "AS64501",
+                "observations": 20,
+                "adjacency": "observed",
+                "rtt_to_ms": {"min": None, "max": None},
+            }
+        ]
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_asn_edges", return_value=edges) as query:
+            response = self.client.get(
+                "/api/v2/topology/asn",
+                params={"start": "now-1h", "coverage": 90},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["resolution"], "asn_observations")
+        self.assertEqual(body["summary"]["returned_nodes"], 2)
+        self.assertEqual(body["source"]["retention"], "48h")
+        query.assert_called_once()
 
     def test_topology_rejects_invalid_coverage(self):
         response = self.client.get(
