@@ -119,3 +119,22 @@ npm run test:renderer
 The smoke suite loads all four validation profiles, verifies that Sigma creates rendering canvases, waits for the renderer telemetry panel, checks the semantic fixture is using the gap-capable observation view, fails on uncaught page errors, and captures full-page screenshots.
 
 GitHub Actions runs the browser smoke job after the normal frontend build and uploads the `frontend-v2/test-results` directory as a short-lived artifact. These headless results are correctness evidence, not a substitute for manual performance validation on representative desktop hardware.
+
+
+## Live renderer benchmark
+
+Run the renderer against a live TRACER v2 frontend/API with:
+
+```bash
+TRACER_BENCHMARK_URL=https://your-tracer-v2-frontend.example/ \
+TRACER_BENCHMARK_START=2026-11-29T19:00:00Z \
+TRACER_BENCHMARK_END=2026-11-29T20:00:00Z \
+TRACER_BENCHMARK_REPETITIONS=3 \
+npm run benchmark:renderer-live
+```
+
+The benchmark alternates 90% and 100% one-hour topology queries and records API-response wall time, click-to-renderer-ready time, Graphology graph-build time, Sigma initialization time, ForceAtlas2 worker-layout duration, node/edge counts, browser context, WebGL renderer identity, Chromium JS heap usage when available, screenshots, and console errors.
+
+Output is written under `benchmark-results/` as JSON, Markdown, screenshots, and Playwright traces on failure.
+
+Use fixed absolute timestamps for reproducible evidence. The benchmark intentionally does not impose a pass/fail performance threshold; representative measurements should be collected before establishing a renderer SLO.
