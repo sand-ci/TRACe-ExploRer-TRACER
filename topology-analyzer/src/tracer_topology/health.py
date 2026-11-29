@@ -229,6 +229,37 @@ def _systemctl_active(unit: str) -> bool:
     return result.returncode == 0
 
 
+def _read_worker_snapshot(
+    state_path: Path,
+    worker_service: str,
+    *,
+    attempts: int = 3,
+    settle_seconds: float = 0.2,
+) -> tuple[dict[str, Any], bool]:
+    """Read worker state and service status with a small race-retry window.
+
+    The worker writes an in-progress marker before bulk indexing and clears it
+    after a successful interval. Retrying avoids a false stranded-interval
+    alert while the oneshot service is transitioning.
+    """
+    if attempts <= 0:
+        raise ValueError("attempts must be > 0")
+
+    state: dict[str, Any] = {}
+    active = False
+    for attempt in range(attempts):
+        state = load_state(state_path)
+        active = _systemctl_active(worker_service)
+
+        if not state.get("in_progress") or active:
+            return state, active
+
+        if attempt + 1 < attempts:
+            time.sleep(settle_seconds)
+
+    return state, active
+
+
 def _fetch_json(url: str, timeout: float) -> tuple[dict[str, Any], float]:
     started = time.monotonic()
     with urlopen(url, timeout=timeout) as response:
@@ -304,9 +335,11 @@ def main(argv=None) -> int:
         "unit": args.worker_timer,
     })
 
-    worker_active = _systemctl_active(args.worker_service)
     try:
-        state = load_state(Path(args.state_file))
+        state, worker_active = _read_worker_snapshot(
+            Path(args.state_file),
+            args.worker_service,
+        )
         checks.append(evaluate_worker_state(
             state,
             now=now,
