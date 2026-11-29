@@ -26,6 +26,30 @@ function timestampLabel(value: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+function asnNumber(value: string): number {
+  if (!value.startsWith("AS")) throw new Error(`Invalid ASN node label: ${value}`);
+  const parsed = Number.parseInt(value.slice(2), 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    throw new Error(`Invalid ASN node label: ${value}`);
+  }
+  return parsed;
+}
+
+function routeRelationshipQuery(edge: SelectedTopologyEdge) {
+  if (edge.kind === "asn") {
+    return {
+      fromAsn: asnNumber(edge.source),
+      toAsn: asnNumber(edge.target),
+      adjacency: "observed" as const,
+    };
+  }
+  return {
+    fromIp: edge.source,
+    toIp: edge.target,
+    adjacency: edge.adjacency,
+  };
+}
+
 export default function DrilldownPanel({
   edge,
   start,
@@ -64,9 +88,7 @@ export default function DrilldownPanel({
     void fetchRoutes({
       start,
       end,
-      fromIp: edge.source,
-      toIp: edge.target,
-      adjacency: edge.adjacency,
+      ...routeRelationshipQuery(edge),
       limit: 25,
     })
       .then((response) => {
@@ -92,9 +114,7 @@ export default function DrilldownPanel({
       const response = await fetchRoutes({
         start,
         end,
-        fromIp: edge.source,
-        toIp: edge.target,
-        adjacency: edge.adjacency,
+        ...routeRelationshipQuery(edge),
         cursor: routeCursor,
         limit: 25,
       });
