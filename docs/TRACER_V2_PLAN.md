@@ -132,6 +132,8 @@ These single-run measurements are not intended as a latency distribution or cach
 
 ### Steady-state one-hour production baseline
 
+![TRACER v2 one-hour production baseline](branding/tracer-v2-operational-baseline.svg)
+
 After enabling the managed worker, a one-hour production baseline on 2026-11-29 measured approximately 8.98M edge-observation documents/day. The active observation backing index used about 271 primary bytes/document and 543 replicated bytes/document, projecting to approximately 2.27 GiB/day primary and 4.54 GiB/day replicated.
 
 The one-minute rollup used about 164 primary bytes/document and 322 replicated bytes/document. At the observed rollup growth rate, this projects to approximately 0.37 GiB/day primary and 0.72 GiB/day replicated.
