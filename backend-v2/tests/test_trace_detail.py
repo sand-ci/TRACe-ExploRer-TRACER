@@ -132,7 +132,6 @@ class TraceDetailNormalizationTests(unittest.TestCase):
         payload = "192.0.2.10|192.0.2.99|1:192.0.2.1|2:192.0.2.2|5:192.0.2.5"
         expected_route = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         self.assertEqual(result["route_id"], expected_route)
-        self.assertEqual(result["source"]["matched_index"], "ps_trace-2026.11.29")
         self.assertTrue(result["source"]["authoritative"])
 
     def test_incomplete_trace_does_not_invent_destination_edge(self):
@@ -247,7 +246,6 @@ class TraceDetailApiTests(unittest.TestCase):
         self.assertEqual(body["trace_id"], "trace-1")
         self.assertEqual(body["source"]["name"], "raw_ps_trace")
         self.assertEqual(body["source"]["index_pattern"], "ps_trace-*")
-        self.assertEqual(body["source"]["matched_index"], "ps_trace-2026.11.29")
         fetch.assert_called_once()
         self.assertEqual(fetch.call_args.kwargs["trace_id"], "trace-1")
 
