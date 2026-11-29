@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
-import Sigma, { DEFAULT_STYLES } from "sigma";
+import Sigma, { DEFAULT_STYLES, defineSigmaOptions } from "sigma";
 import { layerDashed, layerPlain } from "sigma/rendering";
 
 import type { TopologyResponse } from "./types";
@@ -168,7 +168,7 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
     const graph = buildGraph(data);
     graphRef.current = graph;
 
-    const renderer = new Sigma<RendererNodeAttributes, RendererEdgeAttributes>(graph, container, {
+    const sigmaOptions = defineSigmaOptions({
       primitives: {
         edges: {
           variables: {
@@ -219,6 +219,8 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
         renderEdgeLabels: false,
       },
     });
+
+    const renderer = new Sigma<RendererNodeAttributes, RendererEdgeAttributes>(graph, container, sigmaOptions);
 
     rendererRef.current = renderer;
 
