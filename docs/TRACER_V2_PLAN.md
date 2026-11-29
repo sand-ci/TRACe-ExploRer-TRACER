@@ -508,6 +508,8 @@ GET /api/v2/routes
 GET /api/v2/traces
 ```
 
+The planned request/response and drill-down semantics are defined in [TRACER API v2 drill-down contract](../backend-v2/API_DRILLDOWN_CONTRACT.md).
+
 The topology endpoint should remain optimized for graph construction. Raw Elasticsearch responses should not become the public API contract.
 
 ## 11. Coverage-driven graph sizing
