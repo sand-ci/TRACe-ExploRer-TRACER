@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 routed T mark</title>
+<desc id="desc">A geometric T containing a traceroute path with solid observed links and a dashed gap ending at an orange destination node.</desc>
+<defs>
+  <linearGradient id="tFill" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0B2D63"/>
+    <stop offset="1" stop-color="#071B42"/>
+  </linearGradient>
+  <linearGradient id="trace" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#00D6E8"/>
+    <stop offset="1" stop-color="#00C2FF"/>
+  </linearGradient>
+</defs>
+<path fill="url(#tFill)" d="M76 76h360l-22 96H318l-56 264H154l56-264H54z"/>
+<path d="M176 390 210 326 242 268 254 170 158 126 282 126"
+      fill="none" stroke="url(#trace)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M282 126h88" fill="none" stroke="#A6B4C8" stroke-width="14" stroke-linecap="round" stroke-dasharray="15 17"/>
+<g fill="#F5F8FF" stroke="#00C2FF" stroke-width="10">
+  <circle cx="176" cy="390" r="18"/>
+  <circle cx="210" cy="326" r="18"/>
+  <circle cx="242" cy="268" r="18"/>
+  <circle cx="254" cy="170" r="18"/>
+  <circle cx="158" cy="126" r="18"/>
+  <circle cx="282" cy="126" r="18"/>
+</g>
+<circle cx="390" cy="126" r="25" fill="#F5F8FF" stroke="#FF8A00" stroke-width="12"/>
+<circle cx="390" cy="126" r="9" fill="#FF8A00"/>
+</svg>
