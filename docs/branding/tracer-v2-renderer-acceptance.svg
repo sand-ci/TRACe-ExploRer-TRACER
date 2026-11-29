@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 renderer acceptance reference</title>
+<desc id="desc">Deterministic topology example showing the expected visual result for observed edges, a selected dashed gap, source and destination nodes, dimmed context, selection, hover, and sparse labels.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1500" height="900" rx="28" fill="url(#bg)"/>
+<text x="62" y="72" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="40" font-weight="800">TRACER v2 — renderer acceptance reference</text>
+<text x="62" y="110" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="20">Expected semantic rendering for the deterministic fixture; geometry is fixed for visual QA.</text>
+<rect x="55" y="145" width="1040" height="670" rx="22" fill="#06152F" stroke="#234A78" stroke-width="2"/>
+<g fill="none" stroke="#5B7DBE" stroke-linecap="round" opacity=".22">
+  <path d="M145 605 310 730" stroke-width="3"/><path d="M310 730 520 765" stroke-width="3"/>
+  <path d="M520 765 760 720" stroke-width="3"/><path d="M760 720 1005 470" stroke-width="3"/>
+  <path d="M310 405 310 730" stroke-width="2.5"/><path d="M640 390 760 720" stroke-width="2.5"/>
+  <path d="M520 765 845 765" stroke-width="2"/>
+</g>
+<path d="M145 605 310 405 495 475" fill="none" stroke="#00C2FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M495 475 640 390" fill="none" stroke="#7EA6D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="15 14"/>
+<path d="M640 390 820 510 1005 470" fill="none" stroke="#00C2FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#071B42" stroke="#5B7DBE" stroke-width="4" opacity=".38">
+  <circle cx="310" cy="730" r="11"/><circle cx="520" cy="765" r="11"/><circle cx="760" cy="720" r="11"/><circle cx="845" cy="765" r="11"/>
+</g>
+<circle cx="145" cy="605" r="23" fill="#071B42" stroke="#00D6E8" stroke-width="8" filter="url(#glow)"/>
+<circle cx="145" cy="605" r="9" fill="#071B42" stroke="#00D6E8" stroke-width="3"/>
+<circle cx="310" cy="405" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="495" cy="475" r="13" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="640" cy="390" r="18" fill="#F5F8FF" stroke="#00C2FF" stroke-width="7" filter="url(#glow)"/>
+<circle cx="820" cy="510" r="16" fill="#071B42" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="820" cy="510" r="25" fill="none" stroke="#00C2FF" stroke-width="2"/>
+<circle cx="1005" cy="470" r="25" fill="#071B42" stroke="#FF8A00" stroke-width="9" filter="url(#glow)"/>
+<circle cx="1005" cy="470" r="7" fill="#FF8A00"/>
+<g font-family="ui-monospace,monospace" font-size="13">
+  <rect x="95" y="640" width="118" height="30" rx="8" fill="#081D3F" stroke="#00D6E8"/><text x="154" y="660" text-anchor="middle" fill="#EAF3FF">192.0.2.10</text>
+  <rect x="584" y="338" width="118" height="30" rx="8" fill="#081D3F" stroke="#00C2FF"/><text x="643" y="358" text-anchor="middle" fill="#EAF3FF">192.0.2.50</text>
+  <rect x="764" y="545" width="118" height="30" rx="8" fill="#081D3F" stroke="#00C2FF"/><text x="823" y="565" text-anchor="middle" fill="#EAF3FF">192.0.2.70</text>
+  <rect x="950" y="415" width="118" height="30" rx="8" fill="#081D3F" stroke="#FF8A00"/><text x="1009" y="435" text-anchor="middle" fill="#EAF3FF">192.0.2.99</text>
+</g>
+<g font-family="Inter,system-ui,sans-serif">
+  <rect x="1130" y="145" width="315" height="670" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+  <text x="1160" y="190" fill="#FFFFFF" font-size="24" font-weight="800">Acceptance cues</text>
+  <line x1="1160" y1="245" x2="1245" y2="245" stroke="#5B7DBE" stroke-width="5" stroke-linecap="round"/>
+  <text x="1270" y="251" fill="#DDE8F7" font-size="16" font-weight="700">Observed</text>
+  <text x="1160" y="277" fill="#7EA6D3" font-size="13">Solid, muted in context</text>
+  <line x1="1160" y1="335" x2="1245" y2="335" stroke="#7EA6D3" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 11"/>
+  <text x="1270" y="341" fill="#DDE8F7" font-size="16" font-weight="700">Selected gap</text>
+  <text x="1160" y="367" fill="#7EA6D3" font-size="13">Still dashed when selected</text>
+  <line x1="1160" y1="425" x2="1245" y2="425" stroke="#00C2FF" stroke-width="8" stroke-linecap="round"/>
+  <text x="1270" y="431" fill="#DDE8F7" font-size="16" font-weight="700">Selected route</text>
+  <text x="1160" y="457" fill="#7EA6D3" font-size="13">Above dimmed context</text>
+  <circle cx="1188" cy="520" r="17" fill="#071B42" stroke="#00D6E8" stroke-width="6"/>
+  <circle cx="1188" cy="520" r="7" fill="#071B42" stroke="#00D6E8" stroke-width="2"/>
+  <text x="1225" y="526" fill="#DDE8F7" font-size="16" font-weight="700">Source</text>
+  <circle cx="1188" cy="585" r="18" fill="#071B42" stroke="#FF8A00" stroke-width="7"/><circle cx="1188" cy="585" r="5" fill="#FF8A00"/>
+  <text x="1225" y="591" fill="#DDE8F7" font-size="16" font-weight="700">Destination</text>
+  <circle cx="1188" cy="650" r="15" fill="#F5F8FF" stroke="#00C2FF" stroke-width="6"/>
+  <text x="1225" y="656" fill="#DDE8F7" font-size="16" font-weight="700">Selected node</text>
+  <circle cx="1188" cy="715" r="13" fill="#071B42" stroke="#00C2FF" stroke-width="5"/>
+  <circle cx="1188" cy="715" r="22" fill="none" stroke="#00C2FF" stroke-width="2"/>
+  <text x="1225" y="721" fill="#DDE8F7" font-size="16" font-weight="700">Hover</text>
+  <text x="1160" y="775" fill="#8EA3BE" font-size="13">Labels: source, destination,</text>
+  <text x="1160" y="795" fill="#8EA3BE" font-size="13">selected/hover only at overview.</text>
+</g>
+<text x="62" y="855" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">Visual QA fixture only. Performance validation must use measured production topology sizes and the separate stress graph.</text>
+</svg>
