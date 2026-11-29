@@ -169,3 +169,19 @@ The visual hierarchy should survive whichever renderer is chosen. Implementation
 - [Topology visual tokens](topology-visual-tokens.css)
 - [Selected-route focus example](tracer-v2-topology-focus-example.svg)
 - [API drill-down contract](../../backend-v2/API_DRILLDOWN_CONTRACT.md)
+
+
+## Operational health entry point
+
+The main topology workspace may expose a compact overall-health badge in the application header once the `tracer-health-check` output is made available to the frontend.
+
+Recommended behavior:
+
+- healthy: quiet green/teal indicator;
+- warning: visible amber indicator;
+- critical: persistent red indicator;
+- selecting the badge opens an operations drawer based on `tracer-v2-operations-panel.svg`.
+
+Do not permanently occupy topology-canvas space with full monitoring detail. Operational health is important context, but network analysis remains the primary workspace task.
+
+See [`TRACER_V2_HEALTH_STATUS_UI.md`](TRACER_V2_HEALTH_STATUS_UI.md) for the status grammar and PR #85 thresholds.
