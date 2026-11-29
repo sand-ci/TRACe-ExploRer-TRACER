@@ -221,17 +221,24 @@ Implemented today:
 - normalized edge-observation extractor
 - Elasticsearch edge-observation data-stream template
 - one-minute continuous edge transform
-- rollup benchmark utility
-- FastAPI v2 `/status` and `/topology` endpoints
+- checkpointed continuous edge worker with managed systemd scheduling
+- measured observation/rollup storage and one-hour production performance
+- rollup and API benchmark utilities
+- FastAPI v2 `/status`, `/topology`, `/routes`, `/traces`, and raw trace-detail endpoints
+- React/TypeScript Sigma.js + Graphology topology renderer
+- topology edge -> route -> trace -> raw-trace drill-down UI
+- managed FastAPI and health-check systemd deployment
+- optional same-origin static frontend mount for production validation
+- automated renderer and drill-down browser smoke tests
 
-Planned:
+Remaining:
 
-- production scheduling/checkpointing for continuous edge extraction
-- measured rollup performance and retention tuning
-- optional 15-minute/hourly summary layers if needed
-- route and individual-trace drill-down endpoints
-- new React/TypeScript visualization
-- production service credentials and deployment
+- representative fully populated 24-hour production topology benchmark
+- optional 15-minute/hourly summary layers only if that benchmark demonstrates a need
+- production browser validation of the real frontend against the managed API
+- dedicated production service identity/API key
+- notification delivery/integration for health-check failures
+- reverse proxy/TLS/public frontend deployment
 
 ### Architecture decision gate after storage validation
 
@@ -879,7 +886,7 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, and first steady-state one-hour storage/load baseline are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds and a monitoring-friendly health-check command are implemented. Remaining production hardening work centers on notification delivery/integration, service-identity hardening, and a fully populated 24-hour production topology benchmark.
+The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, first steady-state one-hour storage/load baseline, route/trace drill-down backend, and frontend browser smoke coverage are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds and a monitoring-friendly health-check command are implemented. An optional same-origin frontend mount is available for controlled browser validation through the managed API service. Remaining production hardening work centers on real frontend production validation, notification delivery/integration, service-identity hardening, reverse proxy/TLS, and a fully populated 24-hour production topology benchmark.
 
 The updated validation sequence is:
 
@@ -1016,6 +1023,11 @@ Completed architecture decisions:
 - retained the two-stage observation stream based on modest measured storage cost and its filtering/debugging value
 - retained 90% coverage as the default overview based on a continuously populated one-hour benchmark
 
+Additional production evidence completed:
+
+- representative high-traffic-edge `/api/v2/routes` benchmark passed the interactive gate on `umansb`: at `limit=25`, page-1 median was 0.068 s, page-2 median was 0.087 s, maximum observed latency was 0.126 s, and responses were about 10.3 KB/page with cursor continuation; `limit=50` remained about 0.07 s median and about 20 KB/page
+- the production route benchmark cleared bounded trace drill-down to proceed
+
 Remaining architecture-decision measurement:
 
 - benchmark a representative fully populated 24-hour production topology before deciding whether 15-minute/hourly rollup tiers are necessary
@@ -1050,35 +1062,68 @@ Remaining:
 
 ### Milestone C: harden topology API
 
-- validate coverage selection against the rollup
-- add explicit resolution metadata
-- add route drill-down
-- add individual-trace drill-down
-- add limits/timeouts for expensive filtered observation queries
-- cache stable topology queries where useful
+Completed:
+
+- validated coverage selection against the production one-minute rollup
+- explicit topology resolution metadata
+- bounded canonical route drill-down
+- bounded trace-summary drill-down
+- authoritative raw trace-detail endpoint
+- opaque API cursors for route and trace continuation
+- production route-query benchmark demonstrating interactive selected-edge drill-down
+
+Remaining:
+
+- validate the raw trace-detail endpoint against recent production traceroutes after deployment
+- add limits/timeouts for any expensive filtered observation-query cases that production testing exposes
+- cache stable topology queries only if production evidence shows a useful benefit
 
 ### Milestone D: build the new UI
 
-Renderer direction: prototype Sigma.js v4 + Graphology + a ForceAtlas2 Web Worker first, with Cytoscape.js retained as the fallback if real TRACER data exposes a performance or interaction mismatch. See `docs/branding/TRACER_V2_RENDERER_RECOMMENDATION.md`.
+Renderer direction: Sigma.js v4 + Graphology + a ForceAtlas2 Web Worker is the implemented first renderer, with Cytoscape.js retained only as a fallback if real TRACER data exposes a performance or interaction mismatch. See `docs/branding/TRACER_V2_RENDERER_RECOMMENDATION.md`.
+
+Completed:
 
 - React + TypeScript application
-- Sigma.js v4 + Graphology first renderer prototype
-- ForceAtlas2 worker layout validated against measured one-hour graph sizes
+- Sigma.js v4 + Graphology WebGL renderer
+- ForceAtlas2 worker layout
 - 2D router topology
-- ASN overview
-- coverage control
-- gap overlay
-- source/destination and IP-family filtering
-- node/edge details
+- 90/95/99/100 coverage control
+- off-by-default gap overlay
+- IPv4/IPv6 filtering
+- node selection/details
+- topology-edge selection
 - route and trace drill-down
+- authoritative raw-trace inspector
+- mocked end-to-end Playwright drill-down smoke
+- synthetic renderer acceptance profiles and live-renderer benchmark tooling
+
+Remaining:
+
+- production browser validation against the managed API using the same-origin frontend deployment bridge
+- collect real renderer benchmark evidence on representative desktop hardware
+- source/destination workspace controls
+- selected-route overlay/highlighting in the topology graph
+- ASN overview/grouping after gap semantics are defined for that view
 
 ### Milestone E: production migration
 
-- deploy extractor/transform/API/frontend as managed services
-- add TLS/reverse proxy configuration
-- add monitoring
-- compare v1/v2 results on representative queries
-- document operations
+Completed:
+
+- managed continuous extractor worker/timer
+- production Elasticsearch transform and derived-data lifecycle
+- managed FastAPI service
+- managed five-minute health check
+- operations/deployment runbooks
+- optional same-origin static frontend serving for controlled production validation
+
+Remaining:
+
+- build and enable the frontend on the production host and complete real browser drill-down validation
+- add TLS/reverse proxy configuration and choose the public frontend hostname
+- connect health-check failures to the selected notification/monitoring destination
+- replace development credentials with the selected least-privilege production service identity/API-key split
+- compare v1/v2 results on representative user workflows
 - retire or retain v1 based on validation
 
 ## 20. Open questions
