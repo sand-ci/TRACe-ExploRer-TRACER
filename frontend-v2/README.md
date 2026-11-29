@@ -211,3 +211,71 @@ The managed FastAPI service can optionally serve a built `frontend-v2/dist` dire
 This provides a temporary production-validation path with the frontend and `/api/v2/*` on the same origin. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
 
 See `deploy/systemd/README.md` for the build, enablement, restart, and browser-validation procedure.
+
+
+## Live browser drill-down validation
+
+After the built frontend is enabled through the same-origin FastAPI mount, validate the real browser flow with Playwright.
+
+From a workstation, create an SSH tunnel to the managed localhost-only service:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 umansb
+```
+
+Then, in a local checkout with Chromium installed for Playwright:
+
+```bash
+cd frontend-v2
+
+TRACER_BENCHMARK_URL=http://127.0.0.1:8000/ \
+TRACER_BENCHMARK_START=now-1h \
+TRACER_BENCHMARK_END=now \
+TRACER_BENCHMARK_OUTPUT=benchmark-results \
+npm run validate:drilldown-live
+```
+
+For reproducible production evidence, use fixed absolute timestamps inside the current observation-retention window.
+
+The live test loads the real application with:
+
+```text
+?validation_edge_rank=1
+```
+
+That query parameter is an explicit validation hook. After the requested topology loads, it opens the returned topology edge with the highest observation count. Normal application behavior is unchanged when the parameter is absent.
+
+The test then drives the real UI through:
+
+```text
+topology render
+  -> selected edge drill-down
+  -> first returned route
+  -> first returned trace
+  -> authoritative raw trace detail
+```
+
+It verifies:
+
+- topology API success;
+- Sigma renderer reaches ready state;
+- route API success;
+- at least one route is rendered;
+- trace-list API success;
+- at least one trace is rendered;
+- raw trace-detail API success;
+- authoritative raw-source indicator is visible;
+- source-to-hop RTT is displayed;
+- at least one raw hop reply is rendered;
+- no uncaught page errors;
+- no browser console errors.
+
+Evidence is written under `benchmark-results/`:
+
+```text
+live-drilldown-validation.json
+live-drilldown-validation.md
+screenshots/live-drilldown-validation.png
+```
+
+This is live browser correctness evidence. Use `npm run benchmark:renderer-live` separately for repeated renderer timing, memory, and WebGL evidence.
