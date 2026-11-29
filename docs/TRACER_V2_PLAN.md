@@ -1109,11 +1109,11 @@ Completed:
 
 Remaining:
 
-- production browser validation against the managed API using the same-origin frontend deployment bridge
+- production browser validation against the managed API using the same-origin frontend deployment bridge (completed for router topology and drill-down; ASN overview production validation also completed)
 - collect real renderer benchmark evidence on representative desktop hardware
 - source/destination workspace controls
 - selected-route overlay/highlighting in the topology graph
-- ASN overview/grouping after gap semantics are defined for that view
+- ASN overview/grouping implemented and production-validated for observed inter-AS transitions; future work may add richer ASN/site labeling and navigation
 
 ### Milestone E: production migration
 
