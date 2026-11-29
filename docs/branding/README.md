@@ -125,3 +125,14 @@ Key rules include:
 - hide gaps by default in overview mode;
 - avoid arrowheads on every aggregate edge;
 - do not rely on color alone for source, destination, gap, selection, or focus states.
+
+
+## Topology workspace mockup
+
+The concrete application-layout reference is documented in [`TRACER_V2_TOPOLOGY_WORKSPACE.md`](TRACER_V2_TOPOLOGY_WORKSPACE.md).
+
+Supporting source artwork:
+
+- `tracer-v2-topology-workspace-mockup.svg` — full desktop analysis workspace showing controls, topology canvas, selected route, gap semantics, and contextual inspector
+
+Important implementation boundary: the mockup includes planned route/trace drill-down states to illustrate the intended UX. Those panels are design references for the documented `/api/v2/routes` and `/api/v2/traces` contracts and should not be interpreted as already-implemented backend behavior.

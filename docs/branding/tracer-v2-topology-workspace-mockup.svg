@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1120" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 topology workspace mockup</title>
+<desc id="desc">Dark-mode application mockup with a control rail, dense router topology canvas, selected traceroute path with a dashed gap, coverage controls, and a route and edge inspector.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071A38"/><stop offset="1" stop-color="#06152F"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity=".28"/></filter>
+  <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1800" height="1120" fill="url(#bg)"/>
+
+<rect x="0" y="0" width="1800" height="82" fill="#06142F"/>
+<line x1="0" y1="81" x2="1800" y2="81" stroke="#234A78" stroke-width="2"/>
+<g transform="translate(24 14) scale(.105)">
+  <path fill="#FFFFFF" d="M76 76h360l-22 96H318l-56 264H154l56-264H54z"/>
+  <path d="M176 390 210 326 242 268 254 170 158 126 282 126" fill="none" stroke="#00C2FF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M282 126h88" fill="none" stroke="#A6B4C8" stroke-width="14" stroke-linecap="round" stroke-dasharray="15 17"/>
+  <circle cx="390" cy="126" r="25" fill="#071B42" stroke="#FF8A00" stroke-width="12"/>
+</g>
+<text x="87" y="44" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800" letter-spacing="1">TRACER</text>
+<text x="204" y="44" fill="#FF8A00" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="800">v2</text>
+<text x="88" y="65" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="2">TRACe ExploRer</text>
+<rect x="330" y="20" width="172" height="42" rx="21" fill="#0A234D" stroke="#345A8E"/>
+<circle cx="354" cy="41" r="6" fill="#00C2FF"/>
+<text x="372" y="47" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="15" font-weight="700">Router topology</text>
+<g font-family="Inter,system-ui,sans-serif" font-size="15" font-weight="700">
+  <rect x="1455" y="20" width="90" height="42" rx="10" fill="#0A234D" stroke="#345A8E"/><text x="1500" y="47" text-anchor="middle" fill="#B9C9E2">Fit graph</text>
+  <rect x="1555" y="20" width="90" height="42" rx="10" fill="#0A234D" stroke="#345A8E"/><text x="1600" y="47" text-anchor="middle" fill="#B9C9E2">Export</text>
+  <rect x="1655" y="20" width="120" height="42" rx="10" fill="#0A234D" stroke="#345A8E"/><text x="1715" y="47" text-anchor="middle" fill="#B9C9E2">About TRACER</text>
+</g>
+
+<rect x="18" y="102" width="288" height="994" rx="18" fill="#081D3F" stroke="#234A78" stroke-width="2" filter="url(#shadow)"/>
+<text x="44" y="145" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">Topology query</text>
+<text x="44" y="173" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="13">CURRENT DATA SELECTION</text>
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="44" y="218" fill="#B9C9E2" font-size="13" font-weight="700">Time range</text>
+  <rect x="44" y="231" width="236" height="46" rx="9" fill="#06152F" stroke="#345A8E"/><text x="58" y="260" fill="#EAF3FF" font-size="15">now-1h</text>
+  <rect x="44" y="287" width="236" height="46" rx="9" fill="#06152F" stroke="#345A8E"/><text x="58" y="316" fill="#EAF3FF" font-size="15">now</text>
+  <g font-size="13" font-weight="700">
+    <rect x="44" y="347" width="50" height="34" rx="8" fill="#0A234D" stroke="#345A8E"/><text x="69" y="369" text-anchor="middle" fill="#B9C9E2">15m</text>
+    <rect x="101" y="347" width="50" height="34" rx="8" fill="#123665" stroke="#00C2FF"/><text x="126" y="369" text-anchor="middle" fill="#FFFFFF">1h</text>
+    <rect x="158" y="347" width="50" height="34" rx="8" fill="#0A234D" stroke="#345A8E"/><text x="183" y="369" text-anchor="middle" fill="#B9C9E2">6h</text>
+    <rect x="215" y="347" width="65" height="34" rx="8" fill="#0A234D" stroke="#345A8E"/><text x="247" y="369" text-anchor="middle" fill="#B9C9E2">24h</text>
+  </g>
+  <text x="44" y="426" fill="#B9C9E2" font-size="13" font-weight="700">Coverage</text>
+  <rect x="44" y="439" width="236" height="50" rx="10" fill="#06152F" stroke="#345A8E"/>
+  <line x1="66" y1="464" x2="257" y2="464" stroke="#345A8E" stroke-width="5" stroke-linecap="round"/>
+  <line x1="66" y1="464" x2="126" y2="464" stroke="#00C2FF" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="126" cy="464" r="9" fill="#F5F8FF" stroke="#00C2FF" stroke-width="4"/>
+  <text x="244" y="458" fill="#00D6E8" font-size="12" font-weight="800">90%</text>
+  <text x="244" y="478" fill="#7EA6D3" font-size="10">overview</text>
+  <text x="44" y="536" fill="#B9C9E2" font-size="13" font-weight="700">Topology level</text>
+  <rect x="44" y="549" width="236" height="44" rx="9" fill="#06152F" stroke="#345A8E"/>
+  <rect x="47" y="552" width="113" height="38" rx="7" fill="#123665" stroke="#00C2FF"/>
+  <text x="103" y="576" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Router / IP</text>
+  <text x="220" y="576" text-anchor="middle" fill="#7EA6D3" font-size="14" font-weight="700">ASN</text>
+  <text x="44" y="640" fill="#B9C9E2" font-size="13" font-weight="700">Address family</text>
+  <rect x="44" y="653" width="236" height="44" rx="9" fill="#06152F" stroke="#345A8E"/>
+  <text x="58" y="681" fill="#EAF3FF" font-size="14">IPv4 + IPv6</text>
+  <path d="M252 670l8 8 8-8" fill="none" stroke="#7EA6D3" stroke-width="2"/>
+  <text x="44" y="744" fill="#B9C9E2" font-size="13" font-weight="700">Source</text>
+  <rect x="44" y="757" width="236" height="42" rx="9" fill="#06152F" stroke="#345A8E"/><text x="58" y="783" fill="#6685AA" font-size="13">optional IP / host</text>
+  <text x="44" y="838" fill="#B9C9E2" font-size="13" font-weight="700">Destination</text>
+  <rect x="44" y="851" width="236" height="42" rx="9" fill="#06152F" stroke="#345A8E"/><text x="58" y="877" fill="#6685AA" font-size="13">optional IP / host</text>
+  <text x="44" y="936" fill="#B9C9E2" font-size="13" font-weight="700">Gap overlay</text>
+  <rect x="44" y="949" width="236" height="54" rx="10" fill="#06152F" stroke="#345A8E"/>
+  <rect x="58" y="966" width="38" height="20" rx="10" fill="#18345B"/><circle cx="69" cy="976" r="7" fill="#7EA6D3"/>
+  <text x="110" y="981" fill="#B9C9E2" font-size="13">Hidden in overview</text>
+  <rect x="44" y="1022" width="236" height="50" rx="11" fill="#00C2FF"/>
+  <text x="162" y="1054" text-anchor="middle" fill="#071B42" font-size="15" font-weight="800">Update topology</text>
+</g>
+
+<rect x="326" y="102" width="1000" height="994" rx="18" fill="url(#canvas)" stroke="#234A78" stroke-width="2" filter="url(#shadow)"/>
+<g stroke="#345A8E" stroke-width="1" opacity=".075">
+  <path d="M366 142v914M426 142v914M486 142v914M546 142v914M606 142v914M666 142v914M726 142v914M786 142v914M846 142v914M906 142v914M966 142v914M1026 142v914M1086 142v914M1146 142v914M1206 142v914M1266 142v914"/>
+  <path d="M346 182h960M346 242h960M346 302h960M346 362h960M346 422h960M346 482h960M346 542h960M346 602h960M346 662h960M346 722h960M346 782h960M346 842h960M346 902h960M346 962h960M346 1022h960"/>
+</g>
+<rect x="356" y="126" width="342" height="48" rx="12" fill="#081D3F" stroke="#345A8E"/>
+<text x="376" y="155" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700">1h · 90% coverage · rollup_1m</text>
+<rect x="1125" y="126" width="170" height="48" rx="12" fill="#081D3F" stroke="#345A8E"/>
+<text x="1210" y="155" text-anchor="middle" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700">1,808 edges · 1,107 nodes</text>
+
+<path d="M405 320 C505 238 720 240 805 355 C835 510 695 620 515 600 C395 540 345 415 405 320Z" fill="#5B7DBE" fill-opacity=".05" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="420" y="304" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700">AS64496</text>
+<path d="M780 280 C930 220 1165 280 1225 410 C1220 570 1060 670 855 625 C755 535 720 395 780 280Z" fill="#5B7DBE" fill-opacity=".05" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="805" y="274" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700">AS64497</text>
+<path d="M955 680 C1080 625 1255 690 1280 815 C1250 950 1110 1000 980 930 C915 865 900 765 955 680Z" fill="#5B7DBE" fill-opacity=".05" stroke="#5B7DBE" stroke-opacity=".22" stroke-width="3"/>
+<text x="980" y="676" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700">AS64498</text>
+
+<g stroke="#5B7DBE" stroke-linecap="round" fill="none" opacity=".28">
+  <path d="M410 420 490 345 585 395 665 325 760 410" stroke-width="3"/>
+  <path d="M410 420 470 520 590 485 690 555 760 410" stroke-width="2"/>
+  <path d="M490 345 590 485M585 395 470 520M665 325 690 555" stroke-width="2"/>
+  <path d="M760 410 845 340 930 430 1025 325 1110 430 1190 360" stroke-width="3"/>
+  <path d="M845 340 875 530 1025 325 1045 520 1190 360" stroke-width="2"/>
+  <path d="M875 530 970 600 1045 520 1155 590" stroke-width="2"/>
+  <path d="M970 600 1015 725 1115 680 1195 755 1260 700" stroke-width="3"/>
+  <path d="M1015 725 995 860 1110 915 1195 755 1245 895" stroke-width="2"/>
+  <path d="M1115 680 1110 915M1260 700 1245 895" stroke-width="2"/>
+  <path d="M525 720 615 665 705 735 800 690 885 765" stroke-width="2"/>
+  <path d="M615 665 640 820 800 690 835 850 1015 725" stroke-width="2"/>
+</g>
+<g fill="#071B42" stroke="#5B7DBE" stroke-width="3" opacity=".5">
+  <circle cx="410" cy="420" r="8"/><circle cx="490" cy="345" r="8"/><circle cx="585" cy="395" r="8"/><circle cx="665" cy="325" r="8"/><circle cx="760" cy="410" r="8"/>
+  <circle cx="470" cy="520" r="8"/><circle cx="590" cy="485" r="8"/><circle cx="690" cy="555" r="8"/>
+  <circle cx="845" cy="340" r="8"/><circle cx="930" cy="430" r="8"/><circle cx="1025" cy="325" r="8"/><circle cx="1110" cy="430" r="8"/><circle cx="1190" cy="360" r="8"/>
+  <circle cx="875" cy="530" r="8"/><circle cx="1045" cy="520" r="8"/><circle cx="970" cy="600" r="8"/><circle cx="1155" cy="590" r="8"/>
+  <circle cx="1015" cy="725" r="8"/><circle cx="1115" cy="680" r="8"/><circle cx="1195" cy="755" r="8"/><circle cx="1260" cy="700" r="8"/><circle cx="995" cy="860" r="8"/><circle cx="1110" cy="915" r="8"/><circle cx="1245" cy="895" r="8"/>
+  <circle cx="525" cy="720" r="8"/><circle cx="615" cy="665" r="8"/><circle cx="705" cy="735" r="8"/><circle cx="800" cy="690" r="8"/><circle cx="885" cy="765" r="8"/><circle cx="640" cy="820" r="8"/><circle cx="835" cy="850" r="8"/>
+</g>
+
+<path d="M395 850 525 720 640 650 760 605" fill="none" stroke="#00C2FF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M760 605 930 565" fill="none" stroke="#7EA6D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="14 13"/>
+<path d="M930 565 1070 610 1190 530 1270 445" fill="none" stroke="#00C2FF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="395" cy="850" r="20" fill="#071B42" stroke="#00D6E8" stroke-width="7" filter="url(#glow)"/>
+<circle cx="525" cy="720" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="640" cy="650" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="760" cy="605" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="930" cy="565" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="1070" cy="610" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="1190" cy="530" r="12" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="1270" cy="445" r="22" fill="#071B42" stroke="#FF8A00" stroke-width="8" filter="url(#glow)"/><circle cx="1270" cy="445" r="6" fill="#FF8A00"/>
+<g font-family="ui-monospace,monospace" font-size="11">
+  <rect x="365" y="875" width="96" height="25" rx="7" fill="#0A234D" stroke="#00D6E8"/><text x="413" y="892" text-anchor="middle" fill="#DDE8F7">192.0.2.10</text>
+  <rect x="1192" y="404" width="103" height="25" rx="7" fill="#0A234D" stroke="#FF8A00"/><text x="1243" y="421" text-anchor="middle" fill="#DDE8F7">192.0.2.99</text>
+</g>
+<circle cx="845" cy="585" r="15" fill="#F5F8FF" stroke="#00C2FF" stroke-width="5"/>
+<circle cx="845" cy="585" r="28" fill="none" stroke="#00C2FF" stroke-width="2" opacity=".65"/>
+
+<rect x="346" y="1025" width="960" height="50" rx="12" fill="#081D3F" stroke="#234A78"/>
+<circle cx="370" cy="1050" r="7" fill="#00D6E8"/>
+<text x="386" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13">90.001% actual coverage</text>
+<text x="570" y="1056" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">•</text>
+<text x="590" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13">1,808 / 5,864 edges</text>
+<text x="745" y="1056" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">•</text>
+<text x="765" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13">1,107 nodes</text>
+<line x1="925" y1="1050" x2="963" y2="1050" stroke="#5B7DBE" stroke-width="4"/><text x="975" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="12">observed</text>
+<line x1="1065" y1="1050" x2="1103" y2="1050" stroke="#7EA6D3" stroke-width="4" stroke-dasharray="8 7"/><text x="1115" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="12">gap</text>
+
+<rect x="1346" y="102" width="436" height="994" rx="18" fill="#081D3F" stroke="#234A78" stroke-width="2" filter="url(#shadow)"/>
+<text x="1374" y="145" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">Selection</text>
+<rect x="1374" y="168" width="380" height="42" rx="10" fill="#0A234D" stroke="#00C2FF"/>
+<circle cx="1395" cy="189" r="7" fill="#00C2FF"/>
+<text x="1412" y="194" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="800">Observed adjacency</text>
+<text x="1374" y="250" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="800" letter-spacing="1.5">ENDPOINTS</text>
+<text x="1374" y="282" fill="#FFFFFF" font-family="ui-monospace,monospace" font-size="16">192.0.2.17</text>
+<text x="1374" y="306" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">to</text>
+<text x="1374" y="335" fill="#FFFFFF" font-family="ui-monospace,monospace" font-size="16">192.0.2.43</text>
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="1374" y="384" fill="#7EA6D3" font-size="12" font-weight="800" letter-spacing="1.5">CURRENT WINDOW</text>
+  <text x="1374" y="415" fill="#B9C9E2" font-size="13">now-1h → now</text>
+  <rect x="1374" y="445" width="180" height="82" rx="12" fill="#06152F" stroke="#234A78"/>
+  <text x="1392" y="474" fill="#7EA6D3" font-size="11" font-weight="700">OBSERVATIONS</text>
+  <text x="1392" y="507" fill="#FFFFFF" font-size="26" font-weight="800">3,842</text>
+  <rect x="1574" y="445" width="180" height="82" rx="12" fill="#06152F" stroke="#234A78"/>
+  <text x="1592" y="474" fill="#7EA6D3" font-size="11" font-weight="700">ROUTE VARIANTS</text>
+  <text x="1592" y="507" fill="#FFFFFF" font-size="26" font-weight="800">17</text>
+  <text x="1374" y="570" fill="#7EA6D3" font-size="12" font-weight="800" letter-spacing="1.5">ROUTE VARIANTS</text>
+  <text x="1374" y="595" fill="#6685AA" font-size="11">Planned /routes drill-down</text>
+</g>
+<g font-family="Inter,system-ui,sans-serif">
+  <rect x="1374" y="615" width="380" height="80" rx="12" fill="#0A234D" stroke="#00C2FF"/>
+  <circle cx="1396" cy="638" r="7" fill="#00C2FF"/>
+  <text x="1414" y="643" fill="#FFFFFF" font-size="13" font-weight="800">Variant A · selected</text>
+  <text x="1414" y="665" fill="#B9C9E2" font-size="12">1,824 observations · 47.5%</text>
+  <rect x="1414" y="677" width="300" height="5" rx="2.5" fill="#123665"/><rect x="1414" y="677" width="143" height="5" rx="2.5" fill="#00C2FF"/>
+  <rect x="1374" y="705" width="380" height="70" rx="12" fill="#06152F" stroke="#234A78"/>
+  <text x="1394" y="731" fill="#DDE8F7" font-size="13" font-weight="700">Variant B</text>
+  <text x="1394" y="752" fill="#7EA6D3" font-size="12">1,106 observations · 28.8%</text>
+  <rect x="1374" y="785" width="380" height="70" rx="12" fill="#06152F" stroke="#234A78"/>
+  <text x="1394" y="811" fill="#DDE8F7" font-size="13" font-weight="700">Variant C</text>
+  <text x="1394" y="832" fill="#7EA6D3" font-size="12">516 observations · 13.4%</text>
+</g>
+<line x1="1374" y1="884" x2="1754" y2="884" stroke="#234A78"/>
+<text x="1374" y="920" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="800" letter-spacing="1.5">DRILL DOWN</text>
+<rect x="1374" y="940" width="182" height="48" rx="10" fill="#00C2FF"/>
+<text x="1465" y="970" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="800">Show routes</text>
+<rect x="1572" y="940" width="182" height="48" rx="10" fill="#0A234D" stroke="#345A8E"/>
+<text x="1663" y="970" text-anchor="middle" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="800">Representative trace</text>
+<rect x="1374" y="1010" width="380" height="58" rx="11" fill="#06152F" stroke="#234A78"/>
+<text x="1392" y="1034" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700">RTT NOTE</text>
+<text x="1392" y="1056" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="11">RTT values are source→hop measurements, not link latency.</text>
+</svg>
