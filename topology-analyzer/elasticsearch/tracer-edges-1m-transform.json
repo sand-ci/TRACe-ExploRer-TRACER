@@ -13,7 +13,7 @@
   "frequency": "1m",
   "sync": {
     "time": {
-      "field": "@timestamp",
+      "field": "event.ingested",
       "delay": "60s"
     }
   },
