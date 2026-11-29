@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import tempfile
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -34,6 +35,10 @@ def _parse_utc(value: str) -> datetime:
 
 def _format_utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def _lag_seconds(reference: datetime, watermark: datetime) -> float:
+    return round(max(0.0, (reference - watermark).total_seconds()), 3)
 
 
 def load_state(path: Path) -> dict[str, Any]:
@@ -167,23 +172,37 @@ def main(argv=None) -> int:
         raise SystemExit("--max-window-seconds must be > 0")
 
     state_path = Path(args.state_file)
+    run_started_at = datetime.now(timezone.utc)
+    run_started_monotonic = time.monotonic()
 
     try:
         with state_lock(state_path):
             state = load_state(state_path)
             window = select_window(
                 state,
-                now=datetime.now(timezone.utc),
+                now=run_started_at,
                 initial_start=args.initial_start,
                 safety_delay_seconds=args.safety_delay_seconds,
                 max_window_seconds=args.max_window_seconds,
             )
             if window is None:
-                print(json.dumps({
+                completed_at = datetime.now(timezone.utc)
+                watermark = state.get("watermark")
+                output = {
                     "status": "idle",
-                    "watermark": state.get("watermark"),
+                    "watermark": watermark,
                     "state_file": str(state_path),
-                }, indent=2))
+                    "run_started_at": _format_utc(run_started_at),
+                    "completed_at": _format_utc(completed_at),
+                    "elapsed_seconds": round(time.monotonic() - run_started_monotonic, 3),
+                    "safety_delay_seconds": args.safety_delay_seconds,
+                }
+                if watermark:
+                    output["watermark_lag_seconds"] = _lag_seconds(
+                        completed_at,
+                        _parse_utc(watermark),
+                    )
+                print(json.dumps(output, indent=2))
                 return 0
 
             start, end = window
@@ -223,6 +242,7 @@ def main(argv=None) -> int:
                 target=args.target,
                 chunk_size=args.chunk_size,
             )
+            completed_at = datetime.now(timezone.utc)
 
             output = {
                 "status": "ok" if result["errors"] == 0 else "error",
@@ -231,8 +251,14 @@ def main(argv=None) -> int:
                     "start": _format_utc(start),
                     "end": _format_utc(end),
                 },
+                "window_seconds": round((end - start).total_seconds(), 3),
                 "target": args.target,
                 "target_write_index": current_write_index,
+                "run_started_at": _format_utc(run_started_at),
+                "completed_at": _format_utc(completed_at),
+                "elapsed_seconds": round(time.monotonic() - run_started_monotonic, 3),
+                "safety_delay_seconds": args.safety_delay_seconds,
+                "watermark_lag_seconds": _lag_seconds(completed_at, end),
                 **result,
             }
 
@@ -250,9 +276,13 @@ def main(argv=None) -> int:
             print(json.dumps(output, indent=2))
             return 0
     except Exception as exc:
+        completed_at = datetime.now(timezone.utc)
         print(json.dumps({
             "status": "error",
             "state_file": str(state_path),
+            "run_started_at": _format_utc(run_started_at),
+            "completed_at": _format_utc(completed_at),
+            "elapsed_seconds": round(time.monotonic() - run_started_monotonic, 3),
             "error": str(exc),
         }, indent=2))
         return 1

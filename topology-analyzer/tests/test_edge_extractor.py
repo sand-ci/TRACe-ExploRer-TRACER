@@ -134,6 +134,69 @@ class EdgeExtractorTests(unittest.TestCase):
         }
         self.assertEqual(list(iter_edge_observations(record)), [])
 
+    def test_observability_counts_accepted_and_skipped_records(self):
+        valid = {
+            "_id": "trace-valid",
+            "@timestamp": "2026-11-29T19:00:00Z",
+            "src": "192.0.2.1",
+            "dest": "192.0.2.9",
+            "hops": ["192.0.2.2", "192.0.2.3"],
+            "ttls": [1, 2],
+        }
+        missing_dest = {
+            "_id": "trace-missing-dest",
+            "@timestamp": "2026-11-29T19:00:00Z",
+            "src": "192.0.2.1",
+            "hops": ["192.0.2.2", "192.0.2.3"],
+            "ttls": [1, 2],
+        }
+        invalid_ttls = {
+            "_id": "trace-invalid-ttls",
+            "@timestamp": "2026-11-29T19:00:00Z",
+            "src": "192.0.2.1",
+            "dest": "192.0.2.9",
+            "hops": ["192.0.2.2"],
+            "ttls": ["not-an-int"],
+        }
+        stats = {}
+        actions = list(iter_bulk_actions(
+            [valid, missing_dest, invalid_ttls],
+            "tracer-edge-observations",
+            stats=stats,
+        ))
+
+        self.assertEqual(len(actions), 2)
+        self.assertEqual(stats["records_seen"], 3)
+        self.assertEqual(stats["records_accepted"], 1)
+        self.assertEqual(stats["records_skipped"], 2)
+        self.assertEqual(stats["hop_observations_emitted"], 2)
+        self.assertEqual(stats["skipped_hops"], 3)
+        self.assertEqual(stats["skip_reasons"], {
+            "missing_dest": 1,
+            "invalid_ttls": 1,
+        })
+
+    def test_empty_destination_is_not_counted_as_skipped(self):
+        record = {
+            "_id": "trace-empty-dest-stats",
+            "@timestamp": "2026-11-29T19:00:00Z",
+            "src": "192.0.2.1",
+            "dest": "",
+            "hops": ["192.0.2.2"],
+            "ttls": [1],
+        }
+        stats = {}
+        actions = list(iter_bulk_actions(
+            [record],
+            "tracer-edge-observations",
+            stats=stats,
+        ))
+
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(stats["records_seen"], 1)
+        self.assertEqual(stats["records_accepted"], 1)
+        self.assertNotIn("records_skipped", stats)
+
 
 if __name__ == "__main__":
     unittest.main()

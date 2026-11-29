@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from tracer_topology.edge_worker import (
+    _lag_seconds,
     load_state,
     save_state,
     select_window,
@@ -99,6 +100,12 @@ class EdgeWorkerTests(unittest.TestCase):
             actual = load_state(path)
 
             self.assertEqual(actual, expected)
+
+    def test_lag_seconds_is_non_negative(self):
+        reference = datetime(2026, 11, 29, 19, 43, 6, tzinfo=timezone.utc)
+        watermark = datetime(2026, 11, 29, 19, 40, 31, 436118, tzinfo=timezone.utc)
+        self.assertEqual(_lag_seconds(reference, watermark), 154.564)
+        self.assertEqual(_lag_seconds(watermark, reference), 0.0)
 
 
 if __name__ == "__main__":
