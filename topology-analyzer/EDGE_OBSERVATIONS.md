@@ -162,3 +162,34 @@ ps_trace-*
 
 Managed deployment files are under `deploy/systemd/`.
 
+### Worker observability
+
+Each worker run reports extraction, indexing, runtime, and lag metrics in its JSON journal output:
+
+```text
+records_seen
+records_accepted
+records_skipped
+hop_observations_emitted
+skipped_hops
+skip_reasons
+
+created
+duplicates
+errors
+error_samples
+
+run_started_at
+completed_at
+elapsed_seconds
+window_seconds
+safety_delay_seconds
+watermark_lag_seconds
+```
+
+`records_skipped` counts raw source records that cannot produce edge observations under the same validation rules used by the extractor. `skip_reasons` records the reason without changing extraction semantics. An empty-string destination remains accepted; a missing/null destination is reported as `missing_dest`.
+
+`watermark_lag_seconds` is measured from worker completion time to the processed raw-ingest watermark. It therefore includes the configured safety delay plus normal timer/processing overhead.
+
+The first steady-state production baseline is recorded in [TRACER v2 one-hour production operational baseline](../docs/TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md).
+
