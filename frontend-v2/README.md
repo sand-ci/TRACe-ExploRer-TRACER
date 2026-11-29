@@ -279,3 +279,36 @@ screenshots/live-drilldown-validation.png
 ```
 
 This is live browser correctness evidence. Use `npm run benchmark:renderer-live` separately for repeated renderer timing, memory, and WebGL evidence.
+
+
+## Live ASN browser validation
+
+After deploying the merged ASN overview frontend and backend, validate the real browser flow:
+
+```bash
+TRACER_BENCHMARK_URL=http://127.0.0.1:8000/ \
+TRACER_BENCHMARK_START=now-1h \
+TRACER_BENCHMARK_END=now \
+TRACER_BENCHMARK_OUTPUT=benchmark-results \
+npm run validate:asn-live
+```
+
+The test switches the real application to **ASN overview**, loads the requested topology window, auto-selects the highest-observation returned inter-AS transition through the explicit validation hook, and drives:
+
+```text
+ASN topology
+  -> selected observed AS transition
+  -> canonical route
+  -> trace
+  -> authoritative raw detail
+```
+
+It verifies that the route request uses `from_asn/to_asn` rather than router IP filters, the ASN graph renders, route and trace lists populate, raw detail loads, and the browser reports no uncaught page or console errors.
+
+Evidence is written to:
+
+```text
+benchmark-results/live-asn-drilldown-validation.json
+benchmark-results/live-asn-drilldown-validation.md
+benchmark-results/screenshots/live-asn-drilldown-validation.png
+```

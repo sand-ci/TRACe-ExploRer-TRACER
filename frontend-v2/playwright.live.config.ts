@@ -12,7 +12,7 @@ const outputRoot = process.env.TRACER_BENCHMARK_OUTPUT ?? "benchmark-results";
 
 export default defineConfig({
   testDir: "./benchmarks",
-  testMatch: ["live-renderer.spec.ts", "live-drilldown.spec.ts"],
+  testMatch: ["live-renderer.spec.ts", "live-drilldown.spec.ts", "live-asn-drilldown.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 120_000,
