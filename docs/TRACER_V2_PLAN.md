@@ -879,7 +879,7 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, and first steady-state one-hour storage/load baseline are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Remaining production hardening work centers on monitoring/failure reporting, service-identity hardening, and a fully populated 24-hour production topology benchmark.
+The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, and first steady-state one-hour storage/load baseline are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds and a monitoring-friendly health-check command are implemented. Remaining production hardening work centers on notification delivery/integration, service-identity hardening, and a fully populated 24-hour production topology benchmark.
 
 The updated validation sequence is:
 
@@ -1037,9 +1037,15 @@ Completed:
 - steady-state worker operation validated for approximately one hour with zero reported errors
 - worker observability counters, skip reasons, runtime, and watermark lag added
 
+Completed:
+
+- measurement-driven worker, transform, and API health thresholds
+- structured `tracer-health-check` command with monitoring-friendly exit codes
+- managed five-minute systemd health-check service/timer
+
 Remaining:
 
-- define alerting/monitoring thresholds and delivery
+- connect health-check failures to the selected notification/monitoring destination
 - decide whether a dedicated service API key is used
 
 ### Milestone C: harden topology API

@@ -1,0 +1,12 @@
+[Unit]
+Description=TRACER v2 production health check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tracer/edge-worker.env
+WorkingDirectory=/root/ansible/playbooks/TRACe-ExploRer-TRACER/topology-analyzer
+ExecStart=/root/ansible/playbooks/TRACe-ExploRer-TRACER/topology-analyzer/.venv/bin/tracer-health-check --state-file /var/lib/tracer/tracer-edge-worker.json
+TimeoutStartSec=30s
+NoNewPrivileges=true
