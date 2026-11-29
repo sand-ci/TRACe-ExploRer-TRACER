@@ -65,7 +65,7 @@ export default function App() {
   const [start, setStart] = useState("now-1h");
   const [end, setEnd] = useState("now");
   const [coverage, setCoverage] = useState(90);
-  const [view, setView] = useState<TopologyView>("router");
+  const [view, setView] = useState<TopologyView>("asn");
   const [family, setFamily] = useState<AddressFamily>("all");
   const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
@@ -184,14 +184,26 @@ export default function App() {
               invented links. Query by time range, traffic coverage, and address family.
             </p>
             <div className="semantic-key" aria-label="Network link semantics">
-              <span>
-                <i className="link-swatch observed" aria-hidden="true" />
-                Observed link
-              </span>
-              <span>
-                <i className="link-swatch gap" aria-hidden="true" />
-                Gap relationship
-              </span>
+              {view === "asn" ? (
+                <>
+                  <span>
+                    <i className="link-swatch observed" aria-hidden="true" />
+                    Observed inter-AS transition
+                  </span>
+                  <span>Direction shown by arrows</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <i className="link-swatch observed" aria-hidden="true" />
+                    Observed link
+                  </span>
+                  <span>
+                    <i className="link-swatch gap" aria-hidden="true" />
+                    Gap relationship
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -233,8 +245,8 @@ export default function App() {
                 if (next === "asn") setIncludeGaps(false);
               }}
             >
-              <option value="router">Router topology</option>
               <option value="asn">ASN overview</option>
+              <option value="router">Router topology</option>
             </select>
           </label>
 
