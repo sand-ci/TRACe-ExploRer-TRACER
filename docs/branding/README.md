@@ -143,3 +143,16 @@ Important implementation boundary: the mockup includes planned route/trace drill
 `tracer-v2-operational-baseline.svg` summarizes the first one-hour steady-state production baseline from 2026-11-29.
 
 It is intended for architecture reviews, project updates, README/documentation callouts, and presentations. The visual uses only measured values from `docs/TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md` and explicitly keeps the fully populated 24-hour production benchmark as a pending decision gate.
+
+
+## Operational health status UI
+
+The production health-check model introduced in PR #85 is represented visually in [`TRACER_V2_HEALTH_STATUS_UI.md`](TRACER_V2_HEALTH_STATUS_UI.md).
+
+Supporting references:
+
+- `health-status-tokens.css` — operational OK / warning / critical tokens
+- `tracer-v2-health-status-language.svg` — status and threshold reference board
+- `tracer-v2-operations-panel.svg` — example operations drawer/panel
+
+Operational status colors are deliberately separate from topology semantics. In particular, destination orange remains reserved for network destinations and is not reused as the warning color.
