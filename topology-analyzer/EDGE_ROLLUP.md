@@ -38,3 +38,33 @@ python -m tracer_topology.rollup_benchmark --start now-24h --end now
 ```
 
 Compare `unique_observed_edges`, `rolled_observations`, and edge coverage with the raw topology analyzer. The rollup benchmark uses a composite aggregation over edge identity, so it does not require loading every minute bucket into Python.
+
+## Retention
+
+The initial production retention for `tracer-edges-1m` is 7 days. The transform definition encodes this as a time retention policy on the `minute` field.
+
+For an existing transform, update the retention policy without recreating the transform:
+
+```bash
+curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
+  -H 'Content-Type: application/json' \
+  -X POST "$TRACER_ES_URL/_transform/tracer-edges-1m/_update?pretty" \
+  -d '{
+    "retention_policy": {
+      "time": {
+        "field": "minute",
+        "max_age": "7d"
+      }
+    }
+  }'
+```
+
+Verify the transform definition after the update:
+
+```bash
+curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
+  "$TRACER_ES_URL/_transform/tracer-edges-1m?pretty"
+```
+
+Retention deletion occurs as part of continuous transform checkpoint processing; this policy does not alter the raw `ps_trace-*` source.
+
