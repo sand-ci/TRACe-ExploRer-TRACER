@@ -8,6 +8,7 @@ from elasticsearch import NotFoundError
 
 from .config import Settings
 from .elastic import build_client
+from .frontend_static import mount_frontend_from_env
 from .routes import query_route_summaries
 from .topology import build_nodes, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
@@ -318,3 +319,8 @@ def trace_detail(trace_id: str):
             status_code=500,
             detail=f"Raw trace {trace_id!r} could not be normalized: {exc}",
         ) from exc
+
+
+
+# Mount the built React frontend last so all /api/v2 routes above retain priority.
+mount_frontend_from_env(app)
