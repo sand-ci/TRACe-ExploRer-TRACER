@@ -55,6 +55,7 @@ test("live production topology drill-down", async ({ page }) => {
   await page.getByLabel("Start").fill(validationStart);
   await page.getByLabel("End").fill(validationEnd);
   await page.getByLabel("Coverage").selectOption("90");
+  await page.getByLabel("View").selectOption("router");
   await page.getByLabel("Address family").selectOption("all");
 
   const gapToggle = page.getByRole("checkbox");
