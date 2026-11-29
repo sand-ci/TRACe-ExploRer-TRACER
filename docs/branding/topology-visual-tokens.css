@@ -1,0 +1,45 @@
+:root {
+  /* TRACER v2 topology-renderer semantic tokens.
+   * These extend the canonical palette in brand-tokens.css.
+   */
+
+  --tracer-node-fill: #071b42;
+  --tracer-node-stroke: #5b7dbe;
+  --tracer-node-stroke-hover: #00c2ff;
+  --tracer-node-selected-core: #f5f8ff;
+
+  --tracer-source: #00d6e8;
+  --tracer-destination: #ff8a00;
+
+  --tracer-edge-observed: #5b7dbe;
+  --tracer-edge-gap: #7ea6d3;
+  --tracer-edge-route: #00c2ff;
+
+  --tracer-asn-fill: rgba(11, 45, 99, 0.32);
+  --tracer-asn-stroke: rgba(91, 125, 190, 0.72);
+  --tracer-asn-hull-fill: rgba(91, 125, 190, 0.08);
+  --tracer-asn-hull-stroke: rgba(91, 125, 190, 0.28);
+
+  --tracer-dimmed-opacity: 0.22;
+  --tracer-context-opacity: 0.48;
+  --tracer-selected-opacity: 1;
+
+  --tracer-edge-width-min: 1.25px;
+  --tracer-edge-width-default: 2px;
+  --tracer-edge-width-max: 6px;
+
+  --tracer-gap-dash: 8 7;
+}
+
+/*
+ * Recommended semantics:
+ *
+ * Router: circle, muted outline, no glow.
+ * Source: larger/double cyan ring.
+ * Destination: larger orange ring + terminal dot.
+ * Observed edge: solid muted blue.
+ * Gap relationship: dashed blue-gray.
+ * Selected observed route: bright cyan.
+ * Selected gap: still dashed; never convert it to a solid cyan edge.
+ * ASN: rounded capsule at ASN level, subtle hull at router level.
+ */
