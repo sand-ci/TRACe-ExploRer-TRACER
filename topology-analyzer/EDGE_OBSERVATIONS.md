@@ -122,3 +122,43 @@ Before writing an interval, the worker records the current concrete backing inde
 If a run fails after writing some documents, the same interval is retried. If the data stream rolls over before that retry, the worker refuses automatic replay because deterministic document IDs do not deduplicate across backing-index generations.
 
 That failure requires operator reconciliation instead of risking duplicate logical observations across backing indices.
+
+### Production worker validation
+
+The checkpointed worker was validated end-to-end on 2026-11-29 with two consecutive one-minute raw-ingest windows.
+
+The durable state advanced exactly:
+
+```text
+18:15 -> 18:16 -> 18:17 UTC
+```
+
+Both worker runs completed with zero errors and left `in_progress=null`.
+
+For measurement minute `2026-11-29T18:16:00Z -> 18:17:00Z`:
+
+```text
+raw traces                  638
+raw hop observations      6,213
+edge-observation docs     6,213
+observed adjacencies      5,475
+unique observed edges     1,712
+coverage 50/75/90/95/99  228 / 605 / 1,165 / 1,439 / 1,658
+```
+
+The production one-minute transform rolled exactly 5,475 observed relationships into 1,712 unique edges with the same coverage thresholds. FastAPI returned 1,165 edges at 90.009% actual coverage for the same minute.
+
+This validates the full path:
+
+```text
+ps_trace-*
+  -> ingest_timestamp checkpoint
+  -> tracer-edge-worker
+  -> tracer-edge-observations
+  -> event.ingested transform sync
+  -> tracer-edges-1m
+  -> FastAPI
+```
+
+Managed deployment files are under `deploy/systemd/`.
+
