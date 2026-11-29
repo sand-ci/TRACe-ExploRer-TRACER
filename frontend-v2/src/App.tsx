@@ -1,8 +1,9 @@
 import { FormEvent, useState } from "react";
 
 import { fetchTopology } from "./api";
+import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
-import type { AddressFamily, TopologyResponse } from "./types";
+import type { AddressFamily, SelectedTopologyEdge, TopologyResponse } from "./types";
 
 const coverageOptions = [90, 95, 99, 100];
 
@@ -13,6 +14,7 @@ export default function App() {
   const [family, setFamily] = useState<AddressFamily>("all");
   const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -20,6 +22,7 @@ export default function App() {
     event?.preventDefault();
     setLoading(true);
     setError(null);
+    setSelectedEdge(null);
 
     try {
       const result = await fetchTopology({ start, end, coverage, family, includeGaps });
@@ -155,7 +158,16 @@ export default function App() {
             </article>
           </section>
 
-          <TopologyGraph data={data} />
+          <TopologyGraph data={data} onSelectEdge={setSelectedEdge} />
+
+          {selectedEdge && (
+            <DrilldownPanel
+              edge={selectedEdge}
+              start={data.window.start}
+              end={data.window.end}
+              onClose={() => setSelectedEdge(null)}
+            />
+          )}
         </>
       )}
     </main>
