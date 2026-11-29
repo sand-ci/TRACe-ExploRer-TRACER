@@ -599,6 +599,68 @@ tracer-edges-1m*:
 
 The service identity should receive only the privileges required by its component.
 
+### Privilege verification command
+
+Before any further ingestion, verify the effective privileges rather than relying on the role-assignment confirmation:
+
+```bash
+curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
+  -H 'Content-Type: application/json' \
+  -X POST "$TRACER_ES_URL/_security/user/_has_privileges?pretty" \
+  -d '{
+    "cluster": [
+      "manage_transform",
+      "manage_index_templates"
+    ],
+    "index": [
+      {
+        "names": ["ps_trace-*"],
+        "privileges": ["read","view_index_metadata"]
+      },
+      {
+        "names": ["tracer-edge-observations*"],
+        "privileges": [
+          "create_doc",
+          "create_index",
+          "read",
+          "view_index_metadata",
+          "monitor",
+          "manage_data_stream_lifecycle"
+        ]
+      },
+      {
+        "names": ["tracer-edges-1m*"],
+        "privileges": [
+          "create_index",
+          "index",
+          "read",
+          "view_index_metadata",
+          "manage",
+          "delete",
+          "monitor"
+        ]
+      }
+    ]
+  }'
+```
+
+Interpret the result in two tiers:
+
+```text
+pipeline minimum:
+  manage_transform
+  ps_trace-* read + view_index_metadata
+  tracer-edge-observations* create_doc/create_index/read/view_index_metadata
+  tracer-edges-1m* create_index/index/read/view_index_metadata/manage/delete
+
+validation/lifecycle additions:
+  manage_index_templates
+  monitor on derived indices
+  manage_data_stream_lifecycle on tracer-edge-observations*
+```
+
+If the pipeline minimum is true but one of the validation/lifecycle additions is false, bounded extraction can still be tested, but template updates, empirical store-size measurements, or lifecycle configuration may require an additional grant.
+
 A future deployment should consider separating:
 
 - extractor credentials
