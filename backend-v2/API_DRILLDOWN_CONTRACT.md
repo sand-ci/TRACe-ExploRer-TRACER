@@ -5,7 +5,7 @@ This document defines the API contract for drilling from topology to route examp
 Implementation status:
 
 - `GET /api/v2/routes` — implemented
-- `GET /api/v2/traces` — planned
+- `GET /api/v2/traces` — implemented
 - `GET /api/v2/traces/{trace_id}` — planned
 
 ## 1. Design goals
@@ -225,7 +225,7 @@ The representative trace selection policy is deterministic: the most recent matc
 
 ## 4. Trace listing
 
-Planned endpoint:
+Implemented endpoint:
 
 ```text
 GET /api/v2/traces
@@ -298,7 +298,20 @@ Proposed response:
 }
 ```
 
-The list endpoint should not return full hop arrays unless explicitly requested in a future compact-detail mode.
+The implemented list endpoint does not return full hop arrays. It groups the observation stream by `source_trace_id`, returns one summary per traceroute, and uses an opaque versioned cursor for bounded pagination.
+
+At least one bounded selector is required:
+
+```text
+route_id
+from_ip + to_ip
+src
+dest
+```
+
+When `from_ip` and `to_ip` are supplied without `adjacency`, the endpoint defaults to `observed`.
+
+Like route summaries, trace listing is bounded by the current 48-hour `tracer-edge-observations` retention window.
 
 ## 5. Individual trace detail
 
@@ -403,11 +416,11 @@ Conceptually:
 
 /api/v2/traces?route_id=...
     query tracer-edge-observations
-    identify source_trace_id values
-    fetch matching raw ps_trace-* records
+    group by source_trace_id
+    return compact trace summaries
 
 /api/v2/traces/{trace_id}
-    fetch the raw trace
+    fetch the raw ps_trace-* record
     normalize it into the public API contract
 ```
 
@@ -496,4 +509,6 @@ This makes the drill-down limitation explicit instead of implying route complete
 
 The topology endpoint remains independently usable from long-retention rollups.
 
-Before implementing the trace-list and trace-detail stages, validate their expected query cost and confirm that raw-trace retention supports the intended UI workflow.
+The trace-list stage is now implemented from the observation stream and remains bounded by its 48-hour retention.
+
+Before implementing `/api/v2/traces/{trace_id}`, confirm raw-trace retention and validate the exact raw-document lookup path. The detail endpoint must preserve TTL gaps and incomplete-trace semantics when it normalizes the authoritative raw record.
