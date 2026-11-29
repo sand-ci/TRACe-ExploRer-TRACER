@@ -1,0 +1,28 @@
+:root {
+  /* TRACER v2 core identity */
+  --tracer-navy: #071b42;
+  --tracer-navy-2: #0b2d63;
+  --tracer-cyan: #00c2ff;
+  --tracer-cyan-bright: #00d6e8;
+  --tracer-link-blue: #5b7dbe;
+  --tracer-gap: #a6b4c8;
+  --tracer-destination: #ff8a00;
+  --tracer-light-bg: #f5f8ff;
+  --tracer-dark-bg: #07142e;
+  --tracer-surface: #ffffff;
+
+  /* Semantic network styling */
+  --tracer-observed-link: #0b5fb5;
+  --tracer-gap-link: #7ea6d3;
+  --tracer-source: #00d6e8;
+  --tracer-route: #00c2ff;
+  --tracer-destination-node: #ff8a00;
+}
+
+/*
+ * Convention:
+ * - observed hop adjacency: solid stroke
+ * - gap / unknown intermediate hops: dashed stroke
+ * - orange: destination / terminal emphasis
+ * - cyan: active trace / source / primary route emphasis
+ */
