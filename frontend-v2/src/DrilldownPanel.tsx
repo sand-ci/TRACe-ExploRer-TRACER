@@ -12,6 +12,7 @@ interface DrilldownPanelProps {
   edge: SelectedTopologyEdge;
   start: string;
   end: string;
+  onTraceDetailChange?: (detail: TraceDetailResponse | null) => void;
   onClose: () => void;
 }
 
@@ -25,7 +26,13 @@ function timestampLabel(value: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export default function DrilldownPanel({ edge, start, end, onClose }: DrilldownPanelProps) {
+export default function DrilldownPanel({
+  edge,
+  start,
+  end,
+  onTraceDetailChange,
+  onClose,
+}: DrilldownPanelProps) {
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
   const [routeCursor, setRouteCursor] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<RouteSummary | null>(null);
@@ -50,6 +57,7 @@ export default function DrilldownPanel({ edge, start, end, onClose }: DrilldownP
     setTraceCursor(null);
     setSelectedTrace(null);
     setTraceDetail(null);
+    onTraceDetailChange?.(null);
     setError(null);
     setLoadingRoutes(true);
 
@@ -109,6 +117,7 @@ export default function DrilldownPanel({ edge, start, end, onClose }: DrilldownP
     setTraceCursor(null);
     setSelectedTrace(null);
     setTraceDetail(null);
+    onTraceDetailChange?.(null);
     setError(null);
     setLoadingTraces(true);
 
@@ -161,6 +170,7 @@ export default function DrilldownPanel({ edge, start, end, onClose }: DrilldownP
     const generation = ++requestGeneration.current;
     setSelectedTrace(trace);
     setTraceDetail(null);
+    onTraceDetailChange?.(null);
     setError(null);
     setLoadingDetail(true);
 
@@ -168,6 +178,7 @@ export default function DrilldownPanel({ edge, start, end, onClose }: DrilldownP
       const detail = await fetchTraceDetail(trace.trace_id);
       if (requestGeneration.current !== generation) return;
       setTraceDetail(detail);
+      onTraceDetailChange?.(detail);
     } catch (err) {
       if (requestGeneration.current === generation) {
         setError(err instanceof Error ? err.message : "Trace detail request failed");

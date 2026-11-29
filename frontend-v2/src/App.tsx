@@ -1,9 +1,15 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 
 import { fetchTopology } from "./api";
 import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
-import type { AddressFamily, SelectedTopologyEdge, TopologyResponse } from "./types";
+import type {
+  AddressFamily,
+  SelectedTopologyEdge,
+  TopologyEdge,
+  TopologyResponse,
+  TraceDetailResponse,
+} from "./types";
 
 const coverageOptions = [90, 95, 99, 100];
 
@@ -12,6 +18,15 @@ function validationEdgeRank(): number | null {
   if (!value) return null;
   const rank = Number.parseInt(value, 10);
   return Number.isFinite(rank) && rank >= 1 ? rank : null;
+}
+
+function selectedEdgeFromTopology(edge: TopologyEdge): SelectedTopologyEdge {
+  return {
+    source: edge.source,
+    target: edge.target,
+    observations: edge.observations,
+    adjacency: edge.adjacency ?? "observed",
+  };
 }
 
 function selectValidationEdge(
@@ -25,13 +40,19 @@ function selectValidationEdge(
       a.target.localeCompare(b.target),
   );
   const edge = ordered[rank - 1];
-  if (!edge) return null;
-  return {
-    source: edge.source,
-    target: edge.target,
-    observations: edge.observations,
-    adjacency: edge.adjacency ?? "observed",
-  };
+  return edge ? selectedEdgeFromTopology(edge) : null;
+}
+
+function edgeMatchesSelection(
+  edge: TopologyEdge,
+  selected: SelectedTopologyEdge | null,
+): boolean {
+  if (!selected) return false;
+  return (
+    edge.source === selected.source &&
+    edge.target === selected.target &&
+    (edge.adjacency ?? "observed") === selected.adjacency
+  );
 }
 
 export default function App() {
@@ -42,14 +63,76 @@ export default function App() {
   const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
+  const [focusedNode, setFocusedNode] = useState<string | null>(null);
+  const [routerSearch, setRouterSearch] = useState("");
+  const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const rankedNodes = useMemo(
+    () =>
+      data
+        ? [...data.nodes]
+            .sort(
+              (a, b) =>
+                b.observations - a.observations || a.id.localeCompare(b.id),
+            )
+            .slice(0, 12)
+        : [],
+    [data],
+  );
+
+  const rankedEdges = useMemo(
+    () =>
+      data
+        ? [...data.edges]
+            .sort(
+              (a, b) =>
+                b.observations - a.observations ||
+                a.source.localeCompare(b.source) ||
+                a.target.localeCompare(b.target),
+            )
+            .slice(0, 12)
+        : [],
+    [data],
+  );
+
+  const routerMatches = useMemo(() => {
+    if (!data) return [];
+    const query = routerSearch.trim().toLowerCase();
+    if (!query) return rankedNodes;
+    return data.nodes
+      .filter((node) => node.id.toLowerCase().includes(query))
+      .sort(
+        (a, b) =>
+          b.observations - a.observations || a.id.localeCompare(b.id),
+      )
+      .slice(0, 12);
+  }, [data, rankedNodes, routerSearch]);
+
+  function clearExploration() {
+    setFocusedNode(null);
+    setSelectedEdge(null);
+    setActiveTraceDetail(null);
+  }
+
+  function focusRouter(nodeId: string) {
+    setFocusedNode(nodeId);
+    setSelectedEdge(null);
+    setActiveTraceDetail(null);
+  }
+
+  function selectRelationship(edge: SelectedTopologyEdge) {
+    setFocusedNode(null);
+    setSelectedEdge(edge);
+    setActiveTraceDetail(null);
+  }
 
   async function loadTopology(event?: FormEvent) {
     event?.preventDefault();
     setLoading(true);
     setError(null);
-    setSelectedEdge(null);
+    clearExploration();
 
     try {
       const result = await fetchTopology({ start, end, coverage, family, includeGaps });
@@ -190,14 +273,123 @@ export default function App() {
             </article>
           </section>
 
-          <TopologyGraph data={data} onSelectEdge={setSelectedEdge} />
+          <section className="topology-workspace" aria-label="Topology exploration workspace">
+            <aside className="panel exploration-panel">
+              <div className="exploration-heading">
+                <div>
+                  <p className="eyebrow">Explore topology</p>
+                  <h2>Find a useful starting point</h2>
+                </div>
+                {(focusedNode || selectedEdge || activeTraceDetail) && (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={clearExploration}
+                  >
+                    Clear focus
+                  </button>
+                )}
+              </div>
+
+              <p className="exploration-help">
+                Search for a router or start from the busiest routers and relationships.
+                The graph will isolate the selection instead of making you hunt through
+                the full topology.
+              </p>
+
+              <label className="router-search">
+                Search router / IP
+                <input
+                  type="search"
+                  value={routerSearch}
+                  placeholder="IPv4 or IPv6 address"
+                  onChange={(event) => setRouterSearch(event.target.value)}
+                />
+              </label>
+
+              <section className="exploration-section" aria-label="Router choices">
+                <div className="exploration-section-heading">
+                  <h3>{routerSearch.trim() ? "Matching routers" : "Top routers"}</h3>
+                  <span>observations</span>
+                </div>
+                <div className="exploration-list">
+                  {routerMatches.map((node) => (
+                    <button
+                      className={`exploration-item ${focusedNode === node.id ? "selected" : ""}`}
+                      type="button"
+                      key={node.id}
+                      onClick={() => focusRouter(node.id)}
+                    >
+                      <code>{node.id}</code>
+                      <strong>{node.observations.toLocaleString()}</strong>
+                    </button>
+                  ))}
+                  {routerMatches.length === 0 && (
+                    <p className="exploration-empty">No returned router matches this search.</p>
+                  )}
+                </div>
+              </section>
+
+              <section className="exploration-section" aria-label="Top relationships">
+                <div className="exploration-section-heading">
+                  <h3>Top relationships</h3>
+                  <span>observations</span>
+                </div>
+                <div className="exploration-list">
+                  {rankedEdges.map((edge) => {
+                    const adjacency = edge.adjacency ?? "observed";
+                    const selected = edgeMatchesSelection(edge, selectedEdge);
+                    return (
+                      <button
+                        className={`exploration-item relationship-item ${selected ? "selected" : ""}`}
+                        type="button"
+                        key={`${edge.source}|${edge.target}|${adjacency}`}
+                        onClick={() => selectRelationship(selectedEdgeFromTopology(edge))}
+                      >
+                        <span className="relationship-addresses">
+                          <code>{edge.source}</code>
+                          <span aria-hidden="true">→</span>
+                          <code>{edge.target}</code>
+                        </span>
+                        <span className="relationship-meta">
+                          <span className={`adjacency-badge ${adjacency}`}>{adjacency}</span>
+                          <strong>{edge.observations.toLocaleString()}</strong>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </aside>
+
+            <TopologyGraph
+              data={data}
+              focusedNodeId={focusedNode}
+              selectedEdge={selectedEdge}
+              traceDetail={activeTraceDetail}
+              onSelectNode={(node) => {
+                setFocusedNode(node);
+                setSelectedEdge(null);
+                setActiveTraceDetail(null);
+              }}
+              onSelectEdge={(edge) => {
+                setSelectedEdge(edge);
+                setFocusedNode(null);
+                setActiveTraceDetail(null);
+              }}
+            />
+          </section>
 
           {selectedEdge && (
             <DrilldownPanel
               edge={selectedEdge}
               start={data.window.start}
               end={data.window.end}
-              onClose={() => setSelectedEdge(null)}
+              onTraceDetailChange={setActiveTraceDetail}
+              onClose={() => {
+                setSelectedEdge(null);
+                setActiveTraceDetail(null);
+              }}
             />
           )}
         </>
