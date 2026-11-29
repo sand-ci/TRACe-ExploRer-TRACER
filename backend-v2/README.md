@@ -254,3 +254,35 @@ Exit status is:
 ```
 
 The command deliberately does not define latency pass/fail thresholds. Record the measured stage latencies as production evidence and compare them with the established route benchmark and topology targets.
+
+
+## Live ASN overview validation
+
+After deploying the ASN overview endpoint, validate the production hierarchy and drill-down chain:
+
+```bash
+python -m tracer_api.asn_validation \
+  --base-url http://127.0.0.1:8000 \
+  --start now-1h \
+  --end now \
+  --coverage 90 \
+  --edge-rank 1 \
+  --output /tmp/tracer-live-asn-validation.json
+```
+
+For reproducible evidence, prefer fixed ISO timestamps inside the 48-hour edge-observation retention window.
+
+The validator:
+
+- queries router topology and ASN topology for the same window;
+- verifies the ASN graph is smaller in both nodes and edges;
+- selects the requested ranked observed inter-AS transition;
+- verifies the selected edge is a real `ASx -> ASy` transition;
+- drills into `/api/v2/routes` with `from_asn/to_asn`;
+- selects a canonical route and recent trace;
+- loads authoritative raw trace detail;
+- reuses the raw relationship, RTT, route-ID, trace-ID, and incomplete-destination semantic checks from the normal live drill-down validator.
+
+The output records node/edge reduction percentages and per-stage request latency/response size.
+
+Exit status is `0` when every validation check passes and `2` when a semantic check fails.
