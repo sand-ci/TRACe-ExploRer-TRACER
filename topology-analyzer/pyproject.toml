@@ -15,6 +15,7 @@ dependencies = [
 tracer-topology = "tracer_topology.cli:main"
 tracer-edge-extract = "tracer_topology.edge_cli:main"
 tracer-edge-worker = "tracer_topology.edge_worker:main"
+tracer-health-check = "tracer_topology.health:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
