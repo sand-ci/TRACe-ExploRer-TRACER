@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 architecture</title>
+<desc id="desc">Architecture from UChicago Elasticsearch raw traceroutes through normalized edge observations, one-minute rollups, FastAPI v2, and React TypeScript visualization, with optional future coarser rollups.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7FAFF"/><stop offset="1" stop-color="#EDF4FC"/></linearGradient>
+  <linearGradient id="trace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00D6E8"/><stop offset="1" stop-color="#00C2FF"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#071B42" flood-opacity=".10"/></filter>
+</defs>
+<rect width="1600" height="900" rx="32" fill="url(#bg)"/>
+<text x="72" y="86" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="800">TRACER v2 — topology data path</text>
+<text x="72" y="126" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="23">Raw traceroutes remain authoritative; interactive views use precomputed topology summaries.</text>
+
+<!-- arrows -->
+<g stroke="url(#trace)" stroke-width="10" stroke-linecap="round" fill="none">
+  <path d="M310 335h98"/><path d="M650 335h98"/><path d="M990 335h98"/><path d="M1280 335h80"/>
+</g>
+<g fill="#00C2FF"><path d="M398 319l30 16-30 16z"/><path d="M738 319l30 16-30 16z"/><path d="M1078 319l30 16-30 16z"/><path d="M1350 319l30 16-30 16z"/></g>
+
+<!-- cards -->
+<g filter="url(#shadow)">
+  <rect x="70" y="210" width="240" height="250" rx="24" fill="#FFFFFF"/>
+  <rect x="410" y="210" width="240" height="250" rx="24" fill="#FFFFFF"/>
+  <rect x="750" y="210" width="240" height="250" rx="24" fill="#FFFFFF"/>
+  <rect x="1090" y="210" width="190" height="250" rx="24" fill="#FFFFFF"/>
+  <rect x="1380" y="210" width="150" height="250" rx="24" fill="#FFFFFF"/>
+</g>
+
+<!-- ES -->
+<g transform="translate(115 246)">
+  <ellipse cx="75" cy="20" rx="58" ry="20" fill="#0B2D63"/><rect x="17" y="20" width="116" height="94" fill="#0B2D63"/><ellipse cx="75" cy="114" rx="58" ry="20" fill="#071B42"/>
+  <ellipse cx="75" cy="20" rx="58" ry="20" fill="none" stroke="#00C2FF" stroke-width="5"/><path d="M17 62c0 11 26 20 58 20s58-9 58-20M17 96c0 11 26 20 58 20s58-9 58-20" fill="none" stroke="#5B7DBE" stroke-width="4"/>
+</g>
+<text x="190" y="395" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">UChicago Elasticsearch</text>
+<text x="190" y="426" text-anchor="middle" fill="#5B7DBE" font-family="ui-monospace,monospace" font-size="20">ps_trace-*</text>
+
+<!-- observations -->
+<g transform="translate(458 250)" stroke-linecap="round">
+  <circle cx="34" cy="40" r="16" fill="#F5F8FF" stroke="#00C2FF" stroke-width="7"/>
+  <circle cx="92" cy="72" r="16" fill="#F5F8FF" stroke="#00C2FF" stroke-width="7"/>
+  <circle cx="150" cy="42" r="16" fill="#F5F8FF" stroke="#00C2FF" stroke-width="7"/>
+  <path d="M50 48 76 63" stroke="#0B5FB5" stroke-width="9"/>
+  <path d="M108 64 134 51" stroke="#0B5FB5" stroke-width="9"/>
+  <path d="M34 115 150 115" stroke="#A6B4C8" stroke-width="8" stroke-dasharray="14 13"/>
+</g>
+<text x="530" y="395" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">Normalized relationships</text>
+<text x="530" y="426" text-anchor="middle" fill="#5B7DBE" font-family="ui-monospace,monospace" font-size="18">tracer-edge-observations</text>
+
+<!-- rollup -->
+<g transform="translate(808 250)">
+  <rect x="0" y="0" width="126" height="118" rx="16" fill="#071B42"/>
+  <g fill="#00C2FF"><rect x="20" y="70" width="18" height="28" rx="3"/><rect x="48" y="48" width="18" height="50" rx="3"/><rect x="76" y="26" width="18" height="72" rx="3"/><rect x="104" y="55" width="8" height="43" rx="3"/></g>
+  <path d="M20 36h92" stroke="#A6B4C8" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 10"/>
+</g>
+<text x="870" y="395" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">1-minute topology rollup</text>
+<text x="870" y="426" text-anchor="middle" fill="#5B7DBE" font-family="ui-monospace,monospace" font-size="19">tracer-edges-1m</text>
+
+<!-- API -->
+<g transform="translate(1125 260)">
+  <rect x="0" y="0" width="120" height="92" rx="16" fill="#071B42"/>
+  <path d="M25 30h70M25 48h46M25 66h60" stroke="#00C2FF" stroke-width="7" stroke-linecap="round"/>
+</g>
+<text x="1185" y="395" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">FastAPI v2</text>
+<text x="1185" y="426" text-anchor="middle" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="18">topology • routes • traces</text>
+
+<!-- UI -->
+<g transform="translate(1400 260)">
+  <rect x="0" y="0" width="110" height="82" rx="12" fill="#071B42"/>
+  <circle cx="26" cy="50" r="8" fill="#00D6E8"/><circle cx="54" cy="31" r="8" fill="#00C2FF"/><circle cx="84" cy="52" r="8" fill="#FF8A00"/>
+  <path d="M32 45 48 36M61 36 78 47" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <rect x="28" y="90" width="54" height="8" rx="4" fill="#5B7DBE"/>
+</g>
+<text x="1455" y="395" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">React / TS</text>
+<text x="1455" y="426" text-anchor="middle" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="18">interactive topology</text>
+
+<!-- process labels -->
+<g font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="700" fill="#5B7DBE">
+<text x="360" y="300" text-anchor="middle">streaming</text><text x="360" y="323" text-anchor="middle">edge extraction</text>
+<text x="700" y="300" text-anchor="middle">continuous</text><text x="700" y="323" text-anchor="middle">aggregation</text>
+<text x="1040" y="300" text-anchor="middle">query</text><text x="1040" y="323" text-anchor="middle">summaries</text>
+</g>
+
+<!-- optional future -->
+<rect x="675" y="560" width="430" height="245" rx="26" fill="#FFFFFF" stroke="#A6B4C8" stroke-width="3" stroke-dasharray="12 10"/>
+<text x="890" y="610" text-anchor="middle" fill="#071B42" font-family="Inter,system-ui,sans-serif" font-size="24" font-weight="800">Optional future coarser rollups</text>
+<text x="890" y="642" text-anchor="middle" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="19">Add only if production measurements justify them</text>
+<g transform="translate(742 690)">
+  <rect width="130" height="62" rx="14" fill="#F5F8FF" stroke="#7EA6D3" stroke-width="3"/><text x="65" y="39" text-anchor="middle" fill="#0B2D63" font-family="ui-monospace,monospace" font-size="18">edges-15m</text>
+</g>
+<g transform="translate(910 690)">
+  <rect width="130" height="62" rx="14" fill="#F5F8FF" stroke="#7EA6D3" stroke-width="3"/><text x="65" y="39" text-anchor="middle" fill="#0B2D63" font-family="ui-monospace,monospace" font-size="18">edges-1h</text>
+</g>
+<path d="M870 460v95" stroke="#7EA6D3" stroke-width="5" stroke-dasharray="10 10"/>
+
+<text x="72" y="842" fill="#5B7DBE" font-family="Inter,system-ui,sans-serif" font-size="19">Solid cyan flow = current v2 data path • dashed gray = optional/planned layer</text>
+</svg>
