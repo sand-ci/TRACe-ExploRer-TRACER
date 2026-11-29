@@ -31,6 +31,7 @@ uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000
 GET /api/v2/status
 GET /api/v2/topology?start=now-24h&end=now&coverage=90
 GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
+GET /api/v2/traces?start=now-1h&end=now&route_id=<canonical-route-id>
 ```
 
 The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
@@ -44,6 +45,8 @@ The first drill-down stage, `/api/v2/routes`, is implemented against `tracer-edg
 Relationship lookup requires `from_ip` and `to_ip` together. When those are supplied without `adjacency`, the endpoint defaults to `observed`.
 
 The observation stream currently has 48-hour retention. Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
+
+The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, or `dest` as the required bounded selector and returns one summary per distinct `source_trace_id`. Full hop arrays are intentionally excluded from this endpoint; they belong to the later raw trace-detail endpoint.
 
 
 ## Benchmark the topology API
