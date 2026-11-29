@@ -126,15 +126,31 @@ def _accumulate_route(route: Dict[str, Any], bucket: Dict[str, Any]) -> None:
     hit = hits[0]
     source = hit.get("_source") or {}
     sort_values = hit.get("sort") or []
-    representative_timestamp = (
-        str(sort_values[0]) if sort_values else source.get("@timestamp")
-    )
-    representative_trace_id = source.get("source_trace_id") or key.get("trace_id")
+    representative_timestamp = source.get("@timestamp")
+    if representative_timestamp is None and sort_values:
+        representative_timestamp = str(sort_values[0])
+    if representative_timestamp is not None:
+        representative_timestamp = str(representative_timestamp)
 
-    if route["_representative_timestamp"] is None or (
+    representative_trace_id = source.get("source_trace_id") or key.get("trace_id")
+    current_trace_id = route.get("representative_trace_id")
+
+    replace_representative = route["_representative_timestamp"] is None or (
         representative_timestamp is not None
-        and representative_timestamp > route["_representative_timestamp"]
-    ):
+        and (
+            representative_timestamp > route["_representative_timestamp"]
+            or (
+                representative_timestamp == route["_representative_timestamp"]
+                and representative_trace_id is not None
+                and (
+                    current_trace_id is None
+                    or str(representative_trace_id) < str(current_trace_id)
+                )
+            )
+        )
+    )
+
+    if replace_representative:
         route["_representative_timestamp"] = representative_timestamp
         route["representative_trace_id"] = representative_trace_id
         route["legacy_route_sha1"] = source.get("route_sha1") or ""
