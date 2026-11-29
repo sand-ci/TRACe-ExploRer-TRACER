@@ -1072,9 +1072,18 @@ Completed:
 - opaque API cursors for route and trace continuation
 - production route-query benchmark demonstrating interactive selected-edge drill-down
 
+Completed production validation:
+
+- live topology -> route -> trace -> raw-detail validation passed on `umansb` after deploying PR #107
+- selected real incomplete IPv6 trace preserved one explicit TTL-gap relationship
+- trace ID and canonical route ID matched across list/detail responses
+- raw `ps_trace-*` source was marked authoritative
+- all returned RTT values were finite or null
+- no synthetic destination relationship was created for the incomplete trace
+- measured stage latencies were approximately 0.401 s topology, 0.222 s routes, 0.102 s trace list, and 0.406 s raw detail
+
 Remaining:
 
-- validate the raw trace-detail endpoint against recent production traceroutes after deployment
 - add limits/timeouts for any expensive filtered observation-query cases that production testing exposes
 - cache stable topology queries only if production evidence shows a useful benefit
 
