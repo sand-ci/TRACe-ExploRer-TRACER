@@ -106,3 +106,16 @@ Profiles:
 - `stress` — 3,400 nodes / 12,000 edges, the engineering-margin target
 
 The lab records browser identity, logical CPU count, exposed device memory, graph-construction time, Sigma initialization time, and the configured worker-layout run duration. It is intended to support the evidence checklist in `docs/branding/TRACER_V2_RENDERER_ACCEPTANCE.md`; it does not claim synthetic results are equivalent to production topology performance.
+
+
+## Automated renderer smoke tests
+
+The renderer validation lab is also exercised in headless Chromium with Playwright:
+
+```bash
+npm run test:renderer
+```
+
+The smoke suite loads all four validation profiles, verifies that Sigma creates rendering canvases, waits for the renderer telemetry panel, checks the semantic fixture is using the gap-capable observation view, fails on uncaught page errors, and captures full-page screenshots.
+
+GitHub Actions runs the browser smoke job after the normal frontend build and uploads the `frontend-v2/test-results` directory as a short-lived artifact. These headless results are correctness evidence, not a substitute for manual performance validation on representative desktop hardware.
