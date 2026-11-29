@@ -351,3 +351,98 @@ limit 50:
 ```
 
 This clears the route-query decision gate for continuing with bounded trace drill-down. The result does not remove the need to benchmark the raw trace-detail lookup separately.
+
+
+## 9. Optional same-origin frontend serving
+
+For production validation before a reverse proxy/TLS layer is chosen, the managed FastAPI service can serve the built React frontend at the same origin as the API.
+
+This mode is **optional** and disabled unless `TRACER_FRONTEND_DIST` is set.
+
+### Build the frontend
+
+```bash
+cd /root/ansible/playbooks/TRACe-ExploRer-TRACER/frontend-v2
+npm install
+npm run build
+```
+
+Verify the build exists:
+
+```bash
+test -f dist/index.html
+find dist -maxdepth 2 -type f | head
+```
+
+### Enable same-origin serving
+
+Add this to `/etc/tracer/api.env`:
+
+```text
+TRACER_FRONTEND_DIST=/root/ansible/playbooks/TRACe-ExploRer-TRACER/frontend-v2/dist
+```
+
+The API process validates this path at startup. If the directory or `index.html` is missing, startup fails instead of silently serving a broken frontend.
+
+Restart and verify:
+
+```bash
+systemctl restart tracer-api.service
+systemctl status tracer-api.service --no-pager
+journalctl -u tracer-api.service -n 100 --no-pager
+
+curl -fsS http://127.0.0.1:8000/ | head
+curl -fsS http://127.0.0.1:8000/api/v2/status
+```
+
+API routes are registered before the frontend catch-all mount, so `/api/v2/*` continues to resolve to FastAPI handlers.
+
+### Browser validation without exposing a new public port
+
+The managed service remains intentionally bound to `127.0.0.1:8000`.
+
+From a workstation with SSH access to `umansb`:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 umansb
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8000/
+```
+
+This provides a same-origin browser path for validating the real frontend and API without adding nginx/Apache or opening port 8000 publicly.
+
+Recommended production validation sequence:
+
+1. load a recent one-hour 90% topology;
+2. confirm Sigma renders the expected graph;
+3. select a representative high-traffic edge;
+4. load route page 1 and cursor continuation;
+5. select a canonical route and load trace summaries;
+6. exercise trace cursor continuation when available;
+7. select a recent trace and inspect raw TTL/ASN/Source RTT detail;
+8. verify gap relationships and incomplete-trace semantics;
+9. run the live renderer benchmark against `http://127.0.0.1:8000/` through the tunnel.
+
+### Deploy future frontend updates
+
+A frontend code update is not deployed merely by pulling the repository. Rebuild `dist` and restart the API service so startup revalidates the configured build directory:
+
+```bash
+cd /root/ansible/playbooks/TRACe-ExploRer-TRACER
+git pull --ff-only
+
+cd frontend-v2
+npm install
+npm run build
+
+systemctl restart tracer-api.service
+systemctl status tracer-api.service --no-pager
+curl -fsS http://127.0.0.1:8000/ >/dev/null
+curl -fsS http://127.0.0.1:8000/api/v2/status >/dev/null
+```
+
+This same-origin mode is a validation/deployment bridge. The longer-term production milestone still calls for an explicit reverse proxy/TLS configuration and a dedicated service identity.

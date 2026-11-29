@@ -202,3 +202,12 @@ The mocked scenario validates:
 - absence of uncaught browser page errors.
 
 This is correctness evidence only. Production validation against the managed TRACER API remains required for real query/data behavior.
+
+
+## Same-origin production validation
+
+The managed FastAPI service can optionally serve a built `frontend-v2/dist` directory when `TRACER_FRONTEND_DIST` is configured in `/etc/tracer/api.env`.
+
+This provides a temporary production-validation path with the frontend and `/api/v2/*` on the same origin. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
+
+See `deploy/systemd/README.md` for the build, enablement, restart, and browser-validation procedure.
