@@ -7,16 +7,22 @@ import Sigma, { DEFAULT_STYLES } from "sigma";
 import type { SigmaOptions } from "sigma/types";
 import { layerDashed, layerPlain } from "sigma/rendering";
 
-import type { SelectedTopologyEdge, TopologyResponse } from "./types";
+import type {
+  SelectedTopologyEdge,
+  TopologyResponse,
+  TraceDetailResponse,
+} from "./types";
 
 const NODE_DEFAULT = "#5b7dbe";
-const NODE_DIMMED = "rgba(91, 125, 190, 0.18)";
+const NODE_DIMMED = "rgba(91, 125, 190, 0.08)";
 const SOURCE = "#00d6e8";
 const DESTINATION = "#ff8a00";
 const OBSERVED = "#5b7dbe";
-const OBSERVED_DIMMED = "rgba(91, 125, 190, 0.16)";
+const OBSERVED_DIMMED = "rgba(91, 125, 190, 0.07)";
 const GAP = "#7ea6d3";
-const GAP_DIMMED = "rgba(126, 166, 211, 0.16)";
+const GAP_DIMMED = "rgba(126, 166, 211, 0.08)";
+const ACTIVE = "#00d6e8";
+const ACTIVE_DIM = "rgba(0, 214, 232, 0.34)";
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
 type NodeRole = "default" | "source" | "destination";
@@ -35,6 +41,7 @@ interface RendererNodeAttributes {
 
 interface RendererEdgeAttributes {
   size: number;
+  baseSize: number;
   color: string;
   plainColor: string;
   basePlainColor: string;
@@ -93,22 +100,31 @@ export interface RendererTelemetry {
 
 interface TopologyGraphProps {
   data: TopologyResponse;
+  focusedNodeId?: string | null;
+  selectedEdge?: SelectedTopologyEdge | null;
+  traceDetail?: TraceDetailResponse | null;
   onTelemetry?: (telemetry: RendererTelemetry) => void;
+  onSelectNode?: (node: string | null) => void;
   onSelectEdge?: (edge: SelectedTopologyEdge | null) => void;
 }
 
 function scaledNodeSize(observations: number, maxObservations: number): number {
   if (maxObservations <= 1) return 4;
   const ratio = Math.log1p(observations) / Math.log1p(maxObservations);
-  return 3.2 + ratio * 3.8;
+  return 2.8 + ratio * 4.4;
 }
 
-function scaledEdgeSize(observations: number, minObservations: number, maxObservations: number): number {
+function scaledEdgeSize(
+  observations: number,
+  minObservations: number,
+  maxObservations: number,
+): number {
   if (maxObservations <= minObservations) return 2;
   const minLog = Math.log1p(minObservations);
   const maxLog = Math.log1p(maxObservations);
-  const ratio = (Math.log1p(observations) - minLog) / Math.max(0.001, maxLog - minLog);
-  return 1.25 + ratio * 4.75;
+  const ratio =
+    (Math.log1p(observations) - minLog) / Math.max(0.001, maxLog - minLog);
+  return 0.8 + ratio * 5.2;
 }
 
 function roleForNode(id: string, data: TopologyResponse): NodeRole {
@@ -129,7 +145,9 @@ function roleSize(role: NodeRole, baseSize: number): number {
   return baseSize;
 }
 
-function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, RendererEdgeAttributes> {
+function buildGraph(
+  data: TopologyResponse,
+): Graph<RendererNodeAttributes, RendererEdgeAttributes> {
   const graph = new Graph<RendererNodeAttributes, RendererEdgeAttributes>({
     type: "directed",
     multi: true,
@@ -137,10 +155,11 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
   });
 
   const sortedNodes = [...data.nodes].sort((a, b) => a.id.localeCompare(b.id));
-  const maxNodeObservations = Math.max(1, ...sortedNodes.map((node) => node.observations));
+  const maxNodeObservations = Math.max(
+    1,
+    ...sortedNodes.map((node) => node.observations),
+  );
 
-  // A deterministic phyllotaxis seed gives ForceAtlas2 a stable starting point
-  // without implying geography or depending on API response order.
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const denominator = Math.max(1, sortedNodes.length - 1);
 
@@ -167,22 +186,38 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
   const validEdges = data.edges.filter(
     (edge) => graph.hasNode(edge.source) && graph.hasNode(edge.target),
   );
-  const minEdgeObservations = Math.min(1, ...validEdges.map((edge) => edge.observations));
-  const maxEdgeObservations = Math.max(1, ...validEdges.map((edge) => edge.observations));
+  const minEdgeObservations = Math.min(
+    1,
+    ...validEdges.map((edge) => edge.observations),
+  );
+  const maxEdgeObservations = Math.max(
+    1,
+    ...validEdges.map((edge) => edge.observations),
+  );
 
   validEdges.forEach((edge, index) => {
     const adjacency = edge.adjacency ?? "observed";
     const isGap = adjacency === "gap";
     const isAnomalous = adjacency === "anomalous";
-    const basePlainColor = isGap ? TRANSPARENT : isAnomalous ? "rgba(246, 196, 83, 0.42)" : OBSERVED;
+    const basePlainColor = isGap
+      ? TRANSPARENT
+      : isAnomalous
+        ? "rgba(246, 196, 83, 0.42)"
+        : OBSERVED;
     const baseDashColor = isGap ? GAP : TRANSPARENT;
+    const size = scaledEdgeSize(
+      edge.observations,
+      minEdgeObservations,
+      maxEdgeObservations,
+    );
 
     graph.addDirectedEdgeWithKey(
       `edge-${index}-${edge.source}-${edge.target}-${adjacency}`,
       edge.source,
       edge.target,
       {
-        size: scaledEdgeSize(edge.observations, minEdgeObservations, maxEdgeObservations),
+        size,
+        baseSize: size,
         color: isGap ? GAP : OBSERVED,
         plainColor: basePlainColor,
         basePlainColor,
@@ -198,23 +233,49 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
   return graph;
 }
 
-export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: TopologyGraphProps) {
+function edgeKey(
+  source: string,
+  target: string,
+  adjacency: string,
+): string {
+  return `${source}\u0000${target}\u0000${adjacency}`;
+}
+
+export default function TopologyGraph({
+  data,
+  focusedNodeId = null,
+  selectedEdge = null,
+  traceDetail = null,
+  onTelemetry,
+  onSelectNode,
+  onSelectEdge,
+}: TopologyGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<RendererSigma | null>(null);
-  const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
-  const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(
+    null,
+  );
+  const onSelectNodeRef = useRef(onSelectNode);
+  const onSelectEdgeRef = useRef(onSelectEdge);
+  const onTelemetryRef = useRef(onTelemetry);
   const [telemetry, setTelemetry] = useState<RendererTelemetry | null>(null);
 
+  onSelectNodeRef.current = onSelectNode;
+  onSelectEdgeRef.current = onSelectEdge;
+  onTelemetryRef.current = onTelemetry;
+
   const selectedNodeData = useMemo(
-    () => data.nodes.find((node) => node.id === selectedNode) ?? null,
-    [data.nodes, selectedNode],
+    () =>
+      focusedNodeId
+        ? data.nodes.find((node) => node.id === focusedNodeId) ?? null
+        : null,
+    [data.nodes, focusedNodeId],
   );
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    setSelectedNode(null);
     setTelemetry(null);
     const graphBuildStarted = performance.now();
     const graph = buildGraph(data);
@@ -268,49 +329,15 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       typeof rendererPrimitives
     >(graph, container, sigmaOptions);
     const rendererInitMs = performance.now() - rendererInitStarted;
-
     rendererRef.current = renderer;
 
-    function focusNode(node: string | null) {
-      const activeNodes = node ? new Set([node, ...graph.neighbors(node)]) : null;
-
-      graph.forEachNode((nodeId, attributes) => {
-        const active = !activeNodes || activeNodes.has(nodeId);
-        graph.setNodeAttribute(nodeId, "color", active ? attributes.baseColor : NODE_DIMMED);
-        graph.setNodeAttribute(
-          nodeId,
-          "size",
-          nodeId === node ? Math.max(attributes.baseSize + 2, 9) : attributes.baseSize,
-        );
-        renderer.setNodeState(nodeId, { isHighlighted: nodeId === node });
-      });
-
-      graph.forEachEdge((edgeId, attributes, source, target) => {
-        const active = !activeNodes || (activeNodes.has(source) && activeNodes.has(target));
-        const plainColor = active
-          ? attributes.basePlainColor
-          : attributes.adjacency === "gap"
-            ? TRANSPARENT
-            : OBSERVED_DIMMED;
-        const dashColor = active ? attributes.baseDashColor : GAP_DIMMED;
-
-        graph.setEdgeAttribute(edgeId, "plainColor", plainColor);
-        graph.setEdgeAttribute(edgeId, "dashColor", dashColor);
-      });
-
-      renderer.refresh({ skipIndexation: true });
-      setSelectedNode(node);
-    }
-
     renderer.on("clickNode", ({ node }) => {
-      onSelectEdge?.(null);
-      focusNode(node);
+      onSelectNodeRef.current?.(node);
     });
     renderer.on("clickEdge", ({ edge }) => {
       const [source, target] = graph.extremities(edge);
       const attributes = graph.getEdgeAttributes(edge);
-      focusNode(null);
-      onSelectEdge?.({
+      onSelectEdgeRef.current?.({
         source,
         target,
         observations: attributes.observations,
@@ -318,8 +345,8 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       });
     });
     renderer.on("clickStage", () => {
-      focusNode(null);
-      onSelectEdge?.(null);
+      onSelectNodeRef.current?.(null);
+      onSelectEdgeRef.current?.(null);
     });
 
     const inferred = forceAtlas2.inferSettings(graph);
@@ -346,7 +373,7 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
         layoutRunMs,
       };
       setTelemetry(completedTelemetry);
-      onTelemetry?.(completedTelemetry);
+      onTelemetryRef.current?.(completedTelemetry);
     }, graph.order > 1500 ? 3200 : 2200);
 
     return () => {
@@ -356,30 +383,135 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       rendererRef.current = null;
       graphRef.current = null;
     };
-  }, [data, onTelemetry, onSelectEdge]);
+  }, [data]);
 
-  function resetView() {
-    rendererRef.current?.getCamera().reset({ duration: 350 });
-  }
-
-  function clearSelection() {
+  useEffect(() => {
     const renderer = rendererRef.current;
     const graph = graphRef.current;
     if (!renderer || !graph) return;
 
+    const traceNodes = new Set<string>();
+    const traceEdges = new Set<string>();
+
+    if (traceDetail) {
+      traceNodes.add(traceDetail.src);
+      for (const hop of traceDetail.hops) traceNodes.add(hop.ip);
+      for (const relationship of traceDetail.relationships) {
+        traceEdges.add(
+          edgeKey(
+            relationship.from_ip,
+            relationship.to_ip,
+            relationship.adjacency,
+          ),
+        );
+      }
+      if (traceDetail.destination_reached) traceNodes.add(traceDetail.dest);
+    }
+
+    const neighborNodes =
+      focusedNodeId && graph.hasNode(focusedNodeId)
+        ? new Set([focusedNodeId, ...graph.neighbors(focusedNodeId)])
+        : null;
+
     graph.forEachNode((nodeId, attributes) => {
-      graph.setNodeAttribute(nodeId, "color", attributes.baseColor);
-      graph.setNodeAttribute(nodeId, "size", attributes.baseSize);
-      renderer.setNodeState(nodeId, { isHighlighted: false });
+      let color = attributes.baseColor;
+      let size = attributes.baseSize;
+      let highlighted = false;
+
+      if (traceDetail) {
+        const onTrace = traceNodes.has(nodeId);
+        color = onTrace
+          ? nodeId === traceDetail.dest && traceDetail.destination_reached
+            ? DESTINATION
+            : ACTIVE
+          : NODE_DIMMED;
+        size = onTrace ? Math.max(attributes.baseSize + 2.5, 8) : attributes.baseSize;
+        highlighted = onTrace;
+      } else if (selectedEdge) {
+        const active =
+          nodeId === selectedEdge.source || nodeId === selectedEdge.target;
+        color = active ? ACTIVE : NODE_DIMMED;
+        size = active ? Math.max(attributes.baseSize + 2, 8) : attributes.baseSize;
+        highlighted = active;
+      } else if (neighborNodes) {
+        const active = neighborNodes.has(nodeId);
+        color = active ? (nodeId === focusedNodeId ? ACTIVE : attributes.baseColor) : NODE_DIMMED;
+        size =
+          nodeId === focusedNodeId
+            ? Math.max(attributes.baseSize + 3, 9)
+            : attributes.baseSize;
+        highlighted = nodeId === focusedNodeId;
+      }
+
+      graph.setNodeAttribute(nodeId, "color", color);
+      graph.setNodeAttribute(nodeId, "size", size);
+      renderer.setNodeState(nodeId, { isHighlighted: highlighted });
     });
 
-    graph.forEachEdge((edgeId, attributes) => {
-      graph.setEdgeAttribute(edgeId, "plainColor", attributes.basePlainColor);
-      graph.setEdgeAttribute(edgeId, "dashColor", attributes.baseDashColor);
+    graph.forEachEdge((edgeId, attributes, source, target) => {
+      let plainColor = attributes.basePlainColor;
+      let dashColor = attributes.baseDashColor;
+      let size = attributes.baseSize;
+
+      if (traceDetail) {
+        const active = traceEdges.has(edgeKey(source, target, attributes.adjacency));
+        if (active) {
+          plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
+          dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
+          size = Math.max(attributes.baseSize + 2.5, 4);
+        } else {
+          plainColor =
+            attributes.adjacency === "gap" ? TRANSPARENT : OBSERVED_DIMMED;
+          dashColor =
+            attributes.adjacency === "gap" ? GAP_DIMMED : TRANSPARENT;
+        }
+      } else if (selectedEdge) {
+        const active =
+          source === selectedEdge.source &&
+          target === selectedEdge.target &&
+          attributes.adjacency === selectedEdge.adjacency;
+        if (active) {
+          plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
+          dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
+          size = Math.max(attributes.baseSize + 2.5, 4);
+        } else {
+          plainColor =
+            attributes.adjacency === "gap" ? TRANSPARENT : OBSERVED_DIMMED;
+          dashColor =
+            attributes.adjacency === "gap" ? GAP_DIMMED : TRANSPARENT;
+        }
+      } else if (neighborNodes) {
+        const active = neighborNodes.has(source) && neighborNodes.has(target);
+        plainColor = active
+          ? attributes.basePlainColor
+          : attributes.adjacency === "gap"
+            ? TRANSPARENT
+            : OBSERVED_DIMMED;
+        dashColor = active
+          ? attributes.baseDashColor
+          : attributes.adjacency === "gap"
+            ? GAP_DIMMED
+            : TRANSPARENT;
+        if (active && (source === focusedNodeId || target === focusedNodeId)) {
+          if (attributes.adjacency === "gap") {
+            dashColor = ACTIVE_DIM;
+          } else {
+            plainColor = ACTIVE_DIM;
+          }
+          size = Math.max(attributes.baseSize + 1.25, 2.5);
+        }
+      }
+
+      graph.setEdgeAttribute(edgeId, "plainColor", plainColor);
+      graph.setEdgeAttribute(edgeId, "dashColor", dashColor);
+      graph.setEdgeAttribute(edgeId, "size", size);
     });
 
     renderer.refresh({ skipIndexation: true });
-    setSelectedNode(null);
+  }, [focusedNodeId, selectedEdge, traceDetail]);
+
+  function resetView() {
+    rendererRef.current?.getCamera().reset({ duration: 350 });
   }
 
   return (
@@ -392,20 +524,32 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       data-renderer-graph-build-ms={telemetry?.graphBuildMs ?? ""}
       data-renderer-init-ms={telemetry?.rendererInitMs ?? ""}
       data-renderer-layout-ms={telemetry?.layoutRunMs ?? ""}
+      data-focused-node={focusedNodeId ?? ""}
+      data-selected-edge={
+        selectedEdge
+          ? `${selectedEdge.source}->${selectedEdge.target}:${selectedEdge.adjacency}`
+          : ""
+      }
+      data-trace-overlay={traceDetail?.trace_id ?? ""}
     >
       <div className="topology-toolbar">
         <div>
-          <p className="eyebrow">Sigma.js WebGL topology</p>
+          <p className="eyebrow">Topology canvas</p>
           <strong>
-            {data.nodes.length.toLocaleString()} nodes · {data.edges.length.toLocaleString()} edges
+            {data.nodes.length.toLocaleString()} nodes ·{" "}
+            {data.edges.length.toLocaleString()} edges
           </strong>
+          <p className="topology-mode-hint">
+            {traceDetail
+              ? "Selected trace highlighted; unrelated topology is dimmed."
+              : selectedEdge
+                ? "Selected relationship highlighted; choose a route and trace below."
+                : focusedNodeId
+                  ? "One-hop neighborhood highlighted around the selected router."
+                  : "Use the exploration panel to focus the graph."}
+          </p>
         </div>
         <div className="topology-toolbar-actions">
-          {selectedNode && (
-            <button className="secondary-button" type="button" onClick={clearSelection}>
-              Clear selection
-            </button>
-          )}
           <button className="secondary-button" type="button" onClick={resetView}>
             Fit graph
           </button>
@@ -415,8 +559,20 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       <div className="topology-canvas-wrap">
         <div ref={containerRef} className="topology-canvas" />
         <div className="topology-canvas-key" aria-label="Graph semantics">
-          <span><i className="link-swatch observed" aria-hidden="true" />Observed</span>
-          <span><i className="link-swatch gap" aria-hidden="true" />Gap</span>
+          <span>
+            <i className="link-swatch observed" aria-hidden="true" />
+            Observed
+          </span>
+          <span>
+            <i className="link-swatch gap" aria-hidden="true" />
+            Gap
+          </span>
+          {(selectedEdge || traceDetail) && (
+            <span>
+              <i className="link-swatch active" aria-hidden="true" />
+              Selected path
+            </span>
+          )}
         </div>
       </div>
 
@@ -429,14 +585,20 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
       {selectedNodeData && (
         <aside className="node-inspector" aria-live="polite">
           <div>
-            <span className="metric-label">Selected router</span>
+            <span className="metric-label">Focused router</span>
             <strong>{selectedNodeData.id}</strong>
           </div>
           <div>
             <span className="metric-label">Observations</span>
             <strong>{selectedNodeData.observations.toLocaleString()}</strong>
           </div>
-          <p>Click the canvas background or use Clear selection to restore the full topology.</p>
+          <div>
+            <span className="metric-label">Visible context</span>
+            <strong>One-hop neighborhood</strong>
+          </div>
+          <p>
+            Choose a ranked relationship or another router to move the investigation.
+          </p>
         </aside>
       )}
     </section>
