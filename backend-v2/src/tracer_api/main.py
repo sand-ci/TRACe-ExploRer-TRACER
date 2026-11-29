@@ -10,6 +10,7 @@ from .config import Settings
 from .elastic import build_client
 from .routes import query_route_summaries
 from .topology import build_nodes, query_observation_edges, query_rollup_edges, select_edges
+from .traces import query_trace_summaries
 
 
 app = FastAPI(
@@ -195,5 +196,84 @@ def routes(
             "returned_routes": len(route_rows),
         },
         "routes": route_rows,
+        "next_cursor": next_cursor,
+    }
+
+
+
+@app.get("/api/v2/traces")
+def traces(
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    end: str = Query("now"),
+    route_id: Optional[str] = Query(None),
+    from_ip: Optional[str] = Query(None),
+    to_ip: Optional[str] = Query(None),
+    adjacency: Optional[str] = Query(None, pattern="^(observed|gap|anomalous)$"),
+    src: Optional[str] = Query(None),
+    dest: Optional[str] = Query(None),
+    ipv6: Optional[bool] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    cursor: Optional[str] = Query(None),
+):
+    if (from_ip is None) != (to_ip is None):
+        raise HTTPException(
+            status_code=400,
+            detail="from_ip and to_ip must be supplied together",
+        )
+
+    if not any([route_id, from_ip, src, dest]):
+        raise HTTPException(
+            status_code=400,
+            detail="trace listing requires route_id, from_ip/to_ip, src, or dest",
+        )
+
+    effective_adjacency = adjacency
+    if from_ip is not None and effective_adjacency is None:
+        effective_adjacency = "observed"
+
+    try:
+        trace_rows, next_cursor = query_trace_summaries(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            route_id=route_id,
+            from_ip=from_ip,
+            to_ip=to_ip,
+            adjacency=effective_adjacency,
+            src=src,
+            dest=dest,
+            ipv6=ipv6,
+            limit=limit,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for trace listing",
+        ) from exc
+
+    return {
+        "window": {"start": start, "end": end},
+        "source": {
+            "name": "edge_observations",
+            "retention": "48h",
+            "historical_completeness": "bounded_by_retention",
+        },
+        "filters": {
+            "route_id": route_id,
+            "from_ip": from_ip,
+            "to_ip": to_ip,
+            "adjacency": effective_adjacency,
+            "src": src,
+            "dest": dest,
+            "ipv6": ipv6,
+        },
+        "summary": {
+            "returned_traces": len(trace_rows),
+        },
+        "traces": trace_rows,
         "next_cursor": next_cursor,
     }
