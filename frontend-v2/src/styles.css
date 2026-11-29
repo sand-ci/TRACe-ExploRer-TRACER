@@ -1,0 +1,176 @@
+:root {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  color: #e8eef6;
+  background: #0d1520;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(63, 116, 168, 0.22), transparent 34rem),
+    #0d1520;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button,
+input,
+select {
+  border: 1px solid #33475d;
+  border-radius: 0.5rem;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  color: #e8eef6;
+  background: #111d2a;
+}
+
+button {
+  align-self: end;
+  padding: 0.75rem 1rem;
+  color: #07111a;
+  background: #9dd7ff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.app-shell {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 3rem 0 5rem;
+}
+
+.hero {
+  margin-bottom: 2rem;
+}
+
+.hero h1,
+.panel h2 {
+  margin: 0;
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: #9dd7ff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.lede {
+  max-width: 50rem;
+  color: #aebdcd;
+  line-height: 1.6;
+}
+
+.panel,
+.metric {
+  border: 1px solid #26394d;
+  background: rgba(17, 29, 42, 0.9);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.16);
+}
+
+.panel {
+  border-radius: 0.9rem;
+  padding: 1.25rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.controls label {
+  display: grid;
+  gap: 0.45rem;
+  color: #aebdcd;
+  font-size: 0.85rem;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.metric {
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.metric span {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: #90a4b8;
+  font-size: 0.78rem;
+}
+
+.metric strong {
+  font-size: 1.15rem;
+}
+
+.graph-placeholder {
+  min-height: 24rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.graph-placeholder p {
+  max-width: 42rem;
+  color: #aebdcd;
+  line-height: 1.6;
+}
+
+.error-panel {
+  margin-top: 1rem;
+  border-color: #8c3f4b;
+}
+
+@media (max-width: 900px) {
+  .controls,
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  button {
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 560px) {
+  .controls,
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell {
+    width: min(100% - 1rem, 1180px);
+    padding-top: 1.5rem;
+  }
+}
