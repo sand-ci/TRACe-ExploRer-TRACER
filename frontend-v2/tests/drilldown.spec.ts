@@ -666,7 +666,31 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   await page.getByRole("button", { name: /load topology/i }).click();
 
   await expect(page.getByLabel("Search ASN")).toBeVisible();
-  await expect(page.getByText("Top ASNs")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Top ASNs", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Observed inter-AS transitions only")).toBeVisible();
+  await expect(page.getByText("Inter-AS observations shown")).toBeVisible();
+
+  const graph = page.locator(
+    '.topology-panel[aria-label="Interactive topology graph"]',
+  );
+  await expect(graph).toHaveAttribute("data-topology-mode", "asn");
+  await expect(graph).toHaveAttribute("data-directed-edges", "true");
+  await expect(graph).toHaveAttribute("data-key-label-count", "3");
+
+  await page
+    .locator('.exploration-section[aria-label="ASN choices"] .exploration-item')
+    .first()
+    .click();
+
+  await expect(graph).toHaveAttribute("data-focused-node", "AS64500");
+  await expect(
+    page.getByRole("button", { name: "Fit neighborhood" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Return to overview" }).click();
+  await expect(graph).toHaveAttribute("data-focused-node", "");
 
   await page.locator(".relationship-item").first().click();
 
