@@ -1,4 +1,11 @@
-import type { AddressFamily, TopologyResponse } from "./types";
+import type {
+  AddressFamily,
+  RouteListResponse,
+  TopologyAdjacency,
+  TopologyResponse,
+  TraceDetailResponse,
+  TraceListResponse,
+} from "./types";
 
 export interface TopologyQuery {
   start: string;
@@ -8,13 +15,40 @@ export interface TopologyQuery {
   includeGaps: boolean;
 }
 
+export interface RouteQuery {
+  start: string;
+  end: string;
+  fromIp: string;
+  toIp: string;
+  adjacency: TopologyAdjacency;
+  cursor?: string | null;
+  limit?: number;
+}
+
+export interface TraceListQuery {
+  start: string;
+  end: string;
+  routeId: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+
+async function getJson<T>(path: string, label: string): Promise<T> {
+  const response = await fetch(`${apiBaseUrl}${path}`);
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`${label} failed (${response.status}): ${detail}`);
+  }
+  return (await response.json()) as T;
+}
 
 export async function fetchTopology(query: TopologyQuery): Promise<TopologyResponse> {
   const params = new URLSearchParams({
     start: query.start,
     end: query.end,
-    coverage: String(query.coverage)
+    coverage: String(query.coverage),
   });
 
   if (query.includeGaps) {
@@ -27,11 +61,47 @@ export async function fetchTopology(query: TopologyQuery): Promise<TopologyRespo
     params.set("ipv6", "true");
   }
 
-  const response = await fetch(`${apiBaseUrl}/api/v2/topology?${params.toString()}`);
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Topology request failed (${response.status}): ${detail}`);
-  }
+  return getJson<TopologyResponse>(
+    `/api/v2/topology?${params.toString()}`,
+    "Topology request",
+  );
+}
 
-  return (await response.json()) as TopologyResponse;
+export async function fetchRoutes(query: RouteQuery): Promise<RouteListResponse> {
+  const params = new URLSearchParams({
+    start: query.start,
+    end: query.end,
+    from_ip: query.fromIp,
+    to_ip: query.toIp,
+    adjacency: query.adjacency,
+    limit: String(query.limit ?? 25),
+  });
+  if (query.cursor) params.set("cursor", query.cursor);
+
+  return getJson<RouteListResponse>(
+    `/api/v2/routes?${params.toString()}`,
+    "Route drill-down request",
+  );
+}
+
+export async function fetchTraces(query: TraceListQuery): Promise<TraceListResponse> {
+  const params = new URLSearchParams({
+    start: query.start,
+    end: query.end,
+    route_id: query.routeId,
+    limit: String(query.limit ?? 50),
+  });
+  if (query.cursor) params.set("cursor", query.cursor);
+
+  return getJson<TraceListResponse>(
+    `/api/v2/traces?${params.toString()}`,
+    "Trace list request",
+  );
+}
+
+export async function fetchTraceDetail(traceId: string): Promise<TraceDetailResponse> {
+  return getJson<TraceDetailResponse>(
+    `/api/v2/traces/${encodeURIComponent(traceId)}`,
+    "Trace detail request",
+  );
 }

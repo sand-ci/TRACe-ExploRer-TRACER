@@ -57,9 +57,12 @@ The initial shell provides:
 - node hover and selection with neighborhood dimming;
 - logarithmically clamped edge widths;
 - native dashed rendering for gap relationships;
-- an off-by-default gap overlay that requests `include_gaps=true` only when enabled.
+- an off-by-default gap overlay that requests `include_gaps=true` only when enabled;
+- edge selection that opens a bounded route/trace drill-down inspector;
+- cursor-paginated route and trace lists;
+- authoritative raw trace detail with ordered TTL replies, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 
-ASN grouping, selected-route rendering, edge inspection, and route/trace drill-down remain future work.
+ASN grouping and selected-route overlay rendering remain future work.
 
 ## Visual identity
 
@@ -138,3 +141,33 @@ The benchmark alternates 90% and 100% one-hour topology queries and records API-
 Output is written under `benchmark-results/` as JSON, Markdown, screenshots, and Playwright traces on failure.
 
 Use fixed absolute timestamps for reproducible evidence. The benchmark intentionally does not impose a pass/fail performance threshold; representative measurements should be collected before establishing a renderer SLO.
+
+
+## Route and trace drill-down
+
+Click a rendered topology edge to open the drill-down inspector below the graph.
+
+The frontend follows the v2 API contract in three bounded stages:
+
+```text
+selected topology edge
+    -> GET /api/v2/routes
+selected canonical route
+    -> GET /api/v2/traces
+selected trace
+    -> GET /api/v2/traces/{trace_id}
+```
+
+Route requests use the current topology window plus the selected edge's `source`, `target`, and adjacency semantics. Route pages request 25 summaries at a time. Trace pages request 50 summaries at a time. Both list stages use only the opaque continuation cursors returned by the API.
+
+The raw-trace inspector preserves TRACER semantics:
+
+- `observed` means consecutive TTL replies;
+- `gap` means one or more missing TTL replies and is displayed explicitly;
+- `anomalous` means a non-positive TTL delta and is never presented as physical adjacency;
+- RTT values are labeled **Source RTT** because traceroute RTT is source-to-hop, not per-link latency;
+- incomplete traces show an explicit warning and do not invent a final hop-to-destination relationship.
+
+Loading a new topology clears any existing edge/route/trace selection so drill-down state cannot silently carry across time-window or coverage changes.
+
+For production validation, use a recent fixed window inside the 48-hour observation retention period, click a high-traffic edge, confirm route and trace cursor continuation, then select a trace and compare its raw detail against the API response.

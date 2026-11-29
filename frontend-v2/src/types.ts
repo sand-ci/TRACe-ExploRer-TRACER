@@ -1,4 +1,5 @@
 export type AddressFamily = "all" | "ipv4" | "ipv6";
+export type TopologyAdjacency = "observed" | "gap" | "anomalous";
 
 export interface TopologyNode {
   id: string;
@@ -9,11 +10,18 @@ export interface TopologyEdge {
   source: string;
   target: string;
   observations: number;
-  adjacency?: "observed" | "gap" | "anomalous";
+  adjacency?: TopologyAdjacency;
   rtt_to_ms: {
     min: number | null;
     max: number | null;
   };
+}
+
+export interface SelectedTopologyEdge {
+  source: string;
+  target: string;
+  observations: number;
+  adjacency: TopologyAdjacency;
 }
 
 export interface TopologyResponse {
@@ -39,4 +47,112 @@ export interface TopologyResponse {
   };
   nodes: TopologyNode[];
   edges: TopologyEdge[];
+}
+
+export interface ObservationSource {
+  name: "edge_observations";
+  retention: string;
+  historical_completeness: string;
+}
+
+export interface RouteSummary {
+  route_id: string;
+  legacy_route_sha1: string;
+  src: string | null;
+  dest: string | null;
+  ipv6: boolean | null;
+  observations: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  representative_trace_id: string | null;
+}
+
+export interface RouteListResponse {
+  window: {
+    start: string;
+    end: string;
+  };
+  source: ObservationSource;
+  filters: {
+    from_ip: string | null;
+    to_ip: string | null;
+    adjacency: TopologyAdjacency | null;
+    src: string | null;
+    dest: string | null;
+    ipv6: boolean | null;
+    route_id: string | null;
+  };
+  summary: {
+    returned_routes: number;
+  };
+  routes: RouteSummary[];
+  next_cursor: string | null;
+}
+
+export interface TraceSummary {
+  trace_id: string;
+  timestamp: string | null;
+  route_id: string | null;
+  legacy_route_sha1: string;
+  src: string | null;
+  dest: string | null;
+  ipv6: boolean | null;
+  destination_reached: boolean | null;
+}
+
+export interface TraceListResponse {
+  window: {
+    start: string;
+    end: string;
+  };
+  source: ObservationSource;
+  filters: {
+    route_id: string | null;
+    from_ip: string | null;
+    to_ip: string | null;
+    adjacency: TopologyAdjacency | null;
+    src: string | null;
+    dest: string | null;
+    ipv6: boolean | null;
+  };
+  summary: {
+    returned_traces: number;
+  };
+  traces: TraceSummary[];
+  next_cursor: string | null;
+}
+
+export interface TraceHop {
+  ttl: number;
+  ip: string;
+  asn: number | null;
+  rtt_ms: number | null;
+}
+
+export interface TraceRelationship {
+  from_ip: string;
+  to_ip: string;
+  from_ttl: number;
+  to_ttl: number;
+  ttl_delta: number;
+  adjacency: TopologyAdjacency;
+  missing_hops: number;
+}
+
+export interface TraceDetailResponse {
+  trace_id: string;
+  timestamp: string | null;
+  route_id: string;
+  legacy_route_sha1: string;
+  src: string;
+  dest: string;
+  ipv6: boolean;
+  destination_reached: boolean;
+  source: {
+    name: "raw_ps_trace";
+    index_pattern: string;
+    authoritative: boolean;
+  };
+  hops: TraceHop[];
+  relationships: TraceRelationship[];
 }
