@@ -92,6 +92,8 @@ Observed-edge coverage:
 
 These measurements are the central architectural result: trace/hop volume grows roughly with the requested time interval, while the underlying topology grows slowly and quickly approaches a stable set of nodes and edges.
 
+![TRACER v2 topology compression](branding/tracer-v2-topology-compression.svg)
+
 The 24-hour raw aggregation is acceptable as an offline analysis job but is too slow for an interactive API request. Long-window interactive queries therefore need precomputed edge summaries.
 
 ### FastAPI topology benchmark
@@ -185,6 +187,8 @@ one-minute observed-edge summaries
    ASN -> router -> route
 ```
 
+![TRACER v2 architecture](branding/tracer-v2-architecture.svg)
+
 Implemented today:
 
 - standalone streaming topology analyzer
@@ -229,6 +233,8 @@ B. Direct aggregation
 This is an evidence-based decision gate, not a predetermined migration to direct aggregation.
 
 ## 5. Topology semantics
+
+![TRACER v2 observed-link and gap semantics](branding/tracer-v2-network-semantics.svg)
 
 ### 5.1 TTL sequence is authoritative
 
@@ -575,6 +581,8 @@ This keeps browser graph size approximately stable even when the time window gro
 ## 12. Visualization hierarchy
 
 The v2 UI should support progressive exploration rather than rendering every raw route at once.
+
+![TRACER v2 visualization hierarchy](branding/tracer-v2-topology-hierarchy.svg)
 
 ### Level 1: ASN/network topology
 
