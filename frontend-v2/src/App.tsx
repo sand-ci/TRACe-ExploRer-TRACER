@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 
 import { fetchTopology } from "./api";
+import TopologyGraph from "./TopologyGraph";
 import type { AddressFamily, TopologyResponse } from "./types";
 
 const coverageOptions = [90, 95, 99, 100];
@@ -141,27 +142,7 @@ export default function App() {
             </article>
           </section>
 
-          <section className="panel graph-placeholder">
-            <div className="graph-placeholder-content">
-              <div className="topology-glyph" aria-hidden="true">
-                <span className="node node-a" />
-                <span className="node node-b" />
-                <span className="node node-c" />
-                <span className="node node-d destination" />
-                <span className="edge edge-a" />
-                <span className="edge edge-b gap-edge" />
-                <span className="edge edge-c" />
-              </div>
-              <p className="eyebrow">Renderer placeholder</p>
-              <h2>Topology data is ready for visualization</h2>
-              <p>
-                {data.nodes.length.toLocaleString()} nodes and{" "}
-                {data.edges.length.toLocaleString()} edges were returned. The graph
-                library and interaction model remain intentionally separate from this
-                branding pass.
-              </p>
-            </div>
-          </section>
+          <TopologyGraph data={data} />
         </>
       )}
     </main>
