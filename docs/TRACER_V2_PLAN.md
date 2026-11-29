@@ -835,7 +835,19 @@ The extractor total is 159 documents below the analyzer hop count:
 difference = 0.044%
 ```
 
-This is small but must be explained before treating the validator and extractor as fully equivalent. Code inspection shows the extractor rejects a record when `timestamp`, `src`, or `dest` is falsey, whereas the analyzer does not require a timestamp and string-coerces present `src`/`dest` values. The next diagnostic step is to identify source records in this fixed window that satisfy the analyzer but are skipped by the extractor.
+The discrepancy was fully diagnosed with a record-by-record comparison over the same fixed window:
+
+```text
+skipped_records                 36
+skipped_hops                   159
+reason                 missing_or_empty_dest
+```
+
+All 159 missing observations came from 36 traceroute records whose `dest` field was present but the empty string. The sampled records still had valid source, timestamp, hop, and TTL data.
+
+Design decision: an empty destination is incomplete metadata, but it does not invalidate the observed source-to-hop or hop-to-hop topology. TRACER v2 therefore preserves those relationships and retains `dest=""` in the derived observation metadata. A genuinely missing/null destination remains invalid for canonical route metadata and is still rejected by the extractor.
+
+This was an extractor filtering difference, not an Elasticsearch indexing failure.
 
 The one-hour document rate extrapolates to approximately 8.62M edge-observation documents/day, independently reinforcing the earlier 8.69M/day 24-hour analyzer measurement and the administrator's 9-10M/day planning estimate.
 

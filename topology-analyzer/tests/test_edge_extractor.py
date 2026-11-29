@@ -71,5 +71,35 @@ class EdgeExtractorTests(unittest.TestCase):
         self.assertEqual(first[0]["_op_type"], "create")
 
 
+    def test_empty_destination_preserves_observed_topology(self):
+        record = {
+            "_id": "trace-empty-dest",
+            "@timestamp": "2026-11-29T13:40:00Z",
+            "src": "2001:db8::1",
+            "dest": "",
+            "hops": ["2001:db8::2", "2001:db8::3"],
+            "ttls": [1, 2],
+            "asns": [64500, 64501],
+            "rtts": [1.0, 2.0],
+        }
+        edges = list(iter_edge_observations(record))
+        self.assertEqual(len(edges), 2)
+        self.assertEqual(edges[0]["_source"]["dest"], "")
+        self.assertEqual(edges[0]["_source"]["from_ip"], "2001:db8::1")
+        self.assertEqual(edges[0]["_source"]["to_ip"], "2001:db8::2")
+        self.assertEqual(edges[0]["_source"]["adjacency"], "observed")
+        self.assertEqual(edges[1]["_source"]["adjacency"], "observed")
+
+    def test_missing_destination_is_rejected(self):
+        record = {
+            "_id": "trace-missing-dest",
+            "@timestamp": "2026-11-29T13:40:00Z",
+            "src": "2001:db8::1",
+            "hops": ["2001:db8::2"],
+            "ttls": [1],
+        }
+        self.assertEqual(list(iter_edge_observations(record)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -47,7 +47,10 @@ def iter_edge_observations(record: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
     hops = list(record.get("hops") or [])
     ttls_raw = list(record.get("ttls") or [])
 
-    if not timestamp or not src or not dest or not hops or not ttls_raw:
+    # An empty destination is incomplete metadata, but it does not invalidate
+    # the observed source-to-hop or hop-to-hop topology. Only a missing/null
+    # destination is rejected.
+    if not timestamp or not src or dest is None or not hops or not ttls_raw:
         return
 
     try:
