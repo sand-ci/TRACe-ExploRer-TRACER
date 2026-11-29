@@ -1031,9 +1031,6 @@ Completed:
 - 7-day retention on `tracer-edges-1m`
 - two-run production worker validation from raw ingest through FastAPI
 - managed systemd service/timer deployment files prepared
-
-Completed:
-
 - managed systemd service/timer installed and validated on the production host
 - steady-state worker operation validated for approximately one hour with zero reported errors
 - worker observability counters, skip reasons, runtime, and watermark lag added
@@ -1077,14 +1074,13 @@ Remaining:
 The following should be decided from measurements rather than assumption:
 
 1. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed after a fully populated 24-hour benchmark?
-5. How should exact cross-window unique route/source/destination counts be exposed, if at all?
-6. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
-7. What is the best ASN topology representation when a traceroute contains TTL gaps?
-8. Which graph library gives the best large-topology interaction performance?
-9. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-10. What service identity/API-key split provides the cleanest least-privilege production deployment?
-11. What late-arrival window is appropriate for continuously extracted traceroutes?
-12. What retention and lifecycle policy should apply to each derived index?
+2. How should exact cross-window unique route/source/destination counts be exposed, if at all?
+3. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
+4. What is the best ASN topology representation when a traceroute contains TTL gaps?
+5. Which graph library gives the best large-topology interaction performance?
+6. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
+7. What service identity/API-key split provides the cleanest least-privilege production deployment?
+8. What late-arrival window is appropriate for continuously extracted traceroutes?
 
 ## 21. Design principles
 
