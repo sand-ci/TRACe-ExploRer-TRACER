@@ -106,3 +106,48 @@ whether all repeated requests returned the same topology shape
 `--fail-on-unstable` returns exit status 2 if repeated requests for the same fixed window and coverage produce different topology summaries. This is useful for detecting that the selected benchmark window is still changing.
 
 The 24-hour results should be compared with the one-hour production baseline before adding 15-minute or hourly rollup tiers. Coarser rollups should be added only if the fully populated 24-hour measurements show a real latency, response-size, or topology-size need.
+
+
+## Benchmark route drill-down
+
+Before adding raw-trace drill-down, benchmark the implemented `/api/v2/routes` aggregation against a representative topology relationship from a fixed window:
+
+```bash
+python -m tracer_api.route_benchmark \
+  --base-url http://127.0.0.1:8000 \
+  --start 2026-11-29T19:00:00Z \
+  --end 2026-11-29T20:00:00Z \
+  --from-ip 192.0.2.1 \
+  --to-ip 192.0.2.2 \
+  --adjacency observed \
+  --limits 10,25,50 \
+  --repetitions 3 \
+  --pages 2 \
+  --output /tmp/tracer-routes-production.json
+```
+
+Use an actual selected relationship from a representative production topology rather than the documentation IPs above.
+
+The benchmark intentionally requires at least one bounded selector:
+
+```text
+from_ip + to_ip
+src
+dest
+route_id
+```
+
+This prevents an accidental unfiltered route aggregation across the full observation stream.
+
+For each page-size/page combination the summary records:
+
+```text
+minimum / median / maximum request latency
+minimum / median / maximum response bytes
+minimum / median / maximum returned route count
+whether a continuation cursor was observed
+```
+
+The raw rows also retain returned route observation counts and the route source/retention metadata.
+
+The normal UI-oriented validation should use a one-hour fixed window inside the current 48-hour edge-observation retention period. If route aggregation is comfortably interactive at `limit=25` and pagination remains bounded, proceed to the `/api/v2/traces` implementation. Do not treat this benchmark as a reason to extend observation retention without separately measuring storage and operational impact.
