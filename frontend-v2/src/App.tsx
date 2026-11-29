@@ -33,17 +33,36 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="hero">
-        <div>
-          <p className="eyebrow">TRACER v2</p>
-          <h1>Research network topology explorer</h1>
-          <p className="lede">
-            Query the topology API by time range and traffic coverage. The graph renderer
-            will plug into this shell after the API and drill-down contracts stabilize.
-          </p>
+        <div className="brand-lockup">
+          <img
+            className="brand-mark"
+            src="/tracer-v2-app-icon.svg"
+            alt=""
+            width="96"
+            height="96"
+          />
+          <div>
+            <p className="eyebrow">TRACER v2 · TRACe ExploRer</p>
+            <h1>Research network topology explorer</h1>
+            <p className="lede">
+              Explore traceroute-derived topology without turning missing hops into
+              invented links. Query by time range, traffic coverage, and address family.
+            </p>
+            <div className="semantic-key" aria-label="Network link semantics">
+              <span>
+                <i className="link-swatch observed" aria-hidden="true" />
+                Observed link
+              </span>
+              <span>
+                <i className="link-swatch gap" aria-hidden="true" />
+                Gap relationship
+              </span>
+            </div>
+          </div>
         </div>
       </header>
 
-      <section className="panel">
+      <section className="panel control-panel">
         <form className="controls" onSubmit={loadTopology}>
           <label>
             Start
@@ -123,13 +142,23 @@ export default function App() {
           </section>
 
           <section className="panel graph-placeholder">
-            <div>
+            <div className="graph-placeholder-content">
+              <div className="topology-glyph" aria-hidden="true">
+                <span className="node node-a" />
+                <span className="node node-b" />
+                <span className="node node-c" />
+                <span className="node node-d destination" />
+                <span className="edge edge-a" />
+                <span className="edge edge-b gap-edge" />
+                <span className="edge edge-c" />
+              </div>
               <p className="eyebrow">Renderer placeholder</p>
               <h2>Topology data is ready for visualization</h2>
               <p>
                 {data.nodes.length.toLocaleString()} nodes and{" "}
-                {data.edges.length.toLocaleString()} edges were returned. The final graph
-                library and interaction model are intentionally not selected in this PR.
+                {data.edges.length.toLocaleString()} edges were returned. The graph
+                library and interaction model remain intentionally separate from this
+                branding pass.
               </p>
             </div>
           </section>
