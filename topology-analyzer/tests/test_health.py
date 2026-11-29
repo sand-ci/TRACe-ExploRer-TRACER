@@ -101,6 +101,25 @@ class HealthCheckTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "critical")
 
+    def test_transform_failures_are_critical(self):
+        result = evaluate_transform_stats(
+            {
+                "state": "started",
+                "health": {"status": "green"},
+                "stats": {"index_failures": 1, "search_failures": 0},
+                "checkpointing": {
+                    "last": {
+                        "checkpoint": 70,
+                        "time_upper_bound_millis": 1795982280000,
+                    }
+                },
+            },
+            now=self.now,
+            warning_lag_seconds=300,
+            critical_lag_seconds=900,
+        )
+        self.assertEqual(result["status"], "critical")
+
     def test_api_missing_index_is_critical(self):
         result = evaluate_api_status({
             "status": "ok",
