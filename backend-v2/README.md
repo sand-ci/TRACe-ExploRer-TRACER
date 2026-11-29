@@ -32,6 +32,7 @@ GET /api/v2/status
 GET /api/v2/topology?start=now-24h&end=now&coverage=90
 GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
 GET /api/v2/traces?start=now-1h&end=now&route_id=<canonical-route-id>
+GET /api/v2/traces/<trace-id>
 ```
 
 The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
@@ -46,7 +47,11 @@ Relationship lookup requires `from_ip` and `to_ip` together. When those are supp
 
 The observation stream currently has 48-hour retention. Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
 
-The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, or `dest` as the required bounded selector and returns one summary per distinct `source_trace_id`. Full hop arrays are intentionally excluded from this endpoint; they belong to the later raw trace-detail endpoint.
+The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, or `dest` as the required bounded selector and returns one summary per distinct `source_trace_id`.
+
+The trace-detail stage, `/api/v2/traces/{trace_id}`, looks up the authoritative raw traceroute by exact Elasticsearch document ID in the configured raw index pattern. The response normalizes ordered TTL replies, ASNs, source-to-hop RTT values, and relationships. A TTL delta of 1 is observed adjacency, a positive delta greater than 1 is a gap, and a non-positive delta is anomalous. The API never fabricates missing routers and never invents a final last-hop-to-destination relationship for an incomplete trace.
+
+The raw source remains authoritative, but its retention duration is not asserted by this API because raw `ps_trace-*` retention is managed outside the derived observation/rollup lifecycle.
 
 
 ## Benchmark the topology API
@@ -154,3 +159,29 @@ whether a continuation cursor was observed
 The raw rows also retain returned route observation counts and the route source/retention metadata.
 
 The normal UI-oriented validation should use a one-hour fixed window inside the current 48-hour edge-observation retention period. If route aggregation is comfortably interactive at `limit=25` and pagination remains bounded, proceed to the `/api/v2/traces` implementation. Do not treat this benchmark as a reason to extend observation retention without separately measuring storage and operational impact.
+
+
+## Validate raw trace detail
+
+After deploying a backend version that includes the trace-detail endpoint, choose a recent trace ID returned by `/api/v2/traces` and request:
+
+```bash
+curl -fsS \
+  'http://127.0.0.1:8000/api/v2/traces/<trace-id>' \
+  | python -m json.tool
+```
+
+Verify that:
+
+```text
+trace_id matches the selected trace
+route_id is the canonical v2 route identity
+hops preserve TTL order from the raw record
+rtt_ms is source-to-hop traceroute RTT
+gap relationships remain explicit and dashed-capable
+anomalous TTL ordering is not presented as observed adjacency
+destination_reached=false does not add a synthetic edge to dest
+source.name is raw_ps_trace and source.authoritative is true
+```
+
+A missing raw trace returns HTTP 404. A duplicated raw document ID across the configured wildcard returns HTTP 409 rather than choosing one arbitrarily.
