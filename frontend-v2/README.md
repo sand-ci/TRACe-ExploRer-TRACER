@@ -171,3 +171,34 @@ The raw-trace inspector preserves TRACER semantics:
 Loading a new topology clears any existing edge/route/trace selection so drill-down state cannot silently carry across time-window or coverage changes.
 
 For production validation, use a recent fixed window inside the 48-hour observation retention period, click a high-traffic edge, confirm route and trace cursor continuation, then select a trace and compare its raw detail against the API response.
+
+
+## Drill-down browser validation
+
+A mocked browser acceptance harness is available without a live API:
+
+```text
+http://localhost:5173/?drilldown_lab=1
+```
+
+Run its focused Playwright smoke test with:
+
+```bash
+npm run test:drilldown
+```
+
+The normal `npm run test:renderer` command runs the full Playwright test directory, so GitHub Actions also exercises this drill-down scenario on every frontend change.
+
+The mocked scenario validates:
+
+- selected-edge route loading;
+- route cursor continuation;
+- canonical-route trace loading;
+- trace cursor continuation;
+- authoritative raw trace detail;
+- explicit gap/missing-hop display;
+- source-to-hop RTT labeling;
+- incomplete-trace warning with no inferred destination relationship;
+- absence of uncaught browser page errors.
+
+This is correctness evidence only. Production validation against the managed TRACER API remains required for real query/data behavior.
