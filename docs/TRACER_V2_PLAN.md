@@ -94,6 +94,40 @@ These measurements are the central architectural result: trace/hop volume grows 
 
 The 24-hour raw aggregation is acceptable as an offline analysis job but is too slow for an interactive API request. Long-window interactive queries therefore need precomputed edge summaries.
 
+### FastAPI topology benchmark
+
+The read-only API benchmark was run against the populated one-minute rollup with a fixed historical end time:
+
+```text
+end = 2026-11-29T14:37:00Z
+```
+
+One-hour coverage sweep:
+
+```text
+coverage   latency    response bytes   returned edges   returned nodes   actual coverage
+90%        0.407 s       308,645           1,808            1,107          90.001%
+95%        0.406 s       435,047           2,647            1,310          95.002%
+99%        0.323 s       674,862           4,315            1,513          99.001%
+100%       0.310 s       896,615           5,864            1,655         100.000%
+```
+
+The 90% overview reduces the graph from 5,864 to 1,808 edges, approximately a 69% reduction in edge count, while retaining 90.001% of observations. The response is approximately 309 KB of uncompressed JSON.
+
+A fixed-end 90% sweep over multiple requested windows produced:
+
+```text
+window   latency    response bytes   observations   returned edges   returned nodes
+1m       0.105 s       199,632           5,046          1,154              819
+1h       0.304 s       308,645         312,783          1,808            1,107
+6h       0.402 s       308,645         312,783          1,808            1,107
+24h      0.421 s       308,646         312,783          1,808            1,107
+```
+
+The identical 1h/6h/24h topology reflects the bounded historical rollup currently loaded for validation; it does not imply that fully populated 6-hour and 24-hour production windows will have identical cost.
+
+These single-run measurements are not intended as a latency distribution or cache study. They do demonstrate that the current topology API meets the initial sub-second interactive target for the validated rollup and graph sizes, including the full 5,864-edge one-hour graph.
+
 ### Independent validation of expected derived-document rate
 
 The current edge extractor emits one normalized edge-observation document for each observed traceroute hop after truncating to the common `hops`/`ttls` length. The standalone analyzer counts hop observations using the same truncation rule. Therefore, for valid records:
@@ -918,7 +952,7 @@ raw-data queries                     bounded and paginated
 browser raw trace materialization    never required for overview topology
 ```
 
-These are engineering targets rather than guarantees and should be updated with measured results.
+The bounded rollup benchmark currently satisfies the sub-second API target for the tested 1-minute through 24-hour requested windows. A fully populated 24-hour production rollup still needs measurement before treating that target as validated for steady-state production.
 
 ## 19. Near-term milestones
 
