@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 980" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 operations health panel mockup</title>
+<desc id="desc">Dark operations drawer showing overall healthy status and individual worker timer, watermark, transform, API and topology latency checks with PR 85 thresholds.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity=".25"/></filter>
+</defs>
+<rect width="1500" height="980" fill="url(#bg)"/>
+
+<!-- header -->
+<text x="60" y="70" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="39" font-weight="800">TRACER v2 — operations</text>
+<text x="60" y="107" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="20">Example presentation of structured tracer-health-check output</text>
+
+<rect x="60" y="140" width="1380" height="100" rx="20" fill="#081D3F" stroke="#3DDC97" stroke-width="2" filter="url(#shadow)"/>
+<circle cx="108" cy="190" r="25" fill="#3DDC97"/>
+<path d="M96 190l9 9 18-21" fill="none" stroke="#041024" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="150" y="184" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="25" font-weight="800">System health: Healthy</text>
+<text x="150" y="211" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="15">All configured checks within target</text>
+<text x="1370" y="184" text-anchor="end" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="13">LAST CHECK</text>
+<text x="1370" y="210" text-anchor="end" fill="#DDE8F7" font-family="ui-monospace,monospace" font-size="15">2026-11-29 20:05:00Z</text>
+
+<!-- pipeline -->
+<text x="60" y="293" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="24" font-weight="800">Pipeline checks</text>
+
+<g font-family="Inter,system-ui,sans-serif" filter="url(#shadow)">
+  <rect x="60" y="320" width="260" height="200" rx="18" fill="#081D3F" stroke="#234A78"/>
+  <circle cx="90" cy="352" r="10" fill="#3DDC97"/>
+  <text x="112" y="359" fill="#FFFFFF" font-size="18" font-weight="800">Worker timer</text>
+  <text x="90" y="400" fill="#3DDC97" font-size="14" font-weight="800">ACTIVE</text>
+  <text x="90" y="430" fill="#B9C9E2" font-size="14">tracer-edge-worker.timer</text>
+  <text x="90" y="478" fill="#7EA6D3" font-size="12">Critical if inactive</text>
+
+  <rect x="340" y="320" width="260" height="200" rx="18" fill="#081D3F" stroke="#234A78"/>
+  <circle cx="370" cy="352" r="10" fill="#3DDC97"/>
+  <text x="392" y="359" fill="#FFFFFF" font-size="18" font-weight="800">Worker watermark</text>
+  <text x="370" y="402" fill="#FFFFFF" font-size="31" font-weight="800">123 s</text>
+  <text x="370" y="430" fill="#B9C9E2" font-size="13">current lag</text>
+  <text x="370" y="475" fill="#7EA6D3" font-size="12">warn 240 s · critical 600 s</text>
+
+  <rect x="620" y="320" width="260" height="200" rx="18" fill="#081D3F" stroke="#234A78"/>
+  <circle cx="650" cy="352" r="10" fill="#3DDC97"/>
+  <text x="672" y="359" fill="#FFFFFF" font-size="18" font-weight="800">1m transform</text>
+  <text x="650" y="402" fill="#3DDC97" font-size="18" font-weight="800">STARTED · GREEN</text>
+  <text x="650" y="434" fill="#B9C9E2" font-size="14">checkpoint 70</text>
+  <text x="650" y="475" fill="#7EA6D3" font-size="12">warn lag 300 s · critical 900 s</text>
+
+  <rect x="900" y="320" width="260" height="200" rx="18" fill="#081D3F" stroke="#234A78"/>
+  <circle cx="930" cy="352" r="10" fill="#3DDC97"/>
+  <text x="952" y="359" fill="#FFFFFF" font-size="18" font-weight="800">API status</text>
+  <text x="930" y="402" fill="#3DDC97" font-size="18" font-weight="800">OK</text>
+  <text x="930" y="434" fill="#B9C9E2" font-size="14">required indices present</text>
+  <text x="930" y="475" fill="#7EA6D3" font-size="12">Critical on request/index failure</text>
+
+  <rect x="1180" y="320" width="260" height="200" rx="18" fill="#081D3F" stroke="#234A78"/>
+  <circle cx="1210" cy="352" r="10" fill="#3DDC97"/>
+  <text x="1232" y="359" fill="#FFFFFF" font-size="18" font-weight="800">Topology probe</text>
+  <text x="1210" y="402" fill="#FFFFFF" font-size="31" font-weight="800">0.423 s</text>
+  <text x="1210" y="430" fill="#B9C9E2" font-size="13">1h · 90% coverage</text>
+  <text x="1210" y="475" fill="#7EA6D3" font-size="12">warn 1 s · critical 5 s</text>
+</g>
+
+<!-- topology probe details -->
+<rect x="60" y="550" width="650" height="230" rx="20" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="90" y="592" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">Representative topology response</text>
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="90" y="640" fill="#7EA6D3" font-size="12" font-weight="800">ACTUAL COVERAGE</text>
+  <text x="90" y="679" fill="#FFFFFF" font-size="28" font-weight="800">90.001%</text>
+
+  <text x="260" y="640" fill="#7EA6D3" font-size="12" font-weight="800">EDGES</text>
+  <text x="260" y="679" fill="#FFFFFF" font-size="28" font-weight="800">1,831</text>
+
+  <text x="390" y="640" fill="#7EA6D3" font-size="12" font-weight="800">NODES</text>
+  <text x="390" y="679" fill="#FFFFFF" font-size="28" font-weight="800">1,113</text>
+
+  <text x="520" y="640" fill="#7EA6D3" font-size="12" font-weight="800">RESOLUTION</text>
+  <text x="520" y="679" fill="#FFFFFF" font-size="23" font-weight="800">rollup_1m</text>
+
+  <text x="90" y="735" fill="#8EA3BE" font-size="13">One health probe is not a latency distribution; use historical monitoring for trends.</text>
+</g>
+
+<!-- thresholds -->
+<rect x="740" y="550" width="700" height="230" rx="20" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="770" y="592" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="800">Threshold reference</text>
+<g font-family="Inter,system-ui,sans-serif" font-size="15">
+  <text x="770" y="642" fill="#DDE8F7">Worker watermark lag</text>
+  <text x="1090" y="642" fill="#F6C453">warning ≥ 240 s</text>
+  <text x="1270" y="642" fill="#FF5C6C">critical ≥ 600 s</text>
+
+  <text x="770" y="687" fill="#DDE8F7">Transform checkpoint lag</text>
+  <text x="1090" y="687" fill="#F6C453">warning ≥ 300 s</text>
+  <text x="1270" y="687" fill="#FF5C6C">critical ≥ 900 s</text>
+
+  <text x="770" y="732" fill="#DDE8F7">Topology API latency</text>
+  <text x="1090" y="732" fill="#F6C453">warning ≥ 1 s</text>
+  <text x="1270" y="732" fill="#FF5C6C">critical ≥ 5 s</text>
+</g>
+
+<!-- data quality -->
+<rect x="60" y="812" width="1380" height="105" rx="18" fill="#081D3F" stroke="#234A78"/>
+<circle cx="100" cy="864" r="13" fill="#8EA3BE"/>
+<line x1="94" y1="864" x2="106" y2="864" stroke="#041024" stroke-width="4" stroke-linecap="round"/>
+<text x="130" y="855" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="800">Data-quality signals</text>
+<text x="130" y="883" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="14">records_skipped / skipped_hops / skip_reasons are informational unless a future policy defines warning or critical thresholds.</text>
+
+<text x="60" y="955" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">Example values combine the measured production baseline and PR #85 threshold model. This is a UI design reference, not a live dashboard.</text>
+</svg>
