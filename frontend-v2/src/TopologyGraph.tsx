@@ -6,7 +6,7 @@ import FA2Layout from "graphology-layout-forceatlas2/worker";
 import Sigma, { DEFAULT_STYLES, defineSigmaOptions } from "sigma";
 import { layerDashed, layerPlain } from "sigma/rendering";
 
-import type { TopologyResponse } from "./types";
+import type { SelectedTopologyEdge, TopologyResponse } from "./types";
 
 const NODE_DEFAULT = "#5b7dbe";
 const NODE_DIMMED = "rgba(91, 125, 190, 0.18)";
@@ -55,6 +55,7 @@ export interface RendererTelemetry {
 interface TopologyGraphProps {
   data: TopologyResponse;
   onTelemetry?: (telemetry: RendererTelemetry) => void;
+  onSelectEdge?: (edge: SelectedTopologyEdge | null) => void;
 }
 
 function scaledNodeSize(observations: number, maxObservations: number): number {
@@ -158,7 +159,7 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
   return graph;
 }
 
-export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps) {
+export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: TopologyGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<Sigma<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
   const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
@@ -270,8 +271,25 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
       setSelectedNode(node);
     }
 
-    renderer.on("clickNode", ({ node }) => focusNode(node));
-    renderer.on("clickStage", () => focusNode(null));
+    renderer.on("clickNode", ({ node }) => {
+      onSelectEdge?.(null);
+      focusNode(node);
+    });
+    renderer.on("clickEdge", ({ edge }) => {
+      const [source, target] = graph.extremities(edge);
+      const attributes = graph.getEdgeAttributes(edge);
+      focusNode(null);
+      onSelectEdge?.({
+        source,
+        target,
+        observations: attributes.observations,
+        adjacency: attributes.adjacency,
+      });
+    });
+    renderer.on("clickStage", () => {
+      focusNode(null);
+      onSelectEdge?.(null);
+    });
 
     const inferred = forceAtlas2.inferSettings(graph);
     const layout = new FA2Layout(graph, {
@@ -307,7 +325,7 @@ export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps)
       rendererRef.current = null;
       graphRef.current = null;
     };
-  }, [data, onTelemetry]);
+  }, [data, onTelemetry, onSelectEdge]);
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
