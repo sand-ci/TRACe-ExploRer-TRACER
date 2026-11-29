@@ -104,3 +104,24 @@ The following diagrams are intended for README, documentation, architecture revi
 - `tracer-v2-topology-compression.svg` — representative 24-hour result showing how 882,121 traceroutes / 8,690,510 hop observations reduce to 2,059 nodes, 7,188 observed edges, and 536 ASN transitions (≈1,209× topology compression).
 
 These diagrams follow the same network-semantics convention as the logo system: solid links indicate observed adjacency; dashed links indicate gap relationships across missing responses.
+
+
+## Topology visualization language
+
+The interactive graph should follow the renderer-independent visual grammar in [`TOPOLOGY_VISUAL_LANGUAGE.md`](TOPOLOGY_VISUAL_LANGUAGE.md).
+
+Supporting references:
+
+- `tracer-v2-topology-visual-language.svg` — node, edge, ASN, selection, focus, and overview-state reference board
+- `tracer-v2-topology-focus-example.svg` — example of a selected route inside a dense topology
+- `topology-visual-tokens.css` — semantic renderer tokens extending the canonical TRACER palette
+
+Key rules include:
+
+- keep default topology quiet and let selected routes dominate visually;
+- preserve dashed styling for gaps even when a route is selected;
+- use restrained ASN grouping rather than rainbow coloring;
+- control edge width with a clamped/logarithmic mapping rather than linear traffic counts;
+- hide gaps by default in overview mode;
+- avoid arrowheads on every aggregate edge;
+- do not rely on color alone for source, destination, gap, selection, or focus states.
