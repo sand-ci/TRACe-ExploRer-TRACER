@@ -1,5 +1,11 @@
 import unittest
+from unittest.mock import MagicMock, patch
 
+from elasticsearch import NotFoundError
+from fastapi.testclient import TestClient
+
+from tracer_api.config import Settings
+from tracer_api.main import app
 from tracer_api.topology import build_nodes, select_edges
 
 
@@ -23,6 +29,192 @@ class TopologyHelpersTests(unittest.TestCase):
         nodes = build_nodes(edges)
         ids = {node["id"] for node in nodes}
         self.assertEqual(ids, {"a", "b", "c"})
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(app)
+        self.settings = Settings(
+            es_url="https://example.invalid:9200",
+            es_index_raw="ps_trace-*",
+            es_index_edges="tracer-edge-observations",
+            es_index_rollup="tracer-edges-1m",
+        )
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
+
+    def test_status_reports_cluster_and_index_state(self):
+        es = MagicMock()
+        es.info.return_value = {
+            "cluster_name": "atlas",
+            "version": {"number": "9.4.4"},
+        }
+        es.indices.exists.side_effect = lambda index: index != "missing"
+
+        with patch("tracer_api.main.es_client", return_value=es), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ):
+            response = self.client.get("/api/v2/status")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["elasticsearch"]["cluster_name"], "atlas")
+        self.assertEqual(body["elasticsearch"]["version"], "9.4.4")
+        self.assertTrue(body["indices"]["raw"]["exists"])
+        self.assertTrue(body["indices"]["edges"]["exists"])
+        self.assertTrue(body["indices"]["rollup"]["exists"])
+
+    def test_topology_uses_rollup_by_default(self):
+        edges = [
+            {"source": "a", "target": "b", "observations": 70, "rtt_to_ms": {"min": 1.0, "max": 2.0}},
+            {"source": "b", "target": "c", "observations": 30, "rtt_to_ms": {"min": 2.0, "max": 3.0}},
+        ]
+
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges", return_value=edges) as rollup, patch(
+            "tracer_api.main.query_observation_edges"
+        ) as observations:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "end": "now", "coverage": 90},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["resolution"], "rollup_1m")
+        self.assertEqual(body["summary"]["total_observations"], 100)
+        self.assertEqual(body["summary"]["returned_observations"], 100)
+        self.assertEqual(body["summary"]["total_edges"], 2)
+        self.assertEqual(body["summary"]["returned_edges"], 2)
+        rollup.assert_called_once()
+        observations.assert_not_called()
+
+    def test_topology_falls_back_to_observations_for_source_filter(self):
+        edges = [
+            {
+                "source": "a",
+                "target": "b",
+                "observations": 5,
+                "adjacency": "observed",
+                "rtt_to_ms": {"min": 1.0, "max": 2.0},
+            }
+        ]
+
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges") as rollup, patch(
+            "tracer_api.main.query_observation_edges", return_value=edges
+        ) as observations:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "src": "192.0.2.1"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["resolution"], "edge_observations")
+        self.assertEqual(body["filters"]["src"], "192.0.2.1")
+        rollup.assert_not_called()
+        observations.assert_called_once()
+
+    def test_topology_falls_back_to_observations_for_destination_filter(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges") as rollup, patch(
+            "tracer_api.main.query_observation_edges", return_value=[]
+        ) as observations:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "dest": "192.0.2.99"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["resolution"], "edge_observations")
+        rollup.assert_not_called()
+        observations.assert_called_once()
+
+    def test_topology_include_gaps_uses_observation_path(self):
+        edges = [
+            {
+                "source": "a",
+                "target": "b",
+                "observations": 3,
+                "adjacency": "gap",
+                "rtt_to_ms": {"min": 1.0, "max": 4.0},
+            }
+        ]
+
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges") as rollup, patch(
+            "tracer_api.main.query_observation_edges", return_value=edges
+        ) as observations:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "include_gaps": "true"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["resolution"], "edge_observations")
+        self.assertTrue(body["filters"]["include_gaps"])
+        self.assertEqual(body["edges"][0]["adjacency"], "gap")
+        rollup.assert_not_called()
+        observations.assert_called_once()
+
+    def test_topology_passes_ipv6_filter_to_rollup(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges", return_value=[]) as rollup:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "ipv6": "true"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["ipv6"], True)
+        self.assertEqual(rollup.call_args.kwargs["ipv6"], True)
+
+    def test_topology_empty_result_is_stable(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges", return_value=[]):
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "coverage": 95},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["coverage_actual"], 0.0)
+        self.assertEqual(body["summary"]["total_observations"], 0)
+        self.assertEqual(body["summary"]["returned_edges"], 0)
+        self.assertEqual(body["summary"]["returned_nodes"], 0)
+        self.assertEqual(body["nodes"], [])
+        self.assertEqual(body["edges"], [])
+
+    def test_topology_missing_index_returns_503(self):
+        error = NotFoundError("missing", meta=None, body=None)
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges", side_effect=error):
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h"},
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Required topology index is not available", response.json()["detail"])
+
+    def test_topology_rejects_invalid_coverage(self):
+        response = self.client.get(
+            "/api/v2/topology",
+            params={"start": "now-1h", "coverage": 0},
+        )
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":
