@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
-import defineSigmaOptions, { DEFAULT_STYLES, Sigma } from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
+import { defineSigmaOptions } from "sigma/types";
 import { layerDashed, layerPlain } from "sigma/rendering";
 
 import type { SelectedTopologyEdge, TopologyResponse } from "./types";
