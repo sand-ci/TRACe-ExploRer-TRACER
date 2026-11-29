@@ -250,24 +250,28 @@ export default function App() {
             </select>
           </label>
 
-          <label className="checkbox-control">
-            Gap overlay
-            <span className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={includeGaps}
-                disabled={view === "asn"}
-                onChange={(event) => setIncludeGaps(event.target.checked)}
-              />
-              <span>
-                {view === "asn"
-                  ? "Observed inter-AS only"
-                  : includeGaps
-                    ? "Include gaps"
-                    : "Observed links only"}
+          {view === "asn" ? (
+            <label className="checkbox-control">
+              ASN semantics
+              <span className="checkbox-row">
+                Observed inter-AS transitions only
               </span>
-            </span>
-          </label>
+            </label>
+          ) : (
+            <label className="checkbox-control">
+              Gap overlay
+              <span className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={includeGaps}
+                  onChange={(event) => setIncludeGaps(event.target.checked)}
+                />
+                <span>
+                  {includeGaps ? "Include gaps" : "Observed links only"}
+                </span>
+              </span>
+            </label>
+          )}
 
           <button type="submit" disabled={loading}>
             {loading ? "Loading topology..." : "Load topology"}
@@ -294,18 +298,22 @@ export default function App() {
               <strong>{data.coverage_actual.toFixed(3)}%</strong>
             </article>
             <article className="metric">
-              <span>Edges</span>
+              <span>{view === "asn" ? "Inter-AS edges" : "Edges"}</span>
               <strong>
                 {data.summary.returned_edges.toLocaleString()} /{" "}
                 {data.summary.total_edges.toLocaleString()}
               </strong>
             </article>
             <article className="metric">
-              <span>Nodes</span>
+              <span>{view === "asn" ? "ASNs" : "Nodes"}</span>
               <strong>{data.summary.returned_nodes.toLocaleString()}</strong>
             </article>
             <article className="metric">
-              <span>Observations shown</span>
+              <span>
+                {view === "asn"
+                  ? "Inter-AS observations shown"
+                  : "Observations shown"}
+              </span>
               <strong>{data.summary.returned_observations.toLocaleString()}</strong>
             </article>
           </section>
