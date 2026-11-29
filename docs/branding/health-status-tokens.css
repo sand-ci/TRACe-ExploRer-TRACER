@@ -1,0 +1,31 @@
+:root {
+  /* Operational health tokens.
+   * These are UI chrome/status semantics only.
+   * They do not replace topology colors in brand-tokens.css.
+   */
+  --tracer-health-ok: #3ddc97;
+  --tracer-health-warning: #f6c453;
+  --tracer-health-critical: #ff5c6c;
+  --tracer-health-neutral: #8ea3be;
+
+  --tracer-health-panel: #081d3f;
+  --tracer-health-panel-strong: #06152f;
+  --tracer-health-border: #234a78;
+  --tracer-health-text: #eef5ff;
+  --tracer-health-text-muted: #b9c9e2;
+
+  --tracer-health-ok-bg: rgba(61, 220, 151, 0.10);
+  --tracer-health-warning-bg: rgba(246, 196, 83, 0.11);
+  --tracer-health-critical-bg: rgba(255, 92, 108, 0.11);
+}
+
+/*
+ * Always pair status color with text + shape/icon:
+ * ok       -> check/circle
+ * warning  -> triangle/exclamation
+ * critical -> octagon/exclamation
+ * neutral  -> circle/dash
+ *
+ * Do not use #FF8A00 as the warning color; that orange remains reserved
+ * for destination emphasis inside topology visualizations.
+ */
