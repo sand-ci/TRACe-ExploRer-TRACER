@@ -25,3 +25,17 @@ tracer-edge-extract \
 Documents use deterministic IDs and the bulk operation uses `create`, so rerunning the same backfill counts existing documents as duplicates instead of silently replacing them.
 
 Only `ttl_delta == 1` is labeled `adjacency=observed`. Skipped TTLs are `gap`; non-monotonic TTL relationships are `anomalous`.
+
+
+## Measurement time and ingestion time
+
+Each edge-observation document carries two timestamps with different meanings:
+
+```text
+@timestamp      traceroute measurement time
+event.ingested  time the edge observation was created by TRACER
+```
+
+The original measurement time remains authoritative for topology bucketing and historical queries. The ingestion timestamp exists so continuous Elasticsearch transforms can detect late-arriving or backfilled observations even when their measurement time is older than the current transform checkpoint.
+
+All edges emitted from one source trace share the same `event.ingested` value. Deterministic document IDs do not include the ingestion timestamp, so backfill idempotency is unchanged.
