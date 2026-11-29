@@ -132,7 +132,10 @@ test("live production topology drill-down", async ({ page }) => {
 
   const selectedEdgeHeading = await drilldown.locator("h2").innerText();
   const selectedRouteId = await routeItems.first().locator("code").getAttribute("title");
-  const destinationState = await traceItems.first().locator("span").nth(2).innerText();
+  const destinationState = await traceItems
+    .first()
+    .getByText(/Destination (reached|not reached)/)
+    .innerText();
 
   const screenshotPath = path.join(
     outputRoot,
