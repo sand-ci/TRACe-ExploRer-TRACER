@@ -4,7 +4,7 @@ import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import Sigma, { DEFAULT_STYLES } from "sigma";
-import { defineSigmaOptions } from "sigma/types";
+import type { SigmaOptions } from "sigma/types";
 import { layerDashed, layerPlain } from "sigma/rendering";
 
 import type { SelectedTopologyEdge, TopologyResponse } from "./types";
@@ -44,6 +44,44 @@ interface RendererEdgeAttributes {
   observations: number;
   adjacency: "observed" | "gap" | "anomalous";
 }
+
+const rendererPrimitives = {
+  edges: {
+    variables: {
+      dashColor: { type: "color", default: TRANSPARENT },
+      dashSize: { type: "number", default: 0 },
+    },
+    layers: [
+      layerPlain({ color: { attribute: "plainColor" } }),
+      layerDashed({
+        dashColor: { attribute: "dashColor" },
+        dashSize: { attribute: "dashSize" },
+        gapSize: { value: 7, mode: "pixels" },
+        cap: "round",
+      }),
+    ],
+  },
+} as const;
+
+type RendererSigmaOptions = SigmaOptions<
+  RendererNodeAttributes,
+  RendererEdgeAttributes,
+  any,
+  {},
+  {},
+  {},
+  typeof rendererPrimitives
+>;
+
+type RendererSigma = Sigma<
+  RendererNodeAttributes,
+  RendererEdgeAttributes,
+  any,
+  {},
+  {},
+  {},
+  typeof rendererPrimitives
+>;
 
 export interface RendererTelemetry {
   nodeCount: number;
@@ -162,7 +200,7 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
 
 export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: TopologyGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const rendererRef = useRef<Sigma<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
+  const rendererRef = useRef<RendererSigma | null>(null);
   const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<RendererTelemetry | null>(null);
@@ -183,24 +221,8 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
     const graphBuildMs = performance.now() - graphBuildStarted;
     graphRef.current = graph;
 
-    const sigmaOptions = defineSigmaOptions({
-      primitives: {
-        edges: {
-          variables: {
-            dashColor: { type: "color", default: TRANSPARENT },
-            dashSize: { type: "number", default: 0 },
-          },
-          layers: [
-            layerPlain({ color: { attribute: "plainColor" } }),
-            layerDashed({
-              dashColor: { attribute: "dashColor" },
-              dashSize: { attribute: "dashSize" },
-              gapSize: { value: 7, mode: "pixels" },
-              cap: "round",
-            }),
-          ],
-        },
-      },
+    const sigmaOptions: RendererSigmaOptions = {
+      primitives: rendererPrimitives,
       styles: {
         nodes: [
           DEFAULT_STYLES.nodes,
@@ -233,10 +255,18 @@ export default function TopologyGraph({ data, onTelemetry, onSelectEdge }: Topol
         enableEdgeEvents: true,
         renderEdgeLabels: false,
       },
-    });
+    };
 
     const rendererInitStarted = performance.now();
-    const renderer = new Sigma<RendererNodeAttributes, RendererEdgeAttributes>(graph, container, sigmaOptions);
+    const renderer = new Sigma<
+      RendererNodeAttributes,
+      RendererEdgeAttributes,
+      any,
+      {},
+      {},
+      {},
+      typeof rendererPrimitives
+    >(graph, container, sigmaOptions);
     const rendererInitMs = performance.now() - rendererInitStarted;
 
     rendererRef.current = renderer;
