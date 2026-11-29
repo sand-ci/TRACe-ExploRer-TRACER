@@ -185,3 +185,72 @@ source.name is raw_ps_trace and source.authoritative is true
 ```
 
 A missing raw trace returns HTTP 404. A duplicated raw document ID across the configured wildcard returns HTTP 409 rather than choosing one arbitrarily.
+
+
+## Live end-to-end drill-down validation
+
+Use the live validator after deploying a backend version that includes the route, trace-list, and raw trace-detail endpoints.
+
+The validator follows the same bounded path as the UI:
+
+```text
+/api/v2/topology
+    -> selected high-observation edge
+/api/v2/routes
+    -> highest-observation canonical route
+/api/v2/traces
+    -> most recent trace
+/api/v2/traces/{trace_id}
+    -> authoritative raw trace detail
+```
+
+Recommended production run on `umansb`:
+
+```bash
+cd /root/ansible/playbooks/TRACe-ExploRer-TRACER/backend-v2
+source .venv/bin/activate
+
+python -m tracer_api.drilldown_validation \
+  --base-url http://127.0.0.1:8000 \
+  --start now-1h \
+  --end now \
+  --coverage 90 \
+  --edge-rank 1 \
+  --output /tmp/tracer-live-drilldown-validation.json
+```
+
+For reproducible evidence, prefer fixed ISO timestamps inside the current 48-hour observation retention window:
+
+```bash
+python -m tracer_api.drilldown_validation \
+  --base-url http://127.0.0.1:8000 \
+  --start 2026-11-29T19:00:00Z \
+  --end 2026-11-29T20:00:00Z \
+  --coverage 90 \
+  --edge-rank 1 \
+  --output /tmp/tracer-live-drilldown-validation.json
+```
+
+`--edge-rank` is 1-based after sorting returned topology edges by observation count. This makes it possible to validate the busiest edge or another representative edge without editing the validator.
+
+The JSON evidence records per-stage latency and response size for topology, routes, traces, and raw detail. It also verifies:
+
+- selected trace ID is identical between trace-list and detail responses;
+- canonical route ID is identical between route and detail responses;
+- raw trace source is marked authoritative;
+- every relationship obeys the TRACER TTL semantics:
+  - `ttl_delta == 1` -> `observed`
+  - `ttl_delta > 1` -> `gap`
+  - `ttl_delta <= 0` -> `anomalous`
+- `missing_hops == max(0, ttl_delta - 1)`;
+- returned RTT values are finite or null;
+- incomplete traces do not acquire a synthetic destination relationship when the destination is not one of the observed replies.
+
+Exit status is:
+
+```text
+0  all validation checks passed
+2  one or more semantic consistency checks failed
+```
+
+The command deliberately does not define latency pass/fail thresholds. Record the measured stage latencies as production evidence and compare them with the established route benchmark and topology targets.
