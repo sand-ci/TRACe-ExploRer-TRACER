@@ -11,6 +11,12 @@ from urllib.request import urlopen
 DEFAULT_WINDOWS = ("1m", "1h", "6h", "24h")
 
 
+def _window_start(end: str, window: str) -> str:
+    if end == "now":
+        return f"now-{window}"
+    return f"{end}||-{window}"
+
+
 def benchmark_topology(
     *,
     base_url: str,
@@ -23,8 +29,9 @@ def benchmark_topology(
     results: List[Dict[str, Any]] = []
 
     for window in windows:
+        start = _window_start(end, window)
         params: Dict[str, Any] = {
-            "start": f"now-{window}",
+            "start": start,
             "end": end,
             "coverage": coverage,
         }
@@ -43,6 +50,8 @@ def benchmark_topology(
         results.append(
             {
                 "window": window,
+                "start": start,
+                "end": end,
                 "status": status,
                 "elapsed_seconds": round(elapsed, 3),
                 "response_bytes": len(payload),
