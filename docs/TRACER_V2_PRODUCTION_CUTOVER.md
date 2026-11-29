@@ -208,19 +208,21 @@ The cutover must not change topology semantics.
 
 Because pre-cutover observation documents may lack `event.ingested`, do not expect the corrected transform to discover them through continuous synchronization.
 
-Use raw `ps_trace-*` as the authoritative source for a bounded reconciliation window around `CUTOVER`.
+The raw `ps_trace-*` indices remain authoritative, but do **not** blindly re-extract a pre-cutover window into a rolled data stream. Elasticsearch writes new documents only to the current backing index, so a repeated deterministic `_id` is not a safe deduplication mechanism across data-stream generations. Re-emitting a document that already exists in an older backing index can create a second copy in the new write index.
 
-Recommended approach:
+Safe validation approach:
 
 ```text
-1. choose a bounded window beginning before CUTOVER
-2. run tracer-topology over the raw source
-3. run tracer-edge-extract for the same window
-4. deterministic create-only IDs make already-existing observations duplicates
-5. newly written observations receive event.ingested
-6. run/schedule the corrected transform
-7. compare raw, observation, and rollup results
+1. roll over the observation stream and confirm the new write index has event.ingested
+2. choose a complete measurement minute wholly after CUTOVER that is absent from the new write index
+3. run tracer-topology over raw ps_trace-* for that minute
+4. run tracer-edge-extract for exactly that minute
+5. validate a temporary corrected transform against a separate destination index
+6. only after the temporary transform matches raw results, replace the production transform
+7. for late-arrival validation, choose a historical minute absent from the entire observation stream and production rollup before extracting it
 ```
+
+If pre-cutover reconciliation is required later, first design an explicit cross-generation deduplication strategy rather than relying on document IDs alone.
 
 Do not use an unbounded historical backfill during cutover.
 
@@ -320,3 +322,99 @@ After production migration:
 ```
 
 These measurements feed the architecture decision gate between retaining the two-stage observation/transform design and moving to direct raw-to-minute aggregation.
+
+## 15. Production cutover result — 2026-11-29
+
+The PR #63 timestamp-model migration was completed successfully on the production TRACER v2 resources.
+
+Cutover boundary:
+
+```text
+2026-11-29T17:28:19Z
+```
+
+The observation stream rolled from:
+
+```text
+.ds-tracer-edge-observations-2026.11.29-000001
+```
+
+to:
+
+```text
+.ds-tracer-edge-observations-2026.11.29-000002
+```
+
+and the new write backing index was verified to map `event.ingested` as a date.
+
+A complete post-cutover minute, `2026-11-29T17:29:00Z -> 17:30:00Z`, was validated first with a temporary corrected transform:
+
+```text
+raw analyzer:
+  hop observations          7,894
+  unique observed edges     1,824
+  coverage 50/75/90/95/99  194 / 555 / 1,121 / 1,473 / 1,754
+
+observation stream:
+  created documents         7,894
+  observed adjacencies      7,032
+
+temporary rollup:
+  rolled observations       7,032
+  unique observed edges     1,824
+  coverage 50/75/90/95/99  194 / 555 / 1,121 / 1,473 / 1,754
+```
+
+The production transform was then recreated with:
+
+```text
+sync field: event.ingested
+delay: 60s
+topology bucket: @timestamp
+```
+
+The same post-cutover minute matched exactly in the production rollup, and the production rollup count increased from `99,784` to `101,608`, exactly `+1,824` edge buckets.
+
+A deliberate late-arrival production test used the historical minute `2026-11-29T17:20:00Z -> 17:21:00Z`, which was verified absent from both the observation stream and rollup before extraction:
+
+```text
+raw analyzer:
+  hop observations          7,058
+  unique observed edges     1,844
+  coverage 50/75/90/95/99  230 / 609 / 1,219 / 1,532 / 1,782
+
+late extraction:
+  created documents         7,058
+  observed adjacencies      6,254
+  event.ingested            2026-11-29T17:47:08.356Z
+                            through
+                            2026-11-29T17:47:09.415Z
+
+production rollup:
+  rolled observations       6,254
+  unique observed edges     1,844
+  coverage 50/75/90/95/99  230 / 609 / 1,219 / 1,532 / 1,782
+```
+
+The transform advanced to checkpoint 2 with green health and zero index/search failures. The FastAPI topology query for the same late-arrival minute returned:
+
+```text
+resolution             rollup_1m
+coverage requested     90%
+coverage actual        90.006%
+total observations     6,254
+returned observations  5,629
+total edges            1,844
+returned edges         1,219
+returned nodes           840
+```
+
+Temporary cutover and ingest-test resources were removed after validation. The production `tracer-edges-1m` transform remained started and green.
+
+Remaining operational work before indefinite continuous ingestion:
+
+- configure bounded retention/lifecycle for derived data
+- make edge extraction continuously runnable with explicit checkpoint/watermark behavior
+- add operational metrics and failure reporting
+- measure steady-state storage and transform cost
+
