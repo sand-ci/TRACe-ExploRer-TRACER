@@ -11,6 +11,7 @@ export default function App() {
   const [end, setEnd] = useState("now");
   const [coverage, setCoverage] = useState(90);
   const [family, setFamily] = useState<AddressFamily>("all");
+  const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -21,7 +22,7 @@ export default function App() {
     setError(null);
 
     try {
-      const result = await fetchTopology({ start, end, coverage, family });
+      const result = await fetchTopology({ start, end, coverage, family, includeGaps });
       setData(result);
     } catch (err) {
       setData(null);
@@ -99,6 +100,18 @@ export default function App() {
               <option value="ipv4">IPv4</option>
               <option value="ipv6">IPv6</option>
             </select>
+          </label>
+
+          <label className="checkbox-control">
+            Gap overlay
+            <span className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={includeGaps}
+                onChange={(event) => setIncludeGaps(event.target.checked)}
+              />
+              <span>{includeGaps ? "Include gaps" : "Observed links only"}</span>
+            </span>
           </label>
 
           <button type="submit" disabled={loading}>
