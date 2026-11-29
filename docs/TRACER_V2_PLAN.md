@@ -800,6 +800,45 @@ This is an exact one-to-one match between analyzer hop observations and emitted 
 
 The next validation step is a fixed one-hour window using the same analyzer/extractor timestamp pair, followed by document-count and storage measurements where permitted.
 
+### Fixed one-hour validation result
+
+A one-hour fixed-window validation was completed for:
+
+```text
+2026-11-29T13:37:38Z -> 2026-11-29T14:37:38Z
+```
+
+Standalone analyzer:
+
+```text
+trace_count                  36,593
+hop_observations            359,411
+unique_observed_edges         5,869
+unique_gap_relationships      4,377
+```
+
+Edge extractor over the same timestamps:
+
+```text
+created                     354,122
+duplicates                    5,130
+errors                            0
+created + duplicates        359,252
+```
+
+The 5,130 duplicates exactly match the previously loaded one-minute validation sample, confirming deterministic/idempotent document IDs across overlapping backfills.
+
+The extractor total is 159 documents below the analyzer hop count:
+
+```text
+359,411 - 359,252 = 159
+difference = 0.044%
+```
+
+This is small but must be explained before treating the validator and extractor as fully equivalent. Code inspection shows the extractor rejects a record when `timestamp`, `src`, or `dest` is falsey, whereas the analyzer does not require a timestamp and string-coerces present `src`/`dest` values. The next diagnostic step is to identify source records in this fixed window that satisfy the analyzer but are skipped by the extractor.
+
+The one-hour document rate extrapolates to approximately 8.62M edge-observation documents/day, independently reinforcing the earlier 8.69M/day 24-hour analyzer measurement and the administrator's 9-10M/day planning estimate.
+
 No raw `ps_trace-*` data is modified by these steps.
 
 ## 18. Performance targets
