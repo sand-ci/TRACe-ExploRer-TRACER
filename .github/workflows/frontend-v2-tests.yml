@@ -1,0 +1,28 @@
+name: TRACER Frontend v2 Build
+
+on:
+  push:
+    paths:
+      - "frontend-v2/**"
+      - ".github/workflows/frontend-v2-tests.yml"
+  pull_request:
+    paths:
+      - "frontend-v2/**"
+      - ".github/workflows/frontend-v2-tests.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+      - working-directory: frontend-v2
+        run: npm install
+      - working-directory: frontend-v2
+        run: npm run build
