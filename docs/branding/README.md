@@ -68,3 +68,28 @@ Use **Inter** where available, with a modern system-sans fallback stack. The SVG
 ## Implementation note
 
 The SVG files are source assets and should remain the canonical editable versions. Raster derivatives can be generated as needed for specific deployment surfaces.
+
+
+## Production derivatives
+
+The following additional source assets are provided:
+
+- `tracer-v2-app-icon.svg` — square app/GitHub icon source
+- `tracer-v2-readme-hero.svg` — README/header hero source
+- `tracer-v2-presentation-title.svg` — 16:9 presentation title source
+
+Raster derivatives are generated deterministically from the SVG sources with:
+
+```bash
+python docs/branding/generate_raster_assets.py
+```
+
+This creates `docs/branding/generated/` with:
+
+- app icons at 32, 64, 128, 256, 512, and 1024 px
+- `tracer-v2-favicon.ico`
+- `tracer-v2-social-preview.png` at 1280×640
+- `tracer-v2-readme-hero.png` at 1600×600
+- `tracer-v2-presentation-title.png` at 1920×1080
+
+The SVG files remain the canonical source of truth.
