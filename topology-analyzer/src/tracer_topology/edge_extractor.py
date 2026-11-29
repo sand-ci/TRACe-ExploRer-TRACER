@@ -41,27 +41,72 @@ def _edge_id(trace_id: str, ordinal: int, from_ip: str, to_ip: str, from_ttl: in
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def iter_edge_observations(record: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
+def _increment(stats: Optional[Dict[str, Any]], key: str, amount: int = 1) -> None:
+    if stats is not None:
+        stats[key] = int(stats.get(key, 0)) + amount
+
+
+def _record_skip(
+    stats: Optional[Dict[str, Any]],
+    *,
+    reason: str,
+    skipped_hops: int,
+) -> None:
+    if stats is None:
+        return
+    _increment(stats, "records_skipped")
+    _increment(stats, "skipped_hops", skipped_hops)
+    reasons = stats.setdefault("skip_reasons", {})
+    reasons[reason] = int(reasons.get(reason, 0)) + 1
+
+
+def iter_edge_observations(
+    record: Dict[str, Any],
+    stats: Optional[Dict[str, Any]] = None,
+) -> Iterator[Dict[str, Any]]:
+    _increment(stats, "records_seen")
+
     timestamp = record.get("@timestamp") or record.get("timestamp")
     src = record.get("src")
     dest = record.get("dest")
     hops = list(record.get("hops") or [])
     ttls_raw = list(record.get("ttls") or [])
+    candidate_hops = min(len(hops), len(ttls_raw))
 
+    # Preserve the existing extraction semantics while reporting why a source
+    # record could not produce edge observations.
+    if not timestamp:
+        _record_skip(stats, reason="missing_timestamp", skipped_hops=candidate_hops)
+        return
+    if not src:
+        _record_skip(stats, reason="missing_src", skipped_hops=candidate_hops)
+        return
     # An empty destination is incomplete metadata, but it does not invalidate
     # the observed source-to-hop or hop-to-hop topology. Only a missing/null
     # destination is rejected.
-    if not timestamp or not src or dest is None or not hops or not ttls_raw:
+    if dest is None:
+        _record_skip(stats, reason="missing_dest", skipped_hops=candidate_hops)
+        return
+    if not hops:
+        _record_skip(stats, reason="missing_hops", skipped_hops=0)
+        return
+    if not ttls_raw:
+        _record_skip(stats, reason="missing_ttls", skipped_hops=0)
         return
 
     try:
         ttls = [int(v) for v in ttls_raw]
     except (TypeError, ValueError):
+        _record_skip(stats, reason="invalid_ttls", skipped_hops=candidate_hops)
         return
 
     length = min(len(hops), len(ttls))
     if length == 0:
+        _record_skip(stats, reason="empty_hop_sequence", skipped_hops=0)
         return
+
+    _increment(stats, "records_accepted")
+    _increment(stats, "hop_observations_emitted", length)
 
     hops = [str(v) for v in hops[:length]]
     ttls = ttls[:length]
@@ -135,9 +180,10 @@ def iter_edge_observations(record: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
 def iter_bulk_actions(
     records: Iterable[Dict[str, Any]],
     target: str,
+    stats: Optional[Dict[str, Any]] = None,
 ) -> Iterator[Dict[str, Any]]:
     for record in records:
-        for edge in iter_edge_observations(record):
+        for edge in iter_edge_observations(record, stats=stats):
             yield {
                 "_op_type": "create",
                 "_index": target,
@@ -152,15 +198,23 @@ def write_edge_observations(
     *,
     target: str,
     chunk_size: int = 1000,
-) -> Dict[str, int]:
+) -> Dict[str, Any]:
     created = 0
     duplicates = 0
     errors = 0
     error_samples = []
+    extraction_stats: Dict[str, Any] = {
+        "records_seen": 0,
+        "records_accepted": 0,
+        "records_skipped": 0,
+        "hop_observations_emitted": 0,
+        "skipped_hops": 0,
+        "skip_reasons": {},
+    }
 
     for ok, item in streaming_bulk(
         es,
-        iter_bulk_actions(records, target),
+        iter_bulk_actions(records, target, stats=extraction_stats),
         chunk_size=chunk_size,
         raise_on_error=False,
         raise_on_exception=False,
@@ -191,6 +245,7 @@ def write_edge_observations(
                     })
 
     return {
+        **extraction_stats,
         "created": created,
         "duplicates": duplicates,
         "errors": errors,
