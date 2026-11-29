@@ -71,6 +71,40 @@ class EdgeExtractorTests(unittest.TestCase):
         self.assertEqual(first[0]["_op_type"], "create")
 
 
+
+    def test_ingestion_timestamp_is_added_without_changing_measurement_time(self):
+        record = {
+            "_id": "trace-ingested",
+            "@timestamp": "2026-11-29T13:30:15Z",
+            "src": "192.0.2.10",
+            "dest": "192.0.2.99",
+            "hops": ["192.0.2.1", "192.0.2.2"],
+            "ttls": [1, 2],
+        }
+        edges = list(iter_edge_observations(record))
+        self.assertEqual(len(edges), 2)
+        self.assertEqual(edges[0]["_source"]["@timestamp"], "2026-11-29T13:30:15Z")
+        self.assertIn("event", edges[0]["_source"])
+        self.assertIn("ingested", edges[0]["_source"]["event"])
+        self.assertTrue(edges[0]["_source"]["event"]["ingested"].endswith("Z"))
+        self.assertEqual(
+            edges[0]["_source"]["event"]["ingested"],
+            edges[1]["_source"]["event"]["ingested"],
+        )
+
+    def test_ingestion_timestamp_does_not_change_deterministic_id(self):
+        record = {
+            "_id": "trace-id-stability",
+            "@timestamp": "2026-11-29T13:30:15Z",
+            "src": "192.0.2.10",
+            "dest": "192.0.2.99",
+            "hops": ["192.0.2.1"],
+            "ttls": [1],
+        }
+        first = list(iter_edge_observations(record))
+        second = list(iter_edge_observations(record))
+        self.assertEqual(first[0]["_id"], second[0]["_id"])
+
     def test_empty_destination_preserves_observed_topology(self):
         record = {
             "_id": "trace-empty-dest",
