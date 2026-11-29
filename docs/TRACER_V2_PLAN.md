@@ -1059,7 +1059,11 @@ Remaining:
 
 ### Milestone D: build the new UI
 
+Renderer direction: prototype Sigma.js v4 + Graphology + a ForceAtlas2 Web Worker first, with Cytoscape.js retained as the fallback if real TRACER data exposes a performance or interaction mismatch. See `docs/branding/TRACER_V2_RENDERER_RECOMMENDATION.md`.
+
 - React + TypeScript application
+- Sigma.js v4 + Graphology first renderer prototype
+- ForceAtlas2 worker layout validated against measured one-hour graph sizes
 - 2D router topology
 - ASN overview
 - coverage control
@@ -1085,10 +1089,9 @@ The following should be decided from measurements rather than assumption:
 2. How should exact cross-window unique route/source/destination counts be exposed, if at all?
 3. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
 4. What is the best ASN topology representation when a traceroute contains TTL gaps?
-5. Which graph library gives the best large-topology interaction performance?
-6. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-7. What service identity/API-key split provides the cleanest least-privilege production deployment?
-8. What late-arrival window is appropriate for continuously extracted traceroutes?
+5. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
+6. What service identity/API-key split provides the cleanest least-privilege production deployment?
+7. What late-arrival window is appropriate for continuously extracted traceroutes?
 
 ## 21. Design principles
 

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 renderer architecture recommendation</title>
+<desc id="desc">Recommended topology rendering path from FastAPI response into Graphology, ForceAtlas2 worker layout, and Sigma v4 WebGL rendering, with measured graph-size targets and semantic mappings.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#041024"/><stop offset="1" stop-color="#071B42"/></linearGradient>
+  <linearGradient id="flow" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00D6E8"/><stop offset="1" stop-color="#00C2FF"/></linearGradient>
+</defs>
+<rect width="1600" height="900" rx="28" fill="url(#bg)"/>
+<text x="66" y="76" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">TRACER v2 — recommended renderer stack</text>
+<text x="66" y="114" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="21">First implementation target: measured one-hour topology, with headroom for the pending 24-hour production benchmark.</text>
+
+<!-- flow -->
+<g font-family="Inter,system-ui,sans-serif">
+  <rect x="70" y="195" width="280" height="160" rx="22" fill="#081D3F" stroke="#345A8E" stroke-width="2"/>
+  <text x="210" y="242" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="800">FastAPI topology</text>
+  <text x="210" y="278" text-anchor="middle" fill="#7EA6D3" font-size="16">renderer-independent JSON</text>
+  <text x="210" y="313" text-anchor="middle" fill="#B9C9E2" font-size="14">nodes · edges · observations</text>
+
+  <path d="M365 275h92" stroke="url(#flow)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M447 260l28 15-28 15z" fill="#00C2FF"/>
+
+  <rect x="475" y="195" width="280" height="160" rx="22" fill="#081D3F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="615" y="242" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="800">Graphology</text>
+  <text x="615" y="278" text-anchor="middle" fill="#00D6E8" font-size="16">graph model + attributes</text>
+  <text x="615" y="313" text-anchor="middle" fill="#B9C9E2" font-size="14">stable IDs · semantic state</text>
+
+  <path d="M770 275h92" stroke="url(#flow)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M852 260l28 15-28 15z" fill="#00C2FF"/>
+
+  <rect x="880" y="195" width="280" height="160" rx="22" fill="#081D3F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="1020" y="242" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="800">ForceAtlas2 worker</text>
+  <text x="1020" y="278" text-anchor="middle" fill="#00D6E8" font-size="16">layout off main thread</text>
+  <text x="1020" y="313" text-anchor="middle" fill="#B9C9E2" font-size="14">Barnes-Hut when useful</text>
+
+  <path d="M1175 275h92" stroke="url(#flow)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M1257 260l28 15-28 15z" fill="#00C2FF"/>
+
+  <rect x="1285" y="195" width="245" height="160" rx="22" fill="#081D3F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="1408" y="242" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="800">Sigma.js v4</text>
+  <text x="1408" y="278" text-anchor="middle" fill="#00D6E8" font-size="16">WebGL topology renderer</text>
+  <text x="1408" y="313" text-anchor="middle" fill="#B9C9E2" font-size="14">depth · dashes · labels</text>
+</g>
+
+<!-- measured targets -->
+<rect x="70" y="405" width="710" height="375" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="100" y="451" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">Measured validation targets</text>
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="105" y="505" fill="#7EA6D3" font-size="13" font-weight="800">VIEW</text>
+  <text x="365" y="505" fill="#7EA6D3" font-size="13" font-weight="800">EDGES</text>
+  <text x="510" y="505" fill="#7EA6D3" font-size="13" font-weight="800">NODES</text>
+
+  <rect x="95" y="525" width="630" height="58" rx="12" fill="#123665" stroke="#00C2FF"/>
+  <text x="115" y="561" fill="#00D6E8" font-size="18" font-weight="800">90% overview</text>
+  <text x="365" y="561" fill="#FFFFFF" font-size="20" font-weight="800">1,831</text>
+  <text x="510" y="561" fill="#FFFFFF" font-size="20" font-weight="800">1,113</text>
+
+  <rect x="95" y="595" width="630" height="58" rx="12" fill="#06152F" stroke="#345A8E"/>
+  <text x="115" y="631" fill="#DDE8F7" font-size="18" font-weight="700">100% one-hour</text>
+  <text x="365" y="631" fill="#FFFFFF" font-size="20" font-weight="800">5,981</text>
+  <text x="510" y="631" fill="#FFFFFF" font-size="20" font-weight="800">1,680</text>
+
+  <rect x="95" y="665" width="630" height="58" rx="12" fill="#06152F" stroke="#345A8E" stroke-dasharray="9 7"/>
+  <text x="115" y="701" fill="#DDE8F7" font-size="18" font-weight="700">Prototype stress target</text>
+  <text x="365" y="701" fill="#F6C453" font-size="20" font-weight="800">≥12K</text>
+  <text x="510" y="701" fill="#F6C453" font-size="20" font-weight="800">≥3.4K</text>
+
+  <text x="105" y="754" fill="#8EA3BE" font-size="14">Stress target = engineering margin, not a 24-hour production prediction.</text>
+</g>
+
+<!-- semantic fit -->
+<rect x="820" y="405" width="710" height="375" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="850" y="451" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">Why the renderer fits TRACER semantics</text>
+<g font-family="Inter,system-ui,sans-serif">
+  <line x1="865" y1="515" x2="1015" y2="515" stroke="#5B7DBE" stroke-width="6" stroke-linecap="round"/>
+  <text x="1045" y="522" fill="#DDE8F7" font-size="18" font-weight="700">solid observed adjacency</text>
+
+  <line x1="865" y1="575" x2="1015" y2="575" stroke="#7EA6D3" stroke-width="6" stroke-linecap="round" stroke-dasharray="14 12"/>
+  <text x="1045" y="582" fill="#DDE8F7" font-size="18" font-weight="700">native dashed gap relationship</text>
+
+  <line x1="865" y1="635" x2="1015" y2="635" stroke="#00C2FF" stroke-width="9" stroke-linecap="round"/>
+  <text x="1045" y="642" fill="#DDE8F7" font-size="18" font-weight="700">selected observed route</text>
+
+  <circle cx="885" cy="705" r="17" fill="#071B42" stroke="#00D6E8" stroke-width="7"/>
+  <circle cx="985" cy="705" r="19" fill="#071B42" stroke="#FF8A00" stroke-width="8"/><circle cx="985" cy="705" r="5" fill="#FF8A00"/>
+  <text x="1045" y="712" fill="#DDE8F7" font-size="18" font-weight="700">source / destination role styling</text>
+</g>
+
+<text x="70" y="840" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="16">Recommended first implementation: Sigma.js v4 + Graphology + ForceAtlas2 worker. Primary fallback: Cytoscape.js.</text>
+</svg>
