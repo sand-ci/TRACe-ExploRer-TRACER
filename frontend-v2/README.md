@@ -85,3 +85,24 @@ Measured one-hour production reference sizes:
 - engineering stress target: at least ~12K edges / ~3.4K nodes
 
 The gap overlay intentionally changes the API source from the one-minute rollup to edge observations because the rollup does not contain gap identity. It remains disabled by default.
+
+
+## Renderer validation lab
+
+A browser-only validation harness is available without a live API:
+
+```text
+http://localhost:5173/?renderer_lab=semantic
+http://localhost:5173/?renderer_lab=overview
+http://localhost:5173/?renderer_lab=full
+http://localhost:5173/?renderer_lab=stress
+```
+
+Profiles:
+
+- `semantic` — 10 nodes / 12 edges with observed, gap, anomalous, source, and destination states
+- `overview` — 1,113 nodes / 1,831 edges, matching the measured 90% one-hour envelope
+- `full` — 1,680 nodes / 5,981 edges, matching the measured 100% one-hour envelope
+- `stress` — 3,400 nodes / 12,000 edges, the engineering-margin target
+
+The lab records browser identity, logical CPU count, exposed device memory, graph-construction time, Sigma initialization time, and the configured worker-layout run duration. It is intended to support the evidence checklist in `docs/branding/TRACER_V2_RENDERER_ACCEPTANCE.md`; it does not claim synthetic results are equivalent to production topology performance.

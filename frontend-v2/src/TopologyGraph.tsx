@@ -44,8 +44,17 @@ interface RendererEdgeAttributes {
   adjacency: "observed" | "gap" | "anomalous";
 }
 
+export interface RendererTelemetry {
+  nodeCount: number;
+  edgeCount: number;
+  graphBuildMs: number;
+  rendererInitMs: number;
+  layoutRunMs: number;
+}
+
 interface TopologyGraphProps {
   data: TopologyResponse;
+  onTelemetry?: (telemetry: RendererTelemetry) => void;
 }
 
 function scaledNodeSize(observations: number, maxObservations: number): number {
@@ -149,7 +158,7 @@ function buildGraph(data: TopologyResponse): Graph<RendererNodeAttributes, Rende
   return graph;
 }
 
-export default function TopologyGraph({ data }: TopologyGraphProps) {
+export default function TopologyGraph({ data, onTelemetry }: TopologyGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<Sigma<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
   const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(null);
@@ -165,7 +174,9 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
     if (!container) return;
 
     setSelectedNode(null);
+    const graphBuildStarted = performance.now();
     const graph = buildGraph(data);
+    const graphBuildMs = performance.now() - graphBuildStarted;
     graphRef.current = graph;
 
     const sigmaOptions = defineSigmaOptions({
@@ -220,7 +231,9 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
       },
     });
 
+    const rendererInitStarted = performance.now();
     const renderer = new Sigma<RendererNodeAttributes, RendererEdgeAttributes>(graph, container, sigmaOptions);
+    const rendererInitMs = performance.now() - rendererInitStarted;
 
     rendererRef.current = renderer;
 
@@ -268,10 +281,19 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
       },
     });
 
+    const layoutStarted = performance.now();
     layout.start();
     const stopTimer = window.setTimeout(() => {
       layout.stop();
+      const layoutRunMs = performance.now() - layoutStarted;
       renderer.getCamera().reset({ duration: 350 });
+      onTelemetry?.({
+        nodeCount: graph.order,
+        edgeCount: graph.size,
+        graphBuildMs,
+        rendererInitMs,
+        layoutRunMs,
+      });
     }, graph.order > 1500 ? 3200 : 2200);
 
     return () => {
@@ -281,7 +303,7 @@ export default function TopologyGraph({ data }: TopologyGraphProps) {
       rendererRef.current = null;
       graphRef.current = null;
     };
-  }, [data]);
+  }, [data, onTelemetry]);
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
