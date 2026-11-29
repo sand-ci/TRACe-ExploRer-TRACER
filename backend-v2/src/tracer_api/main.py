@@ -218,7 +218,7 @@ def routes(
         )
 
     effective_adjacency = adjacency
-    if from_ip is not None and effective_adjacency is None:
+    if (from_ip is not None or from_asn is not None) and effective_adjacency is None:
         effective_adjacency = "observed"
 
     try:
