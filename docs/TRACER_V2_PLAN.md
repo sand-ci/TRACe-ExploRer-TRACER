@@ -380,6 +380,56 @@ For topology rendering, observation counts and topology identity are the primary
 
 The current transform configuration contains a 90-day retention policy. That value is a development placeholder, not an approved production retention target. The cluster administrator estimates that the one-minute rollup could still produce roughly one-third to one-half as many documents as the observation stream, so the actual daily document count and primary/replica storage must be measured before retaining 90 days of data.
 
+### Continuous-transform late-arrival semantics
+
+A bounded late-arrival test exposed an important synchronization requirement. A previously unloaded historical minute (`2026-11-29T13:30:00Z` to `13:31:00Z`) was extracted after the continuous transform had already advanced beyond that measurement time.
+
+Measured source truth:
+
+```text
+raw traces                    721
+hop observations            7,262
+observed relationships      6,431
+unique observed edges       1,924
+```
+
+The extractor created all 7,262 edge-observation documents with zero duplicates and zero errors. However, with the transform synchronized on traceroute `@timestamp`, repeated transform triggers did not create a new checkpoint and the historical minute remained absent from `tracer-edges-1m`.
+
+Therefore TRACER v2 separates measurement time from ingestion time:
+
+```text
+@timestamp      when the traceroute measurement occurred
+event.ingested  when TRACER created the edge-observation document
+```
+
+Continuous transforms synchronize on `event.ingested`, while the rollup date histogram continues to group on `@timestamp`. This allows late-arriving and backfilled observations to be detected at ingestion time while updating the correct historical topology bucket. Deterministic edge IDs remain independent of ingestion time.
+
+
+Validation of the corrected design used an isolated test data stream and test transform.
+
+Normal continuous-arrival minute (`2026-11-29T13:32:00Z` to `13:33:00Z`):
+
+```text
+raw unique observed edges      1,465
+observation documents          4,218
+rollup unique observed edges   1,465
+rollup observations            4,218
+coverage 50/75/90/95/99        210 / 557 / 1,044 / 1,255 / 1,423
+```
+
+Late-arrival minute (`2026-11-29T13:29:00Z` to `13:30:00Z`) was inserted only after the corrected transform had already checkpointed later ingestion times:
+
+```text
+raw hop observations           8,484
+raw unique observed edges      1,961
+observation documents          7,538
+rollup unique observed edges   1,961
+rollup observations            7,538
+coverage 50/75/90/95/99        211 / 595 / 1,208 / 1,585 / 1,886
+```
+
+The corrected transform advanced to checkpoint 3, remained green, and reproduced the historical late-arrival minute exactly. This validates `event.ingested` as the continuous-transform synchronization field while retaining `@timestamp` for topology bucketing.
+
 ## 9. Time-resolution strategy
 
 Only the one-minute rollup is implemented today.

@@ -27,6 +27,10 @@ curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
 
 For an initial backfill, create the transform after loading edge observations. It will process existing records and then continue with a one-minute frequency and 60-second synchronization delay.
 
+The transform synchronizes on `event.ingested`, not the traceroute measurement `@timestamp`. The one-minute topology bucket still groups on `@timestamp`. This separation is required so a late-arriving or backfilled observation can be detected when it is indexed while still updating the historical minute in which the traceroute was measured.
+
+The earlier `@timestamp` synchronization design was tested with a deliberately late minute. 6,431 newly inserted observed relationships with old measurement timestamps were present in `tracer-edge-observations`, but repeated transform triggers left the checkpoint unchanged and produced zero rollup documents for that minute.
+
 ## Benchmark
 
 ```bash

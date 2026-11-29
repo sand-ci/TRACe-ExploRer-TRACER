@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, Iterator, Optional
 
 from elasticsearch import Elasticsearch
@@ -75,8 +76,10 @@ def iter_edge_observations(record: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
         ).hexdigest()
 
     canonical = canonical_route_id(src, dest, ttls, hops)
+    ingested_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     common = {
         "@timestamp": str(timestamp),
+        "event": {"ingested": ingested_at},
         "source_trace_id": trace_id,
         "src": src,
         "dest": dest,
