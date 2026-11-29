@@ -196,6 +196,8 @@ def routes(
     dest: Optional[str] = Query(None),
     ipv6: Optional[bool] = Query(None),
     route_id: Optional[str] = Query(None),
+    from_asn: Optional[int] = Query(None, ge=1),
+    to_asn: Optional[int] = Query(None, ge=1),
     limit: int = Query(25, ge=1, le=100),
     cursor: Optional[str] = Query(None),
 ):
@@ -203,6 +205,16 @@ def routes(
         raise HTTPException(
             status_code=400,
             detail="from_ip and to_ip must be supplied together",
+        )
+    if (from_asn is None) != (to_asn is None):
+        raise HTTPException(
+            status_code=400,
+            detail="from_asn and to_asn must be supplied together",
+        )
+    if from_ip is not None and from_asn is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="router relationship and ASN relationship filters are mutually exclusive",
         )
 
     effective_adjacency = adjacency
@@ -222,6 +234,8 @@ def routes(
             dest=dest,
             ipv6=ipv6,
             route_id=route_id,
+            from_asn=from_asn,
+            to_asn=to_asn,
             limit=limit,
             cursor=cursor,
         )
@@ -248,6 +262,8 @@ def routes(
             "dest": dest,
             "ipv6": ipv6,
             "route_id": route_id,
+            "from_asn": from_asn,
+            "to_asn": to_asn,
         },
         "summary": {
             "returned_routes": len(route_rows),
