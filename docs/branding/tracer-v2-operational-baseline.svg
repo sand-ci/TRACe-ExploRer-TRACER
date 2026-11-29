@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" role="img" aria-labelledby="title desc">
+<title id="title">TRACER v2 one-hour production operational baseline</title>
+<desc id="desc">Measured production baseline showing ingestion rate, storage, worker and transform health, API graph sizes and latency, host load, and resulting architecture decisions.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#041024"/>
+    <stop offset="1" stop-color="#071B42"/>
+  </linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#00D6E8"/>
+    <stop offset="1" stop-color="#00C2FF"/>
+  </linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="7" stdDeviation="10" flood-color="#000000" flood-opacity=".24"/>
+  </filter>
+</defs>
+
+<rect width="1600" height="980" rx="30" fill="url(#bg)"/>
+
+<text x="66" y="76" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">TRACER v2 — one-hour production baseline</text>
+<text x="66" y="116" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="22">Steady-state managed worker + continuous rollup + FastAPI · 2026-11-29</text>
+
+<!-- top metric cards -->
+<g filter="url(#shadow)">
+  <rect x="60" y="155" width="350" height="150" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+  <rect x="430" y="155" width="350" height="150" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+  <rect x="800" y="155" width="350" height="150" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+  <rect x="1170" y="155" width="370" height="150" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+</g>
+
+<text x="86" y="194" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="800" letter-spacing="1.4">INGESTION RATE</text>
+<text x="86" y="248" fill="#00D6E8" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">8.98M</text>
+<text x="245" y="248" fill="#DDE8F7" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="700">edge observations/day</text>
+<text x="86" y="278" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="15">≈374K/hour · 56 worker executions sampled</text>
+
+<text x="456" y="194" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="800" letter-spacing="1.4">OBSERVATION STORAGE</text>
+<text x="456" y="248" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">4.54 GiB/day</text>
+<text x="456" y="278" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="15">replicated · 543 bytes/document</text>
+
+<text x="826" y="194" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="800" letter-spacing="1.4">ROLLUP STORAGE</text>
+<text x="826" y="248" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">0.72 GiB/day</text>
+<text x="826" y="278" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="15">replicated · 322 bytes/document</text>
+
+<text x="1196" y="194" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="800" letter-spacing="1.4">CURRENT RETENTION FOOTPRINT</text>
+<text x="1196" y="248" fill="#FFB35A" font-family="Inter,system-ui,sans-serif" font-size="42" font-weight="800">≈14 GiB</text>
+<text x="1196" y="278" fill="#B9C9E2" font-family="Inter,system-ui,sans-serif" font-size="15">replicated derived data at 48h + 7d retention</text>
+
+<!-- pipeline health -->
+<rect x="60" y="335" width="760" height="260" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="88" y="378" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">Pipeline health</text>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <circle cx="105" cy="430" r="10" fill="#00D6E8"/>
+  <text x="130" y="437" fill="#DDE8F7" font-size="18" font-weight="700">Managed worker caught up</text>
+  <text x="130" y="463" fill="#7EA6D3" font-size="15">watermark lag ≈155 s · configured safety lag 120 s</text>
+
+  <circle cx="105" cy="505" r="10" fill="#00D6E8"/>
+  <text x="130" y="512" fill="#DDE8F7" font-size="18" font-weight="700">Zero worker bulk errors</text>
+  <text x="130" y="538" fill="#7EA6D3" font-size="15">371,410 edge observations during ~59.5 minutes</text>
+
+  <circle cx="485" cy="430" r="10" fill="#00D6E8"/>
+  <text x="510" y="437" fill="#DDE8F7" font-size="18" font-weight="700">Transform health: green</text>
+  <text x="510" y="463" fill="#7EA6D3" font-size="15">0 index failures · 0 search failures</text>
+
+  <circle cx="485" cy="505" r="10" fill="#00D6E8"/>
+  <text x="510" y="512" fill="#DDE8F7" font-size="18" font-weight="700">No host pressure observed</text>
+  <text x="510" y="538" fill="#7EA6D3" font-size="15">CPU idle 96–100% · I/O wait 0% · 4.6 GiB available</text>
+</g>
+
+<!-- API panel -->
+<rect x="840" y="335" width="700" height="260" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="868" y="378" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="800">One-hour topology API envelope</text>
+<text x="868" y="406" fill="#7EA6D3" font-family="Inter,system-ui,sans-serif" font-size="14">Individual fixed-end requests · not a latency distribution</text>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <text x="875" y="448" fill="#7EA6D3" font-size="13" font-weight="800">COVERAGE</text>
+  <text x="1010" y="448" fill="#7EA6D3" font-size="13" font-weight="800">LATENCY</text>
+  <text x="1145" y="448" fill="#7EA6D3" font-size="13" font-weight="800">EDGES</text>
+  <text x="1275" y="448" fill="#7EA6D3" font-size="13" font-weight="800">NODES</text>
+  <text x="1390" y="448" fill="#7EA6D3" font-size="13" font-weight="800">JSON</text>
+
+  <rect x="865" y="462" width="645" height="36" rx="9" fill="#123665" stroke="#00C2FF" stroke-width="2"/>
+  <text x="885" y="486" fill="#00D6E8" font-size="16" font-weight="800">90%</text>
+  <text x="1010" y="486" fill="#FFFFFF" font-size="16">0.423 s</text>
+  <text x="1145" y="486" fill="#FFFFFF" font-size="16">1,831</text>
+  <text x="1275" y="486" fill="#FFFFFF" font-size="16">1,113</text>
+  <text x="1390" y="486" fill="#FFFFFF" font-size="16">312 KB</text>
+
+  <text x="885" y="526" fill="#DDE8F7" font-size="16">95%</text>
+  <text x="1010" y="526" fill="#DDE8F7" font-size="16">0.391 s</text>
+  <text x="1145" y="526" fill="#DDE8F7" font-size="16">2,677</text>
+  <text x="1275" y="526" fill="#DDE8F7" font-size="16">1,311</text>
+  <text x="1390" y="526" fill="#DDE8F7" font-size="16">440 KB</text>
+
+  <text x="885" y="558" fill="#DDE8F7" font-size="16">99%</text>
+  <text x="1010" y="558" fill="#DDE8F7" font-size="16">0.315 s</text>
+  <text x="1145" y="558" fill="#DDE8F7" font-size="16">4,390</text>
+  <text x="1275" y="558" fill="#DDE8F7" font-size="16">1,530</text>
+  <text x="1390" y="558" fill="#DDE8F7" font-size="16">686 KB</text>
+
+  <text x="885" y="590" fill="#DDE8F7" font-size="16">100%</text>
+  <text x="1010" y="590" fill="#DDE8F7" font-size="16">0.329 s</text>
+  <text x="1145" y="590" fill="#DDE8F7" font-size="16">5,981</text>
+  <text x="1275" y="590" fill="#DDE8F7" font-size="16">1,680</text>
+  <text x="1390" y="590" fill="#DDE8F7" font-size="16">914 KB</text>
+</g>
+
+<!-- bottom architecture implications -->
+<rect x="60" y="625" width="1480" height="285" rx="22" fill="#081D3F" stroke="#234A78" stroke-width="2"/>
+<text x="88" y="670" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="800">What the baseline changes — and what it confirms</text>
+
+<!-- retained pipeline diagram -->
+<g transform="translate(95 725)" font-family="Inter,system-ui,sans-serif">
+  <rect x="0" y="0" width="210" height="72" rx="16" fill="#06152F" stroke="#345A8E" stroke-width="2"/>
+  <text x="105" y="31" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="800">ps_trace-*</text>
+  <text x="105" y="53" text-anchor="middle" fill="#7EA6D3" font-size="12">authoritative raw data</text>
+
+  <path d="M225 36h70" stroke="url(#cyan)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M287 25l20 11-20 11z" fill="#00C2FF"/>
+
+  <rect x="310" y="0" width="250" height="72" rx="16" fill="#06152F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="435" y="31" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="800">edge observations</text>
+  <text x="435" y="53" text-anchor="middle" fill="#7EA6D3" font-size="12">48h retention</text>
+
+  <path d="M575 36h70" stroke="url(#cyan)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M637 25l20 11-20 11z" fill="#00C2FF"/>
+
+  <rect x="660" y="0" width="230" height="72" rx="16" fill="#06152F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="775" y="31" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="800">1-minute rollup</text>
+  <text x="775" y="53" text-anchor="middle" fill="#7EA6D3" font-size="12">7d retention</text>
+
+  <path d="M905 36h70" stroke="url(#cyan)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M967 25l20 11-20 11z" fill="#00C2FF"/>
+
+  <rect x="990" y="0" width="180" height="72" rx="16" fill="#06152F" stroke="#00C2FF" stroke-width="2"/>
+  <text x="1080" y="31" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="800">FastAPI v2</text>
+  <text x="1080" y="53" text-anchor="middle" fill="#7EA6D3" font-size="12">&lt; 0.5 s sampled</text>
+</g>
+
+<g font-family="Inter,system-ui,sans-serif">
+  <circle cx="110" cy="840" r="8" fill="#00D6E8"/>
+  <text x="132" y="847" fill="#DDE8F7" font-size="17" font-weight="700">Retain two-stage architecture</text>
+  <text x="132" y="870" fill="#7EA6D3" font-size="14">Measured storage is modest relative to filtering/debugging value.</text>
+
+  <circle cx="610" cy="840" r="8" fill="#00D6E8"/>
+  <text x="632" y="847" fill="#DDE8F7" font-size="17" font-weight="700">Keep 90% as overview default</text>
+  <text x="632" y="870" fill="#7EA6D3" font-size="14">1,831 vs 5,981 edges: ≈69% graph reduction while retaining 90.001% of observations.</text>
+
+  <circle cx="1190" cy="840" r="8" fill="#FF8A00"/>
+  <text x="1212" y="847" fill="#DDE8F7" font-size="17" font-weight="700">24-hour production test still pending</text>
+  <text x="1212" y="870" fill="#7EA6D3" font-size="14">Do not infer the need for 15m/1h tiers yet.</text>
+</g>
+
+<text x="66" y="948" fill="#6685AA" font-family="Inter,system-ui,sans-serif" font-size="13">Source: docs/TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md · Values are measured one-hour steady-state production results.</text>
+</svg>

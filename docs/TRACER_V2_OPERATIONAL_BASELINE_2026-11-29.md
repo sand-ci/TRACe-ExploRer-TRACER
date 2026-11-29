@@ -1,5 +1,7 @@
 # TRACER v2 one-hour production operational baseline
 
+![TRACER v2 production baseline](branding/tracer-v2-operational-baseline.svg)
+
 Date: 2026-11-29  
 Host: `umansb.aglt2.org`
 

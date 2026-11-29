@@ -281,3 +281,22 @@ From back to front:
 - `topology-visual-tokens.css` — renderer-independent semantic color/stroke tokens
 
 The canonical project palette remains in `brand-tokens.css`.
+
+
+## Measured one-hour production envelope
+
+The 2026-11-29 steady-state production baseline validates the current overview assumptions against continuously populated data:
+
+```text
+coverage   returned edges   returned nodes
+90%        1,831            1,113
+95%        2,677            1,311
+99%        4,390            1,530
+100%       5,981            1,680
+```
+
+For the one-hour production view, 90% coverage reduces the rendered edge set by approximately 69% while retaining 90.001% of observations. Keep 90% as the overview default.
+
+Renderer evaluation should therefore treat roughly 6,000 edges / 1,700 nodes as a measured one-hour full-graph reference point, not as the final 24-hour requirement. The fully populated 24-hour production benchmark remains pending and may expand the required performance envelope.
+
+Reference: `tracer-v2-operational-baseline.svg`.
