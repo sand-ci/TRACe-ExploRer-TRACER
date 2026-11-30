@@ -72,6 +72,7 @@ export default function DrilldownPanel({
   const [selectedTrace, setSelectedTrace] = useState<TraceSummary | null>(null);
   const [traceDetail, setTraceDetail] = useState<TraceDetailResponse | null>(null);
 
+  const [expanded, setExpanded] = useState(true);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [loadingTraces, setLoadingTraces] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -80,6 +81,7 @@ export default function DrilldownPanel({
 
   useEffect(() => {
     const generation = ++requestGeneration.current;
+    setExpanded(true);
     setRoutes([]);
     setRouteCursor(null);
     setSelectedRoute(null);
@@ -255,18 +257,31 @@ export default function DrilldownPanel({
             summaries are limited by the 48-hour observation retention window.
           </p>
         </div>
-        <button className="secondary-button" type="button" onClick={onClose}>
-          Close drill-down
-        </button>
+        <div className="drilldown-header-actions">
+          <button
+            className="secondary-button"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="topology-evidence-body"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? "Collapse evidence" : "Expand evidence"}
+          </button>
+          <button className="secondary-button" type="button" onClick={onClose}>
+            Close drill-down
+          </button>
+        </div>
       </header>
 
-      {error && (
-        <div className="drilldown-error" role="alert">
-          {error}
-        </div>
-      )}
+      {expanded && (
+        <div id="topology-evidence-body" className="drilldown-evidence-body">
+          {error && (
+            <div className="drilldown-error" role="alert">
+              {error}
+            </div>
+          )}
 
-      <div className="drilldown-columns">
+          <div className="drilldown-columns">
         <section className="drilldown-column" aria-label="Routes">
           <div className="drilldown-column-heading">
             <div>
@@ -422,7 +437,9 @@ export default function DrilldownPanel({
             </div>
           )}
         </section>
-      </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

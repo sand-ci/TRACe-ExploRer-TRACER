@@ -198,7 +198,7 @@ export default function ContextInspector({
           )}
           <p className="context-help">
             Route and trace evidence for this relationship is available in the
-            drill-down below the topology workspace.
+            evidence drawer directly below the topology graph.
           </p>
         </div>
       ) : focusedNode ? (

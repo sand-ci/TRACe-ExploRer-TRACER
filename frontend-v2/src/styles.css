@@ -1851,3 +1851,65 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Topology evidence drawer */
+.topology-center-stack {
+  min-width: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.topology-center-stack .topology-panel {
+  margin: 0;
+}
+
+.topology-center-stack .drilldown-panel {
+  margin-top: 0;
+  border-top-color: rgba(0, 194, 255, 0.68);
+}
+
+.drilldown-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.drilldown-evidence-body {
+  min-width: 0;
+}
+
+.topology-center-stack .drilldown-header {
+  padding: 0.9rem 1rem;
+}
+
+.topology-center-stack .drilldown-header h2 {
+  font-size: 1rem;
+}
+
+.topology-center-stack .drilldown-header p:last-child {
+  margin-top: 0.4rem;
+  font-size: 0.74rem;
+}
+
+.topology-center-stack .drilldown-columns {
+  min-height: 28rem;
+}
+
+.topology-center-stack .drilldown-list,
+.topology-center-stack .hop-list {
+  max-height: 24rem;
+}
+
+@media (max-width: 720px) {
+  .drilldown-header-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .drilldown-header-actions .secondary-button {
+    flex: 1 1 auto;
+  }
+}

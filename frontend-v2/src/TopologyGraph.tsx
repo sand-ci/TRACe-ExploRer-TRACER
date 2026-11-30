@@ -691,7 +691,7 @@ export default function TopologyGraph({
                   ? "Selected route highlighted from its representative trace using observed inter-AS transitions."
                   : "Selected route highlighted using its representative raw trace."
                 : selectedEdge
-                ? "Selected relationship highlighted; choose a route and trace below."
+                ? "Selected relationship highlighted; choose a route and trace in the evidence drawer."
                 : focusedNodeId
                   ? isAsn
                     ? "One-hop inter-AS neighborhood highlighted around the selected ASN."

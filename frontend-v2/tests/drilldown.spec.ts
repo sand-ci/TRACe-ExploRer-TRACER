@@ -365,6 +365,10 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
     panel.getByRole("heading", { name: /192\.0\.2\.1.*192\.0\.2\.2/ }),
   ).toBeVisible();
   await expect(panel.getByText("318 trace observations")).toBeVisible();
+  await panel.getByRole("button", { name: "Collapse evidence" }).click();
+  await expect(panel.getByRole("heading", { name: "Routes" })).toBeHidden();
+  await panel.getByRole("button", { name: "Expand evidence" }).click();
+  await expect(panel.getByRole("heading", { name: "Routes" })).toBeVisible();
 });
 
 

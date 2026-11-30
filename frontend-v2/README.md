@@ -62,7 +62,7 @@ The initial shell provides:
 - native dashed rendering for gap relationships;
 - an off-by-default gap overlay that requests `include_gaps=true` only when enabled;
 - a persistent context inspector for overview, node, relationship, route, and trace selection states;
-- edge selection that opens a bounded route/trace drill-down inspector;
+- edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph;
 - cursor-paginated route and trace lists;
 - authoritative raw trace detail with ordered TTL replies, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 
@@ -149,7 +149,7 @@ Use fixed absolute timestamps for reproducible evidence. The benchmark intention
 
 ## Route and trace drill-down
 
-Click a rendered topology edge to open the drill-down inspector below the graph.
+Click a rendered topology edge to open the evidence drawer directly below the graph. The drawer can be collapsed without clearing the selected relationship or route/trace overlay state.
 
 The frontend follows the v2 API contract in three bounded stages:
 
