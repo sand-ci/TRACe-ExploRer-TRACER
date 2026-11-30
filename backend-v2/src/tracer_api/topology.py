@@ -169,6 +169,8 @@ def query_asn_edges(
     start: str,
     end: str,
     ipv6: Optional[bool],
+    src: Optional[str] = None,
+    dest: Optional[str] = None,
     page_size: int = 1000,
 ) -> List[Dict[str, Any]]:
     """Aggregate observed inter-AS transitions from normalized edge observations.
@@ -186,6 +188,10 @@ def query_asn_edges(
     ]
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
+    if src:
+        filters.append({"term": {"src": src}})
+    if dest:
+        filters.append({"term": {"dest": dest}})
 
     after: Optional[Dict[str, Any]] = None
     edges: List[Dict[str, Any]] = []

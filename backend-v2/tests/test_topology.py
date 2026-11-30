@@ -56,6 +56,8 @@ class TopologyHelpersTests(unittest.TestCase):
             start="now-1h",
             end="now",
             ipv6=None,
+            src="192.0.2.10",
+            dest="192.0.2.99",
         )
 
         self.assertEqual(
@@ -74,6 +76,8 @@ class TopologyHelpersTests(unittest.TestCase):
         self.assertIn({"term": {"adjacency": "observed"}}, filters)
         self.assertIn({"exists": {"field": "from_asn"}}, filters)
         self.assertIn({"exists": {"field": "to_asn"}}, filters)
+        self.assertIn({"term": {"src": "192.0.2.10"}}, filters)
+        self.assertIn({"term": {"dest": "192.0.2.99"}}, filters)
 
 
 class ApiTests(unittest.TestCase):
@@ -269,7 +273,12 @@ class ApiTests(unittest.TestCase):
         ), patch("tracer_api.main.query_asn_edges", return_value=edges) as query:
             response = self.client.get(
                 "/api/v2/topology/asn",
-                params={"start": "now-1h", "coverage": 90},
+                params={
+                    "start": "now-1h",
+                    "coverage": 90,
+                    "src": "192.0.2.10",
+                    "dest": "192.0.2.99",
+                },
             )
 
         self.assertEqual(response.status_code, 200)
@@ -277,7 +286,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["resolution"], "asn_observations")
         self.assertEqual(body["summary"]["returned_nodes"], 2)
         self.assertEqual(body["source"]["retention"], "48h")
-        query.assert_called_once()
+        self.assertEqual(body["filters"]["src"], "192.0.2.10")
+        self.assertEqual(body["filters"]["dest"], "192.0.2.99")
+        self.assertEqual(query.call_args.kwargs["src"], "192.0.2.10")
+        self.assertEqual(query.call_args.kwargs["dest"], "192.0.2.99")
 
     def test_topology_rejects_invalid_coverage(self):
         response = self.client.get(

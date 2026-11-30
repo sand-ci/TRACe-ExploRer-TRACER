@@ -67,6 +67,8 @@ export default function App() {
   const [coverage, setCoverage] = useState(90);
   const [view, setView] = useState<TopologyView>("asn");
   const [family, setFamily] = useState<AddressFamily>("all");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [destinationFilter, setDestinationFilter] = useState("");
   const [includeGaps, setIncludeGaps] = useState(false);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
@@ -148,6 +150,8 @@ export default function App() {
         coverage,
         family,
         includeGaps: view === "router" ? includeGaps : false,
+        src: sourceFilter.trim() || undefined,
+        dest: destinationFilter.trim() || undefined,
       };
       const result =
         view === "asn" ? await fetchAsnTopology(query) : await fetchTopology(query);
@@ -288,6 +292,47 @@ export default function App() {
           <button type="submit" disabled={loading}>
             {loading ? "Loading topology..." : "Load topology"}
           </button>
+
+          <div className="path-context-controls">
+            <div className="path-context-heading">
+              <div>
+                <span className="metric-label">Optional path context</span>
+                <strong>Filter topology by traceroute source and destination</strong>
+              </div>
+              {(sourceFilter || destinationFilter) && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => {
+                    setSourceFilter("");
+                    setDestinationFilter("");
+                  }}
+                >
+                  Clear path filters
+                </button>
+              )}
+            </div>
+
+            <label>
+              Source IP
+              <input
+                value={sourceFilter}
+                placeholder="Any source"
+                onChange={(event) => setSourceFilter(event.target.value)}
+              />
+            </label>
+
+            <span className="path-context-arrow" aria-hidden="true">→</span>
+
+            <label>
+              Destination IP
+              <input
+                value={destinationFilter}
+                placeholder="Any destination"
+                onChange={(event) => setDestinationFilter(event.target.value)}
+              />
+            </label>
+          </div>
         </form>
       </section>
 
@@ -329,6 +374,20 @@ export default function App() {
               <strong>{data.summary.returned_observations.toLocaleString()}</strong>
             </article>
           </section>
+
+          {(data.filters.src || data.filters.dest) && (
+            <section className="path-context-banner" aria-label="Active path context">
+              <span className="metric-label">Active path context</span>
+              <strong>
+                {data.filters.src || "Any source"}{" "}
+                <span aria-hidden="true">→</span>{" "}
+                {data.filters.dest || "Any destination"}
+              </strong>
+              <span>
+                Topology and route drill-down are constrained to traceroutes matching this context.
+              </span>
+            </section>
+          )}
 
           <section className="topology-workspace" aria-label="Topology exploration workspace">
             <aside className="panel exploration-panel">
@@ -457,6 +516,8 @@ export default function App() {
               edge={selectedEdge}
               start={data.window.start}
               end={data.window.end}
+              sourceFilter={data.filters.src ?? undefined}
+              destinationFilter={data.filters.dest ?? undefined}
               onTraceDetailChange={
                 view === "router" ? setActiveTraceDetail : undefined
               }

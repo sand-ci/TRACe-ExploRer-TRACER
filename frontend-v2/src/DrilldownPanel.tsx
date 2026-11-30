@@ -12,6 +12,8 @@ interface DrilldownPanelProps {
   edge: SelectedTopologyEdge;
   start: string;
   end: string;
+  sourceFilter?: string;
+  destinationFilter?: string;
   onTraceDetailChange?: (detail: TraceDetailResponse | null) => void;
   onClose: () => void;
 }
@@ -54,6 +56,8 @@ export default function DrilldownPanel({
   edge,
   start,
   end,
+  sourceFilter,
+  destinationFilter,
   onTraceDetailChange,
   onClose,
 }: DrilldownPanelProps) {
@@ -89,6 +93,8 @@ export default function DrilldownPanel({
       start,
       end,
       ...routeRelationshipQuery(edge),
+      src: sourceFilter || undefined,
+      dest: destinationFilter || undefined,
       limit: 25,
     })
       .then((response) => {
@@ -103,7 +109,15 @@ export default function DrilldownPanel({
       .finally(() => {
         if (requestGeneration.current === generation) setLoadingRoutes(false);
       });
-  }, [edge.source, edge.target, edge.adjacency, start, end]);
+  }, [
+    edge.source,
+    edge.target,
+    edge.adjacency,
+    start,
+    end,
+    sourceFilter,
+    destinationFilter,
+  ]);
 
   async function loadMoreRoutes() {
     if (!routeCursor || loadingRoutes) return;
@@ -115,6 +129,8 @@ export default function DrilldownPanel({
         start,
         end,
         ...routeRelationshipQuery(edge),
+        src: sourceFilter || undefined,
+        dest: destinationFilter || undefined,
         cursor: routeCursor,
         limit: 25,
       });

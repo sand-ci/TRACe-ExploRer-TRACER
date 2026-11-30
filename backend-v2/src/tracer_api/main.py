@@ -136,6 +136,8 @@ def topology_asn(
     end: str = Query("now"),
     coverage: int = Query(90, ge=1, le=100),
     ipv6: Optional[bool] = Query(None),
+    src: Optional[str] = Query(None),
+    dest: Optional[str] = Query(None),
 ):
     try:
         all_edges = query_asn_edges(
@@ -144,6 +146,8 @@ def topology_asn(
             start=start,
             end=end,
             ipv6=ipv6,
+            src=src,
+            dest=dest,
         )
     except NotFoundError as exc:
         raise HTTPException(
@@ -163,8 +167,8 @@ def topology_asn(
         "coverage_actual": actual,
         "filters": {
             "ipv6": ipv6,
-            "src": None,
-            "dest": None,
+            "src": src,
+            "dest": dest,
             "include_gaps": False,
         },
         "summary": {
