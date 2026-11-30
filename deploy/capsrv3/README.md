@@ -1,6 +1,6 @@
 # TRACER v2 production deployment on capsrv3.aglt2.org
 
-`capsrv3.aglt2.org` is the canonical TRACER v2 **DevOps and runtime platform**. UChicago
+`capsrv3.aglt2.org` is the canonical TRACER v2 **DevOps and runtime host**. The canonical public service URL is `https://tracer.aglt2.org/`. UChicago
 Elasticsearch remains the authoritative/derived data service and the
 Elasticsearch transform remains in-cluster.
 
@@ -161,13 +161,14 @@ TRACER_FRONTEND_DIST=/opt/tracer/TRACe-ExploRer-TRACER/frontend-v2/dist
 ```
 
 The example nginx configuration is in `deploy/capsrv3/nginx/tracer.conf`.
-Obtain/install the AGLT2-approved certificate first, adjust certificate paths
+The public service name is `tracer.aglt2.org`; `capsrv3.aglt2.org` is the machine name and should redirect to the canonical service URL.
+Obtain/install the AGLT2-approved certificate covering both names first, adjust certificate paths
 if needed, then enable the configuration and validate with:
 
 ```bash
 nginx -t
 systemctl reload nginx
-curl -fsS https://capsrv3.aglt2.org/api/v2/status | python3 -m json.tool
+curl -fsS https://tracer.aglt2.org/api/v2/status | python3 -m json.tool
 ```
 
 FastAPI remains bound to loopback; only nginx should be externally reachable.
@@ -235,6 +236,8 @@ systemctl list-timers tracer-health-check.timer
 
 Connect the command/exit status to AGLT2 CheckMK after verifying the local
 health result. Exit status is 0 healthy, 1 warning, 2 critical.
+
+Current production note: the CheckMK local check is managed by AGLT2 Ansible/SVN r1832 and is discovered on the OMD site. Public TCP/80 and TCP/443 nftables access is managed by AGLT2 Ansible/SVN r1831.
 
 ## 10. Cutover acceptance
 
