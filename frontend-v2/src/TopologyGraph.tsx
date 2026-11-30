@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
