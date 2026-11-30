@@ -1162,3 +1162,83 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+
+/* Source/destination workspace context */
+.path-context-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 1fr) auto minmax(15rem, 1fr);
+  gap: 0.75rem;
+  align-items: end;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--tracer-border);
+}
+
+.path-context-heading {
+  min-width: 0;
+  display: grid;
+  gap: 0.28rem;
+  align-self: center;
+}
+
+.path-context-heading strong {
+  color: var(--tracer-text);
+  font-size: 0.82rem;
+}
+
+.path-context-heading .secondary-button {
+  margin-top: 0.35rem;
+  justify-self: start;
+}
+
+.path-context-arrow {
+  align-self: center;
+  padding-bottom: 0.8rem;
+  color: var(--tracer-cyan-bright);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.path-context-banner {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: center;
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(0, 194, 255, 0.45);
+  border-radius: 0.8rem;
+  background: rgba(0, 194, 255, 0.06);
+  color: var(--tracer-text-muted);
+  font-size: 0.76rem;
+}
+
+.path-context-banner strong {
+  color: var(--tracer-cyan-bright);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 1080px) {
+  .path-context-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .path-context-heading {
+    grid-column: 1 / -1;
+  }
+
+  .path-context-arrow {
+    display: none;
+  }
+
+  .path-context-banner {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .path-context-controls {
+    grid-template-columns: 1fr;
+  }
+}
