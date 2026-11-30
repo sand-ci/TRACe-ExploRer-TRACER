@@ -1,0 +1,243 @@
+# TRACER v2 production deployment on capsrv3.aglt2.org
+
+`capsrv3.aglt2.org` is the canonical TRACER v2 application host. UChicago
+Elasticsearch remains the authoritative/derived data service and the
+Elasticsearch transform remains in-cluster.
+
+This runbook deliberately separates **application/WAN validation** from the
+**edge-worker cutover**. Do not run edge workers concurrently on `umansb` and
+`capsrv3`.
+
+## 1. Host layout
+
+Production checkout:
+
+```text
+/opt/tracer/TRACe-ExploRer-TRACER
+```
+
+Runtime identities and state:
+
+```text
+service account: tracer
+API bind:        127.0.0.1:8000
+API env:         /etc/tracer/api.env
+worker env:      /etc/tracer/edge-worker.env
+worker state:    /var/lib/tracer/tracer-edge-worker.json
+```
+
+Create the service account and checkout:
+
+```bash
+useradd --system --create-home --home-dir /opt/tracer --shell /sbin/nologin tracer
+install -d -o tracer -g tracer -m 0755 /opt/tracer
+
+sudo -u tracer git clone https://github.com/sand-ci/TRACe-ExploRer-TRACER.git \
+  /opt/tracer/TRACe-ExploRer-TRACER
+```
+
+## 2. Build backend, analyzer, and frontend
+
+```bash
+cd /opt/tracer/TRACe-ExploRer-TRACER
+
+sudo -u tracer python3 -m venv backend-v2/.venv
+sudo -u tracer backend-v2/.venv/bin/python -m pip install -U pip
+sudo -u tracer backend-v2/.venv/bin/python -m pip install -e backend-v2
+
+sudo -u tracer python3 -m venv topology-analyzer/.venv
+sudo -u tracer topology-analyzer/.venv/bin/python -m pip install -U pip
+sudo -u tracer topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
+
+cd frontend-v2
+sudo -u tracer npm install
+sudo -u tracer npm run build
+```
+
+Node.js must satisfy the frontend requirement in `frontend-v2/package.json`.
+
+## 3. Install environment files
+
+```bash
+install -d -m 0750 /etc/tracer
+install -m 0600 deploy/capsrv3/api.env.example /etc/tracer/api.env
+install -m 0600 deploy/capsrv3/edge-worker.env.example /etc/tracer/edge-worker.env
+```
+
+Edit both files and add the production Elasticsearch credentials/API keys.
+Do not commit credentials.
+
+The API defaults are intentionally:
+
+```text
+TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE=10000
+TRACER_ASN_COMPOSITE_PAGE_SIZE=1000
+```
+
+## 4. Install API only first
+
+Install the production units:
+
+```bash
+install -m 0644 deploy/capsrv3/systemd/tracer-api.service /etc/systemd/system/
+install -m 0644 deploy/capsrv3/systemd/tracer-edge-worker.service /etc/systemd/system/
+install -m 0644 deploy/capsrv3/systemd/tracer-edge-worker.timer /etc/systemd/system/
+install -m 0644 deploy/capsrv3/systemd/tracer-health-check.service /etc/systemd/system/
+install -m 0644 deploy/capsrv3/systemd/tracer-health-check.timer /etc/systemd/system/
+
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/tracer-api.service
+systemd-analyze verify /etc/systemd/system/tracer-edge-worker.service
+systemd-analyze verify /etc/systemd/system/tracer-edge-worker.timer
+systemd-analyze verify /etc/systemd/system/tracer-health-check.service
+systemd-analyze verify /etc/systemd/system/tracer-health-check.timer
+```
+
+Start **only the API** at this stage:
+
+```bash
+systemctl enable --now tracer-api.service
+systemctl status tracer-api.service --no-pager
+curl -fsS http://127.0.0.1:8000/api/v2/status | python3 -m json.tool
+```
+
+Do not enable `tracer-edge-worker.timer` yet.
+
+## 5. WAN-path benchmark before worker cutover
+
+Use the same fixed window used on `umansb`:
+
+```bash
+cd /opt/tracer/TRACe-ExploRer-TRACER/backend-v2
+source .venv/bin/activate
+
+export BENCHMARK_END=2026-11-30T18:59:00Z
+
+python -m tracer_api.composite_benchmark \
+  --base-url http://127.0.0.1:8000 \
+  --end "$BENCHMARK_END" \
+  --window 24h \
+  --page-sizes 1000,2000,5000,10000 \
+  --rounds 3 \
+  --output /tmp/tracer-composite-page-benchmark-capsrv3.json
+```
+
+Also verify the automatic defaults:
+
+```bash
+curl -fsS \
+  'http://127.0.0.1:8000/api/v2/topology?start=2026-11-30T18:59:00Z||-24h&end=2026-11-30T18:59:00Z&coverage=90' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["diagnostics"])'
+
+curl -fsS \
+  'http://127.0.0.1:8000/api/v2/topology?start=2026-11-30T18:59:00Z||-24h&end=2026-11-30T18:59:00Z&coverage=90&include_gaps=true' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["diagnostics"])'
+
+curl -fsS \
+  'http://127.0.0.1:8000/api/v2/topology/asn?start=2026-11-30T18:59:00Z||-24h&end=2026-11-30T18:59:00Z&coverage=90' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["diagnostics"])'
+```
+
+Expected page sizes are 10000, 10000, and 1000 respectively.
+
+Compare `capsrv3` with the established `umansb` baseline before continuing.
+
+## 6. Frontend and reverse proxy
+
+The API serves the built frontend from:
+
+```text
+TRACER_FRONTEND_DIST=/opt/tracer/TRACe-ExploRer-TRACER/frontend-v2/dist
+```
+
+The example nginx configuration is in `deploy/capsrv3/nginx/tracer.conf`.
+Obtain/install the AGLT2-approved certificate first, adjust certificate paths
+if needed, then enable the configuration and validate with:
+
+```bash
+nginx -t
+systemctl reload nginx
+curl -fsS https://capsrv3.aglt2.org/api/v2/status | python3 -m json.tool
+```
+
+FastAPI remains bound to loopback; only nginx should be externally reachable.
+
+## 7. Controlled edge-worker handoff
+
+Only after API/frontend/WAN validation succeeds:
+
+On `umansb`:
+
+```bash
+systemctl disable --now tracer-edge-worker.timer
+systemctl is-active tracer-edge-worker.service
+cat /var/lib/tracer/tracer-edge-worker.json
+```
+
+Wait for any active one-shot worker invocation to finish. Confirm
+`in_progress` is null. Then securely copy the exact state file to
+`capsrv3` without editing the watermark:
+
+```bash
+scp /var/lib/tracer/tracer-edge-worker.json \
+  root@capsrv3.aglt2.org:/tmp/tracer-edge-worker.json
+```
+
+On `capsrv3`:
+
+```bash
+install -d -o tracer -g tracer -m 0750 /var/lib/tracer
+install -o tracer -g tracer -m 0600 /tmp/tracer-edge-worker.json \
+  /var/lib/tracer/tracer-edge-worker.json
+
+cat /var/lib/tracer/tracer-edge-worker.json
+systemctl start tracer-edge-worker.service
+systemctl status tracer-edge-worker.service --no-pager
+journalctl -u tracer-edge-worker.service -n 100 --no-pager
+cat /var/lib/tracer/tracer-edge-worker.json
+```
+
+Confirm the watermark advanced and `in_progress` is null. Then:
+
+```bash
+systemctl enable --now tracer-edge-worker.timer
+systemctl list-timers tracer-edge-worker.timer
+```
+
+Do not re-enable the `umansb` worker after this point unless performing a
+deliberate rollback with a reconciled checkpoint.
+
+## 8. Health monitoring
+
+Validate locally:
+
+```bash
+systemctl start tracer-health-check.service
+systemctl status tracer-health-check.service --no-pager
+journalctl -u tracer-health-check.service -n 100 --no-pager
+```
+
+Then enable the five-minute timer:
+
+```bash
+systemctl enable --now tracer-health-check.timer
+systemctl list-timers tracer-health-check.timer
+```
+
+Connect the command/exit status to AGLT2 CheckMK after verifying the local
+health result. Exit status is 0 healthy, 1 warning, 2 critical.
+
+## 9. Cutover acceptance
+
+Do not retire `umansb` until all are true:
+
+- router, ASN, and gap topology return the same fixed-window topology shape;
+- measured `capsrv3 -> UChicago Elasticsearch` latency is acceptable;
+- API/frontend restart behavior is clean;
+- worker watermark and transform remain caught up;
+- temporary Elasticsearch/network interruption recovers without checkpoint corruption;
+- TLS/public proxy is healthy while port 8000 remains loopback-only;
+- health checks are visible in AGLT2 monitoring.
+
+After successful cutover, leave the `umansb` worker disabled and remove the
+validation deployment after the agreed soak period.
