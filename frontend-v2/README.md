@@ -60,11 +60,12 @@ The initial shell provides:
 - logarithmically clamped edge widths;
 - native dashed rendering for gap relationships;
 - an off-by-default gap overlay that requests `include_gaps=true` only when enabled;
+- a persistent context inspector for overview, node, relationship, route, and trace selection states;
 - edge selection that opens a bounded route/trace drill-down inspector;
 - cursor-paginated route and trace lists;
 - authoritative raw trace detail with ordered TTL replies, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 
-ASN grouping and selected-route overlay rendering remain future work.
+ASN overview/grouping, holder-name enrichment, and selected-route/trace overlay rendering are implemented. Future work may add richer site-aware grouping and navigation.
 
 ## Visual identity
 
