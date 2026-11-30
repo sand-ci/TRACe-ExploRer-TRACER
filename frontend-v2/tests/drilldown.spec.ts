@@ -279,8 +279,8 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
         coverage_actual: 100,
         filters: {
           ipv6: null,
-          src: null,
-          dest: null,
+          src: "192.0.2.10",
+          dest: "192.0.2.99",
           include_gaps: false,
         },
         summary: {
@@ -574,9 +574,11 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
 
 
 test("ASN overview drills into routes using ASN transition filters", async ({ page }) => {
+  let topologyRequestUrl = "";
   let routeRequestUrl = "";
 
   await page.route("**/api/v2/topology/asn?**", async (route) => {
+    topologyRequestUrl = route.request().url();
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
@@ -637,8 +639,8 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
           from_ip: null,
           to_ip: null,
           adjacency: "observed",
-          src: null,
-          dest: null,
+          src: "192.0.2.10",
+          dest: "192.0.2.99",
           ipv6: null,
           route_id: null,
           from_asn: 64500,
@@ -668,7 +670,19 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   await expect(
     page.getByText("Observed inter-AS transition", { exact: true }),
   ).toBeVisible();
+  await page.getByLabel("Source IP").fill("192.0.2.10");
+  await page.getByLabel("Destination IP").fill("192.0.2.99");
   await page.getByRole("button", { name: /load topology/i }).click();
+
+  const topologyUrl = new URL(topologyRequestUrl);
+  expect(topologyUrl.searchParams.get("src")).toBe("192.0.2.10");
+  expect(topologyUrl.searchParams.get("dest")).toBe("192.0.2.99");
+  await expect(page.getByLabel("Active path context")).toContainText(
+    "192.0.2.10",
+  );
+  await expect(page.getByLabel("Active path context")).toContainText(
+    "192.0.2.99",
+  );
 
   await expect(page.getByLabel("Search ASN")).toBeVisible();
   await expect(
@@ -705,5 +719,7 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   expect(url.searchParams.get("from_asn")).toBe("64500");
   expect(url.searchParams.get("to_asn")).toBe("64501");
   expect(url.searchParams.get("adjacency")).toBe("observed");
+  expect(url.searchParams.get("src")).toBe("192.0.2.10");
+  expect(url.searchParams.get("dest")).toBe("192.0.2.99");
   expect(url.searchParams.get("from_ip")).toBeNull();
 });
