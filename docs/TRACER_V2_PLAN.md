@@ -1199,9 +1199,10 @@ Completed:
 
 Remaining:
 
-- provision the TRACER v2 checkout and managed services on `capsrv3.aglt2.org`
-- build and enable the frontend on `capsrv3.aglt2.org` and complete real browser drill-down validation
-- add TLS/reverse proxy configuration for the public service on `capsrv3.aglt2.org`
+- deploy from the checked-in `deploy/capsrv3/` runbook and production unit templates
+- complete the API/frontend WAN-path validation on `capsrv3.aglt2.org` before moving the worker
+- perform the controlled worker checkpoint handoff from `umansb` to `capsrv3` with no overlapping workers
+- install the AGLT2-approved TLS certificate and enable the checked-in nginx reverse-proxy configuration
 - connect `tracer-health-check` to AGLT2 CheckMK
 - replace development credentials with separate least-privilege `tracer-worker`, transform-owner, and read-only `tracer-api` identities
 - benchmark the remote Elasticsearch path from `capsrv3.aglt2.org`: 24h router-rollup, ASN-observation, gap-observation, worker throughput, transform lag, and behavior across temporary ES/network interruptions
