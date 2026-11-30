@@ -63,6 +63,11 @@ test("live production ASN overview drill-down", async ({ page }) => {
       response.url().includes("/api/v2/topology/asn") &&
       response.request().method() === "GET",
   );
+  const labelsResponsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v2/asn/labels?") &&
+      response.request().method() === "GET",
+  );
   const routeResponsePromise = page.waitForResponse(
     (response) =>
       response.url().includes("/api/v2/routes") &&
@@ -79,7 +84,48 @@ test("live production ASN overview drill-down", async ({ page }) => {
   await expect(graphPanel).toHaveAttribute("data-renderer-ready", "true");
 
   await expect(page.getByLabel("Search ASN")).toBeVisible();
-  await expect(page.getByText("Top ASNs")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Top ASNs", exact: true }),
+  ).toBeVisible();
+
+  const labelsResponse = await labelsResponsePromise;
+  expect(
+    labelsResponse.ok(),
+    `ASN label API returned ${labelsResponse.status()}`,
+  ).toBeTruthy();
+
+  const labelsPayload = (await labelsResponse.json()) as {
+    source: {
+      name: string;
+      endpoint: string;
+      semantics: string;
+      cache_ttl_seconds: number;
+    };
+    labels: Array<{ asn: number; holder: string | null }>;
+  };
+  const resolvedLabels = labelsPayload.labels.filter(
+    (label): label is { asn: number; holder: string } =>
+      typeof label.holder === "string" && label.holder.length > 0,
+  );
+  expect(
+    resolvedLabels.length,
+    "RIPEstat enrichment returned no holder names",
+  ).toBeGreaterThan(0);
+
+  const sampleLabel = resolvedLabels[0];
+  const sampleAsn = `AS${sampleLabel.asn}`;
+  const sampleItem = page
+    .locator('.exploration-section[aria-label="ASN choices"] .exploration-item')
+    .filter({ hasText: sampleAsn });
+  await expect(sampleItem).toContainText(sampleLabel.holder);
+
+  await page.getByLabel("Search ASN").fill(sampleLabel.holder);
+  await expect(sampleItem).toBeVisible();
+  await page.getByLabel("Search ASN").fill("");
+
+  await expect
+    .poll(async () => Number(await graphPanel.getAttribute("data-asn-label-count")))
+    .toBeGreaterThan(0);
 
   const renderedNodes = Number(await graphPanel.getAttribute("data-renderer-nodes"));
   const renderedEdges = Number(await graphPanel.getAttribute("data-renderer-edges"));
@@ -168,6 +214,21 @@ test("live production ASN overview drill-down", async ({ page }) => {
       edges: renderedEdges,
       rendererReady: await graphPanel.getAttribute("data-renderer-ready"),
     },
+    asnLabels: {
+      status: labelsResponse.status(),
+      url: labelsResponse.url(),
+      source: labelsPayload.source,
+      requested: labelsPayload.labels.length,
+      resolved: resolvedLabels.length,
+      graphLabelCount: Number(
+        await graphPanel.getAttribute("data-asn-label-count"),
+      ),
+      sample: {
+        asn: sampleAsn,
+        holder: sampleLabel.holder,
+      },
+      holderSearchVerified: true,
+    },
     drilldown: {
       selectedTransition,
       routeStatus: routeResponse.status(),
@@ -204,6 +265,10 @@ test("live production ASN overview drill-down", async ({ page }) => {
     "",
     `- ASN topology status: ${asnResponse.status()}`,
     `- Rendered ASN topology: ${renderedNodes.toLocaleString()} nodes / ${renderedEdges.toLocaleString()} edges`,
+    `- ASN label status: ${labelsResponse.status()}`,
+    `- ASN holder labels resolved: ${resolvedLabels.length} / ${labelsPayload.labels.length}`,
+    `- Sample ASN label: ${sampleAsn} · ${sampleLabel.holder}`,
+    "- Holder-name search: verified",
     `- Selected transition: ${selectedTransition}`,
     `- Route status: ${routeResponse.status()}`,
     `- Routes loaded: ${evidence.drilldown.routeCountLoaded}`,
@@ -217,7 +282,7 @@ test("live production ASN overview drill-down", async ({ page }) => {
     "- Raw source authoritative indicator: visible",
     `- Console errors: ${consoleErrors.length}`,
     "",
-    "This is live browser correctness evidence for ASN overview and drill-down against the deployed same-origin frontend/API path.",
+    "This is live browser correctness evidence for ASN overview, cached RIPEstat holder enrichment, holder-name search, and drill-down against the deployed same-origin frontend/API path.",
     "",
   ].join("\n");
 
