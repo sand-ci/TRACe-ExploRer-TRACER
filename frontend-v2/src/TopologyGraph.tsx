@@ -749,10 +749,28 @@ export default function TopologyGraph({
         </div>
       </div>
 
-      <div className="topology-status">
-        <span>{data.coverage_actual.toFixed(3)}% actual coverage</span>
-        <span>{data.resolution}</span>
+      <div className="topology-status" aria-label="Topology summary">
         <span>
+          <strong>Coverage</strong> {data.coverage_actual.toFixed(3)}%
+        </span>
+        <span>
+          <strong>Resolution</strong> {data.resolution}
+        </span>
+        <span>
+          <strong>{isAsn ? "Inter-AS edges" : "Edges"}</strong>{" "}
+          {data.summary.returned_edges.toLocaleString()} /{" "}
+          {data.summary.total_edges.toLocaleString()}
+        </span>
+        <span>
+          <strong>{isAsn ? "ASNs" : "Nodes"}</strong>{" "}
+          {data.summary.returned_nodes.toLocaleString()}
+        </span>
+        <span>
+          <strong>Observations</strong>{" "}
+          {data.summary.returned_observations.toLocaleString()}
+        </span>
+        <span>
+          <strong>Semantics</strong>{" "}
           {isAsn
             ? "observed inter-AS only"
             : data.filters.include_gaps
