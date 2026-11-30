@@ -1186,7 +1186,7 @@ Remaining:
 
 ### Milestone E: production migration
 
-Production target decision (2026-11-30): `capsrv3.aglt2.org` is the canonical TRACER v2 application host. The previous `umansb` deployment remains validation evidence only and should not become the long-term public architecture. UChicago Elasticsearch remains remote; its transform continues to execute in Elasticsearch.
+Production/DevOps target decision (2026-11-30): `capsrv3.aglt2.org` is the canonical TRACER v2 DevOps and runtime platform. GitHub is the source of truth; builds, tests, deployments, application runtime, edge-worker runtime, monitoring, and future production validation execute from `capsrv3`. The previous `umansb` deployment is historical validation evidence only and is retired from TRACER v2 operations after the one-time checkpoint handoff. UChicago Elasticsearch remains remote; its transform continues to execute in Elasticsearch.
 
 Completed:
 
@@ -1199,7 +1199,7 @@ Completed:
 
 Remaining:
 
-- deploy from the checked-in `deploy/capsrv3/` runbook and production unit templates
+- establish the checked-in `deploy/capsrv3/` workflow as the canonical DevOps/deployment path
 - complete the API/frontend WAN-path validation on `capsrv3.aglt2.org` before moving the worker
 - perform the controlled worker checkpoint handoff from `umansb` to `capsrv3` with no overlapping workers
 - install the AGLT2-approved TLS certificate and enable the checked-in nginx reverse-proxy configuration
@@ -1208,7 +1208,7 @@ Remaining:
 - benchmark the remote Elasticsearch path from `capsrv3.aglt2.org`: 24h router-rollup, ASN-observation, gap-observation, worker throughput, transform lag, and behavior across temporary ES/network interruptions
 - compare v1/v2 results on representative user workflows
 - cut over only after correctness, lag, latency, restart, and monitoring checks pass
-- retire the `umansb` validation deployment after cutover
+- disable all TRACER v2 services on `umansb` and remove its validation deployment immediately after the checkpoint cutover is validated
 - retire or retain v1 based on validation
 
 ## 20. Open questions
