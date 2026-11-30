@@ -1,8 +1,13 @@
 # TRACER v2 production deployment on capsrv3.aglt2.org
 
-`capsrv3.aglt2.org` is the canonical TRACER v2 application host. UChicago
+`capsrv3.aglt2.org` is the canonical TRACER v2 **DevOps and runtime platform**. UChicago
 Elasticsearch remains the authoritative/derived data service and the
 Elasticsearch transform remains in-cluster.
+
+All ongoing TRACER v2 build, test, deployment, runtime, monitoring, and
+operational validation work belongs on `capsrv3`. `umansb` is used only for the
+one-time worker-checkpoint transfer during migration and is then retired from
+TRACER v2 operations.
 
 This runbook deliberately separates **application/WAN validation** from the
 **edge-worker cutover**. Do not run edge workers concurrently on `umansb` and
@@ -36,7 +41,12 @@ sudo -u tracer git clone https://github.com/sand-ci/TRACe-ExploRer-TRACER.git \
   /opt/tracer/TRACe-ExploRer-TRACER
 ```
 
-## 2. Build backend, analyzer, and frontend
+## 2. Establish the DevOps checkout and build toolchain
+
+This checkout is the canonical operational checkout for TRACER v2 after migration.
+See `deploy/capsrv3/DEVOPS.md` for the normal branch/PR/deploy workflow.
+
+## 3. Build backend, analyzer, and frontend
 
 ```bash
 cd /opt/tracer/TRACe-ExploRer-TRACER
@@ -56,7 +66,7 @@ sudo -u tracer npm run build
 
 Node.js must satisfy the frontend requirement in `frontend-v2/package.json`.
 
-## 3. Install environment files
+## 4. Install environment files
 
 ```bash
 install -d -m 0750 /etc/tracer
@@ -74,7 +84,7 @@ TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE=10000
 TRACER_ASN_COMPOSITE_PAGE_SIZE=1000
 ```
 
-## 4. Install API only first
+## 5. Install API only first
 
 Install the production units:
 
@@ -103,7 +113,7 @@ curl -fsS http://127.0.0.1:8000/api/v2/status | python3 -m json.tool
 
 Do not enable `tracer-edge-worker.timer` yet.
 
-## 5. WAN-path benchmark before worker cutover
+## 6. WAN-path benchmark before worker cutover
 
 Use the same fixed window used on `umansb`:
 
@@ -140,9 +150,9 @@ curl -fsS \
 
 Expected page sizes are 10000, 10000, and 1000 respectively.
 
-Compare `capsrv3` with the established `umansb` baseline before continuing.
+Compare `capsrv3` with the established `umansb` baseline as historical evidence. `capsrv3` remains the target platform; if WAN performance is unacceptable, fix or tune the `capsrv3` deployment rather than reverting ongoing TRACER v2 operations to `umansb`.
 
-## 6. Frontend and reverse proxy
+## 7. Frontend and reverse proxy
 
 The API serves the built frontend from:
 
@@ -162,7 +172,7 @@ curl -fsS https://capsrv3.aglt2.org/api/v2/status | python3 -m json.tool
 
 FastAPI remains bound to loopback; only nginx should be externally reachable.
 
-## 7. Controlled edge-worker handoff
+## 8. Controlled edge-worker handoff
 
 Only after API/frontend/WAN validation succeeds:
 
@@ -204,10 +214,9 @@ systemctl enable --now tracer-edge-worker.timer
 systemctl list-timers tracer-edge-worker.timer
 ```
 
-Do not re-enable the `umansb` worker after this point unless performing a
-deliberate rollback with a reconciled checkpoint.
+Do not re-enable the `umansb` worker after this point. If the cutover exposes a problem, repair the `capsrv3` deployment and reconcile its checkpoint rather than restoring `umansb` as the operating platform.
 
-## 8. Health monitoring
+## 9. Health monitoring
 
 Validate locally:
 
@@ -227,7 +236,7 @@ systemctl list-timers tracer-health-check.timer
 Connect the command/exit status to AGLT2 CheckMK after verifying the local
 health result. Exit status is 0 healthy, 1 warning, 2 critical.
 
-## 9. Cutover acceptance
+## 10. Cutover acceptance
 
 Do not retire `umansb` until all are true:
 
@@ -239,5 +248,21 @@ Do not retire `umansb` until all are true:
 - TLS/public proxy is healthy while port 8000 remains loopback-only;
 - health checks are visible in AGLT2 monitoring.
 
-After successful cutover, leave the `umansb` worker disabled and remove the
-validation deployment after the agreed soak period.
+After successful cutover, disable all remaining TRACER v2 services/timers on `umansb` and remove its TRACER v2 validation deployment. Future builds, tests, deployments, benchmarks, runtime operations, and monitoring are performed from `capsrv3`.
+
+
+## 11. Normal post-cutover deployment workflow
+
+After the one-time migration is complete, deploy merged `master` only from
+`capsrv3`:
+
+```bash
+sudo bash /opt/tracer/TRACe-ExploRer-TRACER/deploy/capsrv3/bin/deploy-master.sh
+```
+
+The script fast-forwards from GitHub, runs backend and analyzer unit tests,
+builds the frontend, validates systemd units, restarts the API, and verifies
+the local status endpoint. It intentionally does not modify the worker
+checkpoint or timer.
+
+Do not use `umansb` for routine TRACER v2 deployment or validation.
