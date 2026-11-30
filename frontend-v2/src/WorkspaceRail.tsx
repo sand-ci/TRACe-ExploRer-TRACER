@@ -1,4 +1,4 @@
-import { FormEvent, useMemo } from "react";
+import { FormEvent, useMemo, useState } from "react";
 
 import type {
   AddressFamily,
@@ -100,6 +100,8 @@ export default function WorkspaceRail({
   onSelectRelationship,
   onClearExploration,
 }: WorkspaceRailProps) {
+  const [compactOpen, setCompactOpen] = useState(false);
+
   const rankedNodes = useMemo(
     () =>
       data
@@ -163,6 +165,24 @@ export default function WorkspaceRail({
       className="panel workspace-rail"
       aria-label="Query and topology exploration controls"
     >
+      <button
+        className="responsive-panel-toggle"
+        type="button"
+        aria-expanded={compactOpen}
+        aria-controls="workspace-rail-content"
+        onClick={() => setCompactOpen((current) => !current)}
+      >
+        <span>
+          <span className="metric-label">Filters & exploration</span>
+          <strong>{view === "asn" ? "ASN overview" : "Router topology"} · {start} → {end}</strong>
+        </span>
+        <span aria-hidden="true">{compactOpen ? "−" : "+"}</span>
+      </button>
+
+      <div
+        id="workspace-rail-content"
+        className={`responsive-panel-content ${compactOpen ? "compact-open" : ""}`}
+      >
       <form className="rail-controls" onSubmit={submit}>
         <div className="rail-section-heading">
           <div>
@@ -450,6 +470,7 @@ export default function WorkspaceRail({
           </>
         )}
       </section>
+      </div>
     </aside>
   );
 }
