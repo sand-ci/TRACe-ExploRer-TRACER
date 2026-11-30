@@ -227,6 +227,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["filters"]["ipv6"], True)
         self.assertEqual(rollup.call_args.kwargs["ipv6"], True)
 
+    def test_topology_uses_measured_default_page_size(self):
+        settings = Settings(
+            es_url="https://example.invalid:9200",
+            es_index_raw="ps_trace-*",
+            es_index_edges="tracer-edge-observations",
+            es_index_rollup="tracer-edges-1m",
+            topology_composite_page_size=10000,
+            asn_composite_page_size=1000,
+        )
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=settings
+        ), patch("tracer_api.main.query_rollup_edges", return_value=[]) as rollup:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={"start": "now-1h", "coverage": 90},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["composite_page_size"], 10000)
+        self.assertEqual(rollup.call_args.kwargs["page_size"], 10000)
+
     def test_topology_accepts_bounded_composite_page_override(self):
         with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
             "tracer_api.main.settings", return_value=self.settings
@@ -315,6 +336,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["filters"]["dest"], "192.0.2.99")
         self.assertEqual(query.call_args.kwargs["src"], "192.0.2.10")
         self.assertEqual(query.call_args.kwargs["dest"], "192.0.2.99")
+
+    def test_asn_topology_uses_measured_default_page_size(self):
+        settings = Settings(
+            es_url="https://example.invalid:9200",
+            es_index_raw="ps_trace-*",
+            es_index_edges="tracer-edge-observations",
+            es_index_rollup="tracer-edges-1m",
+            topology_composite_page_size=10000,
+            asn_composite_page_size=1000,
+        )
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=settings
+        ), patch("tracer_api.main.query_asn_edges", return_value=[]) as query:
+            response = self.client.get(
+                "/api/v2/topology/asn",
+                params={"start": "now-1h", "coverage": 90},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["composite_page_size"], 1000)
+        self.assertEqual(query.call_args.kwargs["page_size"], 1000)
 
     def test_asn_topology_accepts_composite_page_override(self):
         with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
