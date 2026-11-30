@@ -263,36 +263,6 @@ export default function App() {
 
       {data && (
         <>
-          <section className="metrics" aria-label="Topology summary">
-            <article className="metric">
-              <span>Resolution</span>
-              <strong>{data.resolution}</strong>
-            </article>
-            <article className="metric">
-              <span>Actual coverage</span>
-              <strong>{data.coverage_actual.toFixed(3)}%</strong>
-            </article>
-            <article className="metric">
-              <span>{view === "asn" ? "Inter-AS edges" : "Edges"}</span>
-              <strong>
-                {data.summary.returned_edges.toLocaleString()} /{" "}
-                {data.summary.total_edges.toLocaleString()}
-              </strong>
-            </article>
-            <article className="metric">
-              <span>{view === "asn" ? "ASNs" : "Nodes"}</span>
-              <strong>{data.summary.returned_nodes.toLocaleString()}</strong>
-            </article>
-            <article className="metric">
-              <span>
-                {view === "asn"
-                  ? "Inter-AS observations shown"
-                  : "Observations shown"}
-              </span>
-              <strong>{data.summary.returned_observations.toLocaleString()}</strong>
-            </article>
-          </section>
-
           {(data.filters.src || data.filters.dest) && (
             <section className="path-context-banner" aria-label="Active path context">
               <span className="metric-label">Active path context</span>
