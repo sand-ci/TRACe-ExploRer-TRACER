@@ -352,6 +352,7 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
   await page.getByLabel("Start").fill("2026-11-29T19:00:00Z");
   await page.getByLabel("End").fill("2026-11-29T20:00:00Z");
   await page.getByRole("button", { name: /load topology/i }).click();
+  await expect(page.getByRole("complementary", { name: "Selection inspector" })).toBeVisible();
 
   const panel = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
   await expect(panel).toBeVisible();
