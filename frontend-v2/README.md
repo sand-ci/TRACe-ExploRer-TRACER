@@ -208,7 +208,7 @@ This is correctness evidence only. Production validation against the managed TRA
 
 The managed FastAPI service can optionally serve a built `frontend-v2/dist` directory when `TRACER_FRONTEND_DIST` is configured in `/etc/tracer/api.env`.
 
-This provides a temporary production-validation path with the frontend and `/api/v2/*` on the same origin. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
+This provides a temporary deployment-validation path with the frontend and `/api/v2/*` on the same origin. The canonical production host is `capsrv3.aglt2.org`. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
 
 See `deploy/systemd/README.md` for the build, enablement, restart, and browser-validation procedure.
 
@@ -220,7 +220,7 @@ After the built frontend is enabled through the same-origin FastAPI mount, valid
 From a workstation, create an SSH tunnel to the managed localhost-only service:
 
 ```bash
-ssh -L 8000:127.0.0.1:8000 umansb
+ssh -L 8000:127.0.0.1:8000 capsrv3.aglt2.org
 ```
 
 Then, in a local checkout with Chromium installed for Playwright:

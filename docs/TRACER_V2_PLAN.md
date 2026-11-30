@@ -1,7 +1,7 @@
 # TRACER v2 Plan
 
 Status: active design and implementation plan  
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 This document is the authoritative high-level plan for TRACER v2. It records the architecture, data semantics, performance evidence, completed work, and remaining milestones. Component-specific operator instructions live in the linked documents.
 
@@ -180,40 +180,29 @@ The administrator also estimated approximately 3-5 GB/day for `tracer-edge-obser
 
 ## 4. Target architecture
 
+The canonical production application host is `capsrv3.aglt2.org`, keeping TRACER v2 under AGLT2 operational control. UChicago Elasticsearch remains the authoritative data service, and the Elasticsearch transform remains in-cluster. The TRACER worker, FastAPI service, frontend, persistent enrichment/cache layer, TLS termination, and AGLT2 monitoring run on `capsrv3.aglt2.org`.
+
 ```text
-UChicago Elasticsearch
-raw ps_trace-* traceroutes
-        |
-        | streaming edge extraction
-        v
-tracer-edge-observations
-short-retention normalized relationships
-        |
-        | continuous aggregation
-        v
-tracer-edges-1m
-one-minute observed-edge summaries
-        |
-        | future coarser rollups as needed
-        +--------------------+
-        |                    |
-        v                    v
-  tracer-edges-15m     tracer-edges-1h
-        \                    /
-         \                  /
-          +----------------+
-                  |
-                  v
-             FastAPI v2
-          /       |        \
-     topology    routes    traces
-          |
-          v
-      React/TS UI
-   ASN -> router -> route
+capsrv3.aglt2.org (AGLT2)
+  edge worker -----------------------------+
+  FastAPI v2 <--------------------------+  |
+  React/TypeScript UI                   |  |
+  enrichment/cache                     |  |
+  reverse proxy + TLS                  |  |
+  CheckMK / health checks              |  |
+                                       |  |
+                         WAN           |  |
+                                       |  |
+UChicago Elasticsearch                 |  |
+  raw ps_trace-* traceroutes ----------+--+
+  tracer-edge-observations  <-------------+
+  tracer-edges-1m
+  future historical summaries
+  ps_asns
+  Elasticsearch transform
 ```
 
-![TRACER v2 architecture](branding/tracer-v2-architecture.svg)
+The WAN boundary is intentional. Production acceptance must measure its consequences rather than assume them: fixed-window API latency, worker throughput and lag, transform health, restart behavior, and recovery from temporary Elasticsearch/network interruption.
 
 Implemented today:
 
@@ -234,11 +223,13 @@ Implemented today:
 Remaining:
 
 - representative fully populated 24-hour production topology benchmark
-- optional 15-minute/hourly summary layers only if that benchmark demonstrates a need
-- production browser validation of the real frontend against the managed API
-- dedicated production service identity/API key
-- notification delivery/integration for health-check failures
-- reverse proxy/TLS/public frontend deployment
+- optional coarser summary layers only if evidence demonstrates a need
+- deploy the production runtime on `capsrv3.aglt2.org`
+- production browser validation of the real frontend against the managed API on `capsrv3.aglt2.org`
+- split least-privilege production Elasticsearch identities
+- CheckMK integration on `capsrv3.aglt2.org`
+- reverse proxy/TLS/public frontend deployment on `capsrv3.aglt2.org`
+- fixed-window WAN-path benchmark from `capsrv3.aglt2.org` to UChicago Elasticsearch
 
 ### Architecture decision gate after storage validation
 
@@ -397,7 +388,6 @@ to_rtt_ms
 
 destination_reached
 ```
-
 Document IDs are deterministic and writes use the Elasticsearch `create` operation so repeated backfills are idempotent: existing documents become duplicate conflicts rather than silent replacements.
 
 Operator details: [Edge observation data stream](../topology-analyzer/EDGE_OBSERVATIONS.md)
@@ -598,7 +588,6 @@ The analyzer results show a remarkably stable relationship:
 99% coverage  ~4,508 edges
 full topology  7,188 edges
 ```
-
 Recommended UI defaults:
 
 ```text
@@ -797,7 +786,6 @@ A future deployment should consider separating:
 - read-only API credentials
 
 ## 15. Deployment model
-
 The v2 components are intentionally isolated from the legacy Django/React application so they can be validated independently.
 
 Target operational components:
@@ -1117,6 +1105,8 @@ Remaining:
 
 ### Milestone E: production migration
 
+Production target decision (2026-11-30): `capsrv3.aglt2.org` is the canonical TRACER v2 application host. The previous `umansb` deployment remains validation evidence only and should not become the long-term public architecture. UChicago Elasticsearch remains remote; its transform continues to execute in Elasticsearch.
+
 Completed:
 
 - managed continuous extractor worker/timer
@@ -1128,11 +1118,15 @@ Completed:
 
 Remaining:
 
-- build and enable the frontend on the production host and complete real browser drill-down validation
-- add TLS/reverse proxy configuration and choose the public frontend hostname
-- connect health-check failures to the selected notification/monitoring destination
-- replace development credentials with the selected least-privilege production service identity/API-key split
+- provision the TRACER v2 checkout and managed services on `capsrv3.aglt2.org`
+- build and enable the frontend on `capsrv3.aglt2.org` and complete real browser drill-down validation
+- add TLS/reverse proxy configuration for the public service on `capsrv3.aglt2.org`
+- connect `tracer-health-check` to AGLT2 CheckMK
+- replace development credentials with separate least-privilege `tracer-worker`, transform-owner, and read-only `tracer-api` identities
+- benchmark the remote Elasticsearch path from `capsrv3.aglt2.org`: 24h router-rollup, ASN-observation, gap-observation, worker throughput, transform lag, and behavior across temporary ES/network interruptions
 - compare v1/v2 results on representative user workflows
+- cut over only after correctness, lag, latency, restart, and monitoring checks pass
+- retire the `umansb` validation deployment after cutover
 - retire or retain v1 based on validation
 
 ## 20. Open questions
@@ -1144,7 +1138,7 @@ The following should be decided from measurements rather than assumption:
 3. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
 4. What is the best ASN topology representation when a traceroute contains TTL gaps?
 5. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-6. What service identity/API-key split provides the cleanest least-privilege production deployment?
+6. What exact Elasticsearch privileges should be assigned to the decided `tracer-worker`, transform-owner, and read-only `tracer-api` production identities?
 7. What late-arrival window is appropriate for continuously extracted traceroutes?
 
 ## 21. Design principles

@@ -1,8 +1,10 @@
 # TRACER edge worker systemd deployment
 
-These units run the one-shot `tracer-edge-worker` command as a managed timer on the current `umansb` deployment host.
+These units currently support the validation deployment and are the basis for the production deployment on `capsrv3.aglt2.org`.
 
-The checked-in unit intentionally uses the current deployment checkout:
+The canonical production application host is `capsrv3.aglt2.org`. The historical `umansb` deployment is a validation bridge and should be retired after the `capsrv3` cutover passes acceptance checks.
+
+The checked-in units currently use this checkout path; create the same path on `capsrv3.aglt2.org` or update all unit paths consistently before deployment:
 
 ```text
 /root/ansible/playbooks/TRACe-ExploRer-TRACER/topology-analyzer
@@ -198,7 +200,6 @@ The timer runs every five minutes. It records health in journald but deliberatel
 ## 8. Managed TRACER v2 API service
 
 The FastAPI process must be managed by systemd. A manually started Uvicorn process can remain bound to port 8000 after a repository update and continue serving stale application code even after `git pull` and `pip install -e .`.
-
 The managed unit uses:
 
 ```text
@@ -207,7 +208,7 @@ ExecStart=/root/ansible/playbooks/TRACe-ExploRer-TRACER/backend-v2/.venv/bin/uvi
 EnvironmentFile=/etc/tracer/api.env
 ```
 
-The local-only bind is intentional. External exposure should be handled separately by the planned reverse proxy/TLS layer.
+The local-only bind is intentional. On `capsrv3.aglt2.org`, external exposure should be handled by the production reverse proxy/TLS layer; port 8000 should remain loopback-only.
 
 ### Install the API environment file
 
@@ -398,13 +399,12 @@ curl -fsS http://127.0.0.1:8000/api/v2/status
 API routes are registered before the frontend catch-all mount, so `/api/v2/*` continues to resolve to FastAPI handlers.
 
 ### Browser validation without exposing a new public port
-
 The managed service remains intentionally bound to `127.0.0.1:8000`.
 
 From a workstation with SSH access to `umansb`:
 
 ```bash
-ssh -L 8000:127.0.0.1:8000 umansb
+ssh -L 8000:127.0.0.1:8000 capsrv3.aglt2.org
 ```
 
 Then open:
@@ -446,3 +446,18 @@ curl -fsS http://127.0.0.1:8000/api/v2/status >/dev/null
 ```
 
 This same-origin mode is a validation/deployment bridge. The longer-term production milestone still calls for an explicit reverse proxy/TLS configuration and a dedicated service identity.
+
+## 10. `capsrv3.aglt2.org` production acceptance
+
+Before public cutover, validate the same fixed time window repeatedly from `capsrv3.aglt2.org` so the WAN path to UChicago Elasticsearch is measured rather than assumed. At minimum verify:
+
+- managed worker ingestion throughput and watermark lag;
+- one-minute transform health/checkpoint lag in Elasticsearch;
+- 24-hour router-rollup topology latency;
+- ASN-observation and gap-observation topology latency;
+- frontend/API restart behavior;
+- temporary Elasticsearch/network interruption and recovery;
+- reverse-proxy TLS exposure while FastAPI remains loopback-only;
+- CheckMK consumption of `tracer-health-check` status and exit codes.
+
+Cut over only after these checks pass. Once `capsrv3.aglt2.org` is the active service, retire the `umansb` validation deployment to avoid two independently running application workers.
