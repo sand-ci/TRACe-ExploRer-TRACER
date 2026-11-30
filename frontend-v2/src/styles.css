@@ -1261,3 +1261,235 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* Compact analysis workspace */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.25rem;
+}
+
+.app-header .brand-lockup {
+  gap: 0.85rem;
+}
+
+.app-header .brand-mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.85rem;
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.2);
+}
+
+.app-header .eyebrow {
+  margin-bottom: 0.3rem;
+  font-size: 0.67rem;
+}
+
+.header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.8rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.7rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid rgba(0, 194, 255, 0.42);
+  border-radius: 999px;
+  color: var(--tracer-cyan-bright);
+  background: rgba(0, 194, 255, 0.07);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.app-header .semantic-key {
+  justify-content: flex-end;
+  font-size: 0.72rem;
+}
+
+.control-panel {
+  padding: 0.9rem;
+}
+
+.controls {
+  grid-template-columns:
+    minmax(10rem, 1.2fr)
+    minmax(10rem, 1.2fr)
+    minmax(12rem, 1.3fr)
+    repeat(3, minmax(8rem, 0.8fr))
+    minmax(11rem, 1fr)
+    auto;
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.controls > label,
+.quick-range-control {
+  min-width: 0;
+}
+
+.quick-range-control {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.control-label {
+  color: var(--tracer-text-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.quick-range-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-height: 2.85rem;
+  overflow: hidden;
+  border: 1px solid var(--tracer-border);
+  border-radius: 0.55rem;
+  background: rgba(7, 27, 66, 0.72);
+}
+
+.quick-range-button {
+  align-self: stretch;
+  min-width: 0;
+  padding: 0.55rem 0.4rem;
+  border: 0;
+  border-right: 1px solid var(--tracer-border);
+  border-radius: 0;
+  color: var(--tracer-text-muted);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.quick-range-button:last-child {
+  border-right: 0;
+}
+
+.quick-range-button:hover:not(:disabled) {
+  color: var(--tracer-text);
+  background: rgba(0, 194, 255, 0.08);
+  filter: none;
+}
+
+.quick-range-button.active {
+  color: var(--tracer-navy);
+  background: var(--tracer-cyan-bright);
+}
+
+.metrics {
+  gap: 0.7rem;
+  margin: 0.75rem 0;
+}
+
+.metric {
+  padding: 0.75rem 0.85rem;
+}
+
+.metric span {
+  margin-bottom: 0.3rem;
+  font-size: 0.69rem;
+}
+
+.metric strong {
+  font-size: 1rem;
+}
+
+.topology-workspace {
+  gap: 0.75rem;
+}
+
+.exploration-panel {
+  position: sticky;
+  top: 0.75rem;
+  max-height: calc(100vh - 1.5rem);
+  overflow: auto;
+}
+
+.topology-panel {
+  min-height: 46rem;
+}
+
+.topology-canvas-wrap {
+  min-height: 38rem;
+}
+
+@media (max-width: 1320px) {
+  .controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .path-context-controls {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .app-header .semantic-key {
+    justify-content: flex-start;
+  }
+
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exploration-panel {
+    position: static;
+    max-height: none;
+  }
+
+  .topology-panel {
+    min-height: 40rem;
+  }
+
+  .topology-canvas-wrap {
+    min-height: 32rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-header .brand-lockup {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .app-header .brand-mark {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-range-buttons {
+    min-height: 2.65rem;
+  }
+
+  .topology-panel {
+    min-height: 36rem;
+  }
+
+  .topology-canvas-wrap {
+    min-height: 28rem;
+  }
+}
