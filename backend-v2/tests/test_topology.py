@@ -291,6 +291,32 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(query.call_args.kwargs["src"], "192.0.2.10")
         self.assertEqual(query.call_args.kwargs["dest"], "192.0.2.99")
 
+    def test_asn_labels_returns_registered_holder_names(self):
+        with patch(
+            "tracer_api.main.lookup_asn_holders",
+            return_value={
+                64500: "Example Research Network",
+                64501: None,
+            },
+        ) as lookup:
+            response = self.client.get(
+                "/api/v2/asn/labels",
+                params=[("asn", 64500), ("asn", 64501)],
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["source"]["name"], "RIPEstat")
+        self.assertEqual(body["source"]["endpoint"], "as-overview")
+        self.assertEqual(
+            body["labels"],
+            [
+                {"asn": 64500, "holder": "Example Research Network"},
+                {"asn": 64501, "holder": None},
+            ],
+        )
+        lookup.assert_called_once_with([64500, 64501])
+
     def test_topology_rejects_invalid_coverage(self):
         response = self.client.get(
             "/api/v2/topology",

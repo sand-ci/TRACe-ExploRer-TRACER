@@ -106,6 +106,7 @@ interface TopologyGraphProps {
   selectedEdge?: SelectedTopologyEdge | null;
   routeDetail?: TraceDetailResponse | null;
   traceDetail?: TraceDetailResponse | null;
+  asnHolders?: Record<string, string>;
   onTelemetry?: (telemetry: RendererTelemetry) => void;
   onSelectNode?: (node: string | null) => void;
   onSelectEdge?: (edge: SelectedTopologyEdge | null) => void;
@@ -277,6 +278,7 @@ export default function TopologyGraph({
   selectedEdge = null,
   routeDetail = null,
   traceDetail = null,
+  asnHolders = {},
   onTelemetry,
   onSelectNode,
   onSelectEdge,
@@ -304,6 +306,24 @@ export default function TopologyGraph({
         : null,
     [data.nodes, focusedNodeId],
   );
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    const graph = graphRef.current;
+    if (!isAsn || !renderer || !graph) return;
+
+    graph.forEachNode((nodeId) => {
+      const holder = asnHolders[nodeId];
+      const shortHolder =
+        holder && holder.length > 28 ? `${holder.slice(0, 27)}…` : holder;
+      graph.setNodeAttribute(
+        nodeId,
+        "label",
+        shortHolder ? `${nodeId} · ${shortHolder}` : nodeId,
+      );
+    });
+    renderer.refresh({ skipIndexation: true });
+  }, [asnHolders, isAsn]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -659,6 +679,7 @@ export default function TopologyGraph({
       data-trace-overlay={traceDetail?.trace_id ?? ""}
       data-topology-mode={isAsn ? "asn" : "router"}
       data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
+      data-asn-label-count={isAsn ? Object.keys(asnHolders).length : 0}
       data-directed-edges={isAsn ? "true" : "false"}
     >
       <div className="topology-toolbar">

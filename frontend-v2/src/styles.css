@@ -1242,3 +1242,22 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ASN directory labels */
+.exploration-node-identity {
+  min-width: 0;
+  display: grid;
+  gap: 0.18rem;
+}
+
+.exploration-node-identity small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tracer-text-muted);
+  font-size: 0.66rem;
+  font-weight: 550;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

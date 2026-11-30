@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from elasticsearch import NotFoundError
 
+from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
 from .config import Settings
 from .elastic import build_client
 from .frontend_static import mount_frontend_from_env
@@ -188,6 +189,34 @@ def topology_asn(
         },
     }
 
+
+
+
+@app.get("/api/v2/asn/labels")
+def asn_labels(
+    asn: List[int] = Query(..., description="ASN numbers to resolve to registered holder names"),
+):
+    unique = list(dict.fromkeys(asn))
+    if not unique:
+        raise HTTPException(status_code=400, detail="At least one ASN is required")
+    if len(unique) > 100:
+        raise HTTPException(status_code=400, detail="At most 100 ASNs can be resolved per request")
+    if any(value < 1 or value > 4294967295 for value in unique):
+        raise HTTPException(status_code=400, detail="ASN values must be between 1 and 4294967295")
+
+    holders = lookup_asn_holders(unique)
+    return {
+        "source": {
+            "name": "RIPEstat",
+            "endpoint": "as-overview",
+            "semantics": "registered ASN holder name",
+            "cache_ttl_seconds": ASN_LABEL_CACHE_TTL_SECONDS,
+        },
+        "labels": [
+            {"asn": value, "holder": holders.get(value)}
+            for value in unique
+        ],
+    }
 
 @app.get("/api/v2/routes")
 def routes(

@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 
-import { fetchAsnTopology, fetchTopology } from "./api";
+import { fetchAsnLabels, fetchAsnTopology, fetchTopology } from "./api";
 import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
 import type {
@@ -74,6 +74,7 @@ export default function App() {
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
   const [nodeSearch, setNodeSearch] = useState("");
+  const [asnHolders, setAsnHolders] = useState<Record<string, string>>({});
   const [activeRouteDetail, setActiveRouteDetail] = useState<TraceDetailResponse | null>(null);
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,13 +113,18 @@ export default function App() {
     const query = nodeSearch.trim().toLowerCase();
     if (!query) return rankedNodes;
     return data.nodes
-      .filter((node) => node.id.toLowerCase().includes(query))
+      .filter(
+        (node) =>
+          node.id.toLowerCase().includes(query) ||
+          (view === "asn" &&
+            (asnHolders[node.id] ?? "").toLowerCase().includes(query)),
+      )
       .sort(
         (a, b) =>
           b.observations - a.observations || a.id.localeCompare(b.id),
       )
       .slice(0, 12);
-  }, [data, rankedNodes, nodeSearch]);
+  }, [data, rankedNodes, nodeSearch, view, asnHolders]);
 
   function clearExploration() {
     setFocusedNode(null);
@@ -160,6 +166,32 @@ export default function App() {
       const result =
         view === "asn" ? await fetchAsnTopology(query) : await fetchTopology(query);
       setData(result);
+      setAsnHolders({});
+
+      if (view === "asn") {
+        const asns = result.nodes
+          .map((node) =>
+            node.id.startsWith("AS")
+              ? Number.parseInt(node.id.slice(2), 10)
+              : Number.NaN,
+          )
+          .filter((value) => Number.isFinite(value) && value > 0);
+
+        if (asns.length > 0) {
+          void fetchAsnLabels(asns)
+            .then((response) => {
+              const holders = Object.fromEntries(
+                response.labels
+                  .filter((label) => Boolean(label.holder))
+                  .map((label) => [`AS${label.asn}`, label.holder as string]),
+              );
+              setAsnHolders(holders);
+            })
+            .catch(() => {
+              // ASN holder names are supplementary; topology remains usable without them.
+            });
+        }
+      }
 
       const edgeRank = validationEdgeRank();
       if (edgeRank !== null) {
@@ -451,7 +483,12 @@ export default function App() {
                       key={node.id}
                       onClick={() => focusNode(node.id)}
                     >
-                      <code>{node.id}</code>
+                      <span className="exploration-node-identity">
+                        <code>{node.id}</code>
+                        {view === "asn" && asnHolders[node.id] && (
+                          <small>{asnHolders[node.id]}</small>
+                        )}
+                      </span>
                       <strong>{node.observations.toLocaleString()}</strong>
                     </button>
                   ))}
@@ -503,6 +540,7 @@ export default function App() {
               selectedEdge={selectedEdge}
               routeDetail={activeRouteDetail}
               traceDetail={activeTraceDetail}
+              asnHolders={asnHolders}
               onSelectNode={(node) => {
                 setFocusedNode(node);
                 setSelectedEdge(null);
