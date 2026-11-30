@@ -46,10 +46,12 @@ npm run build
 The initial shell provides:
 
 - start/end time inputs using Elasticsearch-compatible date math or ISO timestamps;
+- 15m / 1h / 6h / 24h quick-range controls for common investigations;
 - coverage choices of 90%, 95%, 99%, and 100%;
 - combined, IPv4-only, and IPv6-only views;
 - typed `/api/v2/topology` requests;
 - loading and error states;
+- a compact analysis-oriented application header and denser topology summary cards;
 - topology summary cards;
 - Sigma.js WebGL topology rendering;
 - Graphology graph construction from the typed API response;
@@ -208,7 +210,7 @@ This is correctness evidence only. Production validation against the managed TRA
 
 The managed FastAPI service can optionally serve a built `frontend-v2/dist` directory when `TRACER_FRONTEND_DIST` is configured in `/etc/tracer/api.env`.
 
-This provides a temporary deployment-validation path with the frontend and `/api/v2/*` on the same origin. The canonical production host is `capsrv3.aglt2.org`. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
+This provides a temporary deployment-validation path with the frontend and `/api/v2/*` on the same origin. The canonical public service URL is `https://tracer.aglt2.org/`; `capsrv3.aglt2.org` remains the runtime host identity. The API remains bound to localhost; use an SSH local port forward to validate it from a browser rather than exposing port 8000 publicly.
 
 See `deploy/systemd/README.md` for the build, enablement, restart, and browser-validation procedure.
 
