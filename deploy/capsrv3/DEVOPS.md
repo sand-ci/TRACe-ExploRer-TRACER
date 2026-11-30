@@ -56,7 +56,7 @@ UChicago Elasticsearch
 The normal deployment command is:
 
 ```bash
-sudo /opt/tracer/TRACe-ExploRer-TRACER/deploy/capsrv3/bin/deploy-master.sh
+sudo bash /opt/tracer/TRACe-ExploRer-TRACER/deploy/capsrv3/bin/deploy-master.sh
 ```
 
 The script:
