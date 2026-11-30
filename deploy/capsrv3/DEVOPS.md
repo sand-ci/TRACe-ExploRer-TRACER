@@ -1,6 +1,6 @@
 # TRACER v2 DevOps model on capsrv3.aglt2.org
 
-`capsrv3.aglt2.org` is the canonical **DevOps and runtime platform** for TRACER v2.
+`capsrv3.aglt2.org` is the canonical **DevOps and runtime host** for TRACER v2. The canonical public service URL is `https://tracer.aglt2.org/`.
 
 GitHub remains the source-of-truth repository. UChicago Elasticsearch remains the authoritative data/derived-data service. Operational execution moves off `umansb`.
 
@@ -17,7 +17,7 @@ GitHub remains the source-of-truth repository. UChicago Elasticsearch remains th
 - React frontend artifacts;
 - edge-observation worker and durable checkpoint;
 - health-check execution;
-- nginx/TLS termination;
+- nginx/TLS termination for `tracer.aglt2.org` (with `capsrv3.aglt2.org` retained as the machine name and redirect source);
 - CheckMK integration;
 - fixed-window performance validation and operational diagnostics.
 
@@ -89,3 +89,11 @@ Do not use `umansb` for new TRACER v2 development, deployment, benchmarking, or 
 ## Operational rule
 
 All future production evidence should be collected from `capsrv3`. Historical `umansb` results remain valid as pre-cutover baselines, but they are not the continuing execution environment.
+
+## Production infrastructure notes
+
+- Public service name: `tracer.aglt2.org` (CNAME to `capsrv3.aglt2.org`).
+- TLS certificate: Let's Encrypt certificate covering both `tracer.aglt2.org` and `capsrv3.aglt2.org`.
+- AGLT2 nftables access for public TCP/80 and TCP/443 is managed by Ansible/SVN revision r1831.
+- The CheckMK local health check for TRACER v2 is managed by Ansible/SVN revision r1832 and is discovered on the AGLT2 OMD site.
+- SSH/Ansible management uses the private/internal host path; do not assume the public FQDN accepts SSH.
