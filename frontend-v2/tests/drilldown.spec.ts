@@ -582,6 +582,27 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   let topologyRequestUrl = "";
   let routeRequestUrl = "";
 
+  await page.route("**/api/v2/asn/labels?**", async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.getAll("asn")).toEqual(["64500", "64501", "64502"]);
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        source: {
+          name: "RIPEstat",
+          endpoint: "as-overview",
+          semantics: "registered ASN holder name",
+          cache_ttl_seconds: 86400,
+        },
+        labels: [
+          { asn: 64500, holder: "Example Research Network" },
+          { asn: 64501, holder: "Example Transit Network" },
+          { asn: 64502, holder: "Example Campus Network" },
+        ],
+      }),
+    });
+  });
+
   await page.route("**/api/v2/traces/trace-asn", async (route) => {
     await route.fulfill({
       contentType: "application/json",
@@ -772,6 +793,12 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   );
 
   await expect(page.getByLabel("Search ASN")).toBeVisible();
+  await expect(page.getByText("Example Research Network")).toBeVisible();
+  await page.getByLabel("Search ASN").fill("research network");
+  await expect(
+    page.getByRole("button", { name: /AS64500.*80/ }),
+  ).toBeVisible();
+  await page.getByLabel("Search ASN").fill("");
   await expect(
     page.getByRole("heading", { name: "Top ASNs", exact: true }),
   ).toBeVisible();
@@ -784,6 +811,7 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   await expect(graph).toHaveAttribute("data-topology-mode", "asn");
   await expect(graph).toHaveAttribute("data-directed-edges", "true");
   await expect(graph).toHaveAttribute("data-key-label-count", "3");
+  await expect(graph).toHaveAttribute("data-asn-label-count", "3");
 
   await page
     .locator('.exploration-section[aria-label="ASN choices"] .exploration-item')
