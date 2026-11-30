@@ -1,5 +1,6 @@
 import type {
   AddressFamily,
+  AsnLabelsResponse,
   RouteListResponse,
   TopologyAdjacency,
   TopologyResponse,
@@ -93,6 +94,18 @@ export async function fetchAsnTopology(query: TopologyQuery): Promise<TopologyRe
   return getJson<TopologyResponse>(
     `/api/v2/topology/asn?${params.toString()}`,
     "ASN topology request",
+  );
+}
+
+
+
+export async function fetchAsnLabels(asns: number[]): Promise<AsnLabelsResponse> {
+  const params = new URLSearchParams();
+  for (const asn of asns) params.append("asn", String(asn));
+
+  return getJson<AsnLabelsResponse>(
+    `/api/v2/asn/labels?${params.toString()}`,
+    "ASN label request",
   );
 }
 

@@ -51,6 +51,21 @@ export interface TopologyResponse {
   edges: TopologyEdge[];
 }
 
+export interface AsnLabel {
+  asn: number;
+  holder: string | null;
+}
+
+export interface AsnLabelsResponse {
+  source: {
+    name: "RIPEstat";
+    endpoint: "as-overview";
+    semantics: string;
+    cache_ttl_seconds: number;
+  };
+  labels: AsnLabel[];
+}
+
 export interface ObservationSource {
   name: "edge_observations";
   retention: string;
