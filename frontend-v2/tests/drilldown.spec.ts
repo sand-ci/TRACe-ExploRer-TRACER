@@ -351,6 +351,11 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
   await page.getByLabel("View").selectOption("router");
   await page.getByLabel("Start").fill("2026-11-29T19:00:00Z");
   await page.getByLabel("End").fill("2026-11-29T20:00:00Z");
+  await expect(
+    page.getByRole("complementary", {
+      name: "Query and topology exploration controls",
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /load topology/i }).click();
   await expect(page.getByRole("complementary", { name: "Selection inspector" })).toBeVisible();
 
@@ -551,7 +556,12 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
 
   const graph = page.locator('.topology-panel[aria-label="Interactive topology graph"]');
   await expect(graph).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Find a useful starting point" })).toBeVisible();
+  const rail = page.getByRole("complementary", {
+    name: "Query and topology exploration controls",
+  });
+  await expect(
+    rail.getByRole("heading", { name: "Find a starting point" }),
+  ).toBeVisible();
 
   await page.getByLabel("Search router / IP").fill("192.0.2.3");
   await page.getByRole("button", { name: /192\.0\.2\.3.*300/ }).click();

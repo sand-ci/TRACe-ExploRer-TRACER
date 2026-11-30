@@ -52,6 +52,7 @@ The initial shell provides:
 - typed `/api/v2/topology` requests;
 - loading and error states;
 - a compact analysis-oriented application header and denser topology summary cards;
+- a persistent left query/exploration rail with time, coverage, topology-level, address-family, gap, and path-context controls;
 - topology summary cards;
 - Sigma.js WebGL topology rendering;
 - Graphology graph construction from the typed API response;

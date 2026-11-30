@@ -1,9 +1,10 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
 import { fetchAsnLabels, fetchAsnTopology, fetchTopology } from "./api";
 import ContextInspector from "./ContextInspector";
 import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
+import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
   SelectedTopologyEdge,
@@ -13,32 +14,11 @@ import type {
   TraceDetailResponse,
 } from "./types";
 
-const coverageOptions = [90, 95, 99, 100];
-const quickRanges = [
-  { label: "15m", start: "now-15m" },
-  { label: "1h", start: "now-1h" },
-  { label: "6h", start: "now-6h" },
-  { label: "24h", start: "now-24h" },
-] as const;
-
 function validationEdgeRank(): number | null {
   const value = new URLSearchParams(window.location.search).get("validation_edge_rank");
   if (!value) return null;
   const rank = Number.parseInt(value, 10);
   return Number.isFinite(rank) && rank >= 1 ? rank : null;
-}
-
-function selectedEdgeFromTopology(
-  edge: TopologyEdge,
-  kind: TopologyView = "router",
-): SelectedTopologyEdge {
-  return {
-    source: edge.source,
-    target: edge.target,
-    observations: edge.observations,
-    adjacency: edge.adjacency ?? "observed",
-    kind,
-  };
 }
 
 function selectValidationEdge(
@@ -53,19 +33,15 @@ function selectValidationEdge(
       a.target.localeCompare(b.target),
   );
   const edge = ordered[rank - 1];
-  return edge ? selectedEdgeFromTopology(edge, kind) : null;
-}
-
-function edgeMatchesSelection(
-  edge: TopologyEdge,
-  selected: SelectedTopologyEdge | null,
-): boolean {
-  if (!selected) return false;
-  return (
-    edge.source === selected.source &&
-    edge.target === selected.target &&
-    (edge.adjacency ?? "observed") === selected.adjacency
-  );
+  return edge
+    ? {
+        source: edge.source,
+        target: edge.target,
+        observations: edge.observations,
+        adjacency: edge.adjacency ?? "observed",
+        kind,
+      }
+    : null;
 }
 
 export default function App() {
@@ -86,52 +62,6 @@ export default function App() {
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const rankedNodes = useMemo(
-    () =>
-      data
-        ? [...data.nodes]
-            .sort(
-              (a, b) =>
-                b.observations - a.observations || a.id.localeCompare(b.id),
-            )
-            .slice(0, 12)
-        : [],
-    [data],
-  );
-
-  const rankedEdges = useMemo(
-    () =>
-      data
-        ? [...data.edges]
-            .sort(
-              (a, b) =>
-                b.observations - a.observations ||
-                a.source.localeCompare(b.source) ||
-                a.target.localeCompare(b.target),
-            )
-            .slice(0, 12)
-        : [],
-    [data],
-  );
-
-  const routerMatches = useMemo(() => {
-    if (!data) return [];
-    const query = nodeSearch.trim().toLowerCase();
-    if (!query) return rankedNodes;
-    return data.nodes
-      .filter(
-        (node) =>
-          node.id.toLowerCase().includes(query) ||
-          (view === "asn" &&
-            (asnHolders[node.id] ?? "").toLowerCase().includes(query)),
-      )
-      .sort(
-        (a, b) =>
-          b.observations - a.observations || a.id.localeCompare(b.id),
-      )
-      .slice(0, 12);
-  }, [data, rankedNodes, nodeSearch, view, asnHolders]);
 
   function clearExploration() {
     setFocusedNode(null);
@@ -212,9 +142,41 @@ export default function App() {
     }
   }
 
-  function applyQuickRange(rangeStart: string) {
-    setStart(rangeStart);
-    setEnd("now");
+  function renderWorkspaceRail() {
+    return (
+      <WorkspaceRail
+        start={start}
+        end={end}
+        coverage={coverage}
+        view={view}
+        family={family}
+        sourceFilter={sourceFilter}
+        destinationFilter={destinationFilter}
+        includeGaps={includeGaps}
+        loading={loading}
+        data={data}
+        focusedNode={focusedNode}
+        selectedEdge={selectedEdge}
+        nodeSearch={nodeSearch}
+        asnHolders={asnHolders}
+        onStartChange={setStart}
+        onEndChange={setEnd}
+        onCoverageChange={setCoverage}
+        onViewChange={(next) => {
+          setView(next);
+          if (next === "asn") setIncludeGaps(false);
+        }}
+        onFamilyChange={setFamily}
+        onSourceFilterChange={setSourceFilter}
+        onDestinationFilterChange={setDestinationFilter}
+        onIncludeGapsChange={setIncludeGaps}
+        onNodeSearchChange={setNodeSearch}
+        onLoad={loadTopology}
+        onFocusNode={focusNode}
+        onSelectRelationship={selectRelationship}
+        onClearExploration={clearExploration}
+      />
+    );
   }
 
   return (
@@ -262,148 +224,35 @@ export default function App() {
         </div>
       </header>
 
-      <section className="panel control-panel">
-        <form className="controls" onSubmit={loadTopology}>
-          <label>
-            Start
-            <input value={start} onChange={(event) => setStart(event.target.value)} />
-          </label>
-
-          <label>
-            End
-            <input value={end} onChange={(event) => setEnd(event.target.value)} />
-          </label>
-
-          <div className="quick-range-control">
-            <span className="control-label">Quick range</span>
-            <div className="quick-range-buttons" aria-label="Quick time ranges">
-              {quickRanges.map((range) => {
-                const active = start === range.start && end === "now";
-                return (
-                  <button
-                    key={range.label}
-                    type="button"
-                    className={`quick-range-button ${active ? "active" : ""}`}
-                    aria-pressed={active}
-                    onClick={() => applyQuickRange(range.start)}
-                  >
-                    {range.label}
-                  </button>
-                );
-              })}
+      {!data && (
+        <section className="topology-workspace topology-workspace-empty" aria-label="Topology exploration workspace">
+          {renderWorkspaceRail()}
+          <section className="panel topology-empty-state" aria-label="Topology canvas">
+            <div>
+              <p className="eyebrow">Topology canvas</p>
+              <h2>Choose a window and load topology</h2>
+              <p>
+                Start with the one-hour, 90% ASN overview for a compact network-level
+                view, or switch to router topology for hop-level investigation.
+              </p>
             </div>
-          </div>
-
-          <label>
-            Coverage
-            <select
-              value={coverage}
-              onChange={(event) => setCoverage(Number(event.target.value))}
-            >
-              {coverageOptions.map((value) => (
-                <option key={value} value={value}>
-                  {value}%
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            View
-            <select
-              value={view}
-              onChange={(event) => {
-                const next = event.target.value as TopologyView;
-                setView(next);
-                if (next === "asn") setIncludeGaps(false);
-              }}
-            >
-              <option value="asn">ASN overview</option>
-              <option value="router">Router topology</option>
-            </select>
-          </label>
-
-          <label>
-            Address family
-            <select
-              value={family}
-              onChange={(event) => setFamily(event.target.value as AddressFamily)}
-            >
-              <option value="all">IPv4 + IPv6</option>
-              <option value="ipv4">IPv4</option>
-              <option value="ipv6">IPv6</option>
-            </select>
-          </label>
-
-          {view === "asn" ? (
-            <label className="checkbox-control">
-              ASN semantics
-              <span className="checkbox-row">
-                Observed inter-AS transitions only
-              </span>
-            </label>
-          ) : (
-            <label className="checkbox-control">
-              Gap overlay
-              <span className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={includeGaps}
-                  onChange={(event) => setIncludeGaps(event.target.checked)}
-                />
-                <span>
-                  {includeGaps ? "Include gaps" : "Observed links only"}
-                </span>
-              </span>
-            </label>
-          )}
-
-          <button type="submit" disabled={loading}>
-            {loading ? "Loading topology..." : "Load topology"}
-          </button>
-
-          <div className="path-context-controls">
-            <div className="path-context-heading">
+          </section>
+          <aside className="panel context-inspector context-inspector-empty" aria-label="Selection inspector">
+            <header className="context-inspector-header">
               <div>
-                <span className="metric-label">Optional path context</span>
-                <strong>Filter topology by traceroute source and destination</strong>
+                <p className="eyebrow">Context inspector</p>
+                <h2>No topology loaded</h2>
               </div>
-              {(sourceFilter || destinationFilter) && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => {
-                    setSourceFilter("");
-                    setDestinationFilter("");
-                  }}
-                >
-                  Clear path filters
-                </button>
-              )}
+            </header>
+            <div className="context-inspector-body">
+              <p className="context-help">
+                Selection details, route context, and trace evidence will appear here
+                after a topology query is loaded.
+              </p>
             </div>
-
-            <label>
-              Source IP
-              <input
-                value={sourceFilter}
-                placeholder="Any source"
-                onChange={(event) => setSourceFilter(event.target.value)}
-              />
-            </label>
-
-            <span className="path-context-arrow" aria-hidden="true">→</span>
-
-            <label>
-              Destination IP
-              <input
-                value={destinationFilter}
-                placeholder="Any destination"
-                onChange={(event) => setDestinationFilter(event.target.value)}
-              />
-            </label>
-          </div>
-        </form>
-      </section>
+          </aside>
+        </section>
+      )}
 
       {error && (
         <section className="panel error-panel" role="alert">
@@ -459,113 +308,7 @@ export default function App() {
           )}
 
           <section className="topology-workspace" aria-label="Topology exploration workspace">
-            <aside className="panel exploration-panel">
-              <div className="exploration-heading">
-                <div>
-                  <p className="eyebrow">Explore topology</p>
-                  <h2>Find a useful starting point</h2>
-                </div>
-                {(focusedNode || selectedEdge || activeRouteDetail || activeTraceDetail) && (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={clearExploration}
-                  >
-                    Clear focus
-                  </button>
-                )}
-              </div>
-
-              <p className="exploration-help">
-                {view === "asn"
-                  ? "Start from the busiest autonomous systems and observed inter-AS transitions. Select a transition to inspect the real routes and traces that crossed it."
-                  : "Search for a router or start from the busiest routers and relationships. The graph will isolate the selection instead of making you hunt through the full topology."}
-              </p>
-
-              <label className="router-search">
-                {view === "asn" ? "Search ASN" : "Search router / IP"}
-                <input
-                  type="search"
-                  value={nodeSearch}
-                  placeholder={view === "asn" ? "AS number, e.g. AS7922" : "IPv4 or IPv6 address"}
-                  onChange={(event) => setNodeSearch(event.target.value)}
-                />
-              </label>
-
-              <section
-                className="exploration-section"
-                aria-label={view === "asn" ? "ASN choices" : "Router choices"}
-              >
-                <div className="exploration-section-heading">
-                  <h3>
-                    {nodeSearch.trim()
-                      ? view === "asn"
-                        ? "Matching ASNs"
-                        : "Matching routers"
-                      : view === "asn"
-                        ? "Top ASNs"
-                        : "Top routers"}
-                  </h3>
-                  <span>observations</span>
-                </div>
-                <div className="exploration-list">
-                  {routerMatches.map((node) => (
-                    <button
-                      className={`exploration-item ${focusedNode === node.id ? "selected" : ""}`}
-                      type="button"
-                      key={node.id}
-                      onClick={() => focusNode(node.id)}
-                    >
-                      <span className="exploration-node-identity">
-                        <code>{node.id}</code>
-                        {view === "asn" && asnHolders[node.id] && (
-                          <small>{asnHolders[node.id]}</small>
-                        )}
-                      </span>
-                      <strong>{node.observations.toLocaleString()}</strong>
-                    </button>
-                  ))}
-                  {routerMatches.length === 0 && (
-                    <p className="exploration-empty">
-                      No returned {view === "asn" ? "ASN" : "router"} matches this search.
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              <section className="exploration-section" aria-label="Top relationships">
-                <div className="exploration-section-heading">
-                  <h3>Top relationships</h3>
-                  <span>observations</span>
-                </div>
-                <div className="exploration-list">
-                  {rankedEdges.map((edge) => {
-                    const adjacency = edge.adjacency ?? "observed";
-                    const selected = edgeMatchesSelection(edge, selectedEdge);
-                    return (
-                      <button
-                        className={`exploration-item relationship-item ${selected ? "selected" : ""}`}
-                        type="button"
-                        key={`${edge.source}|${edge.target}|${adjacency}`}
-                        onClick={() =>
-                          selectRelationship(selectedEdgeFromTopology(edge, view))
-                        }
-                      >
-                        <span className="relationship-addresses">
-                          <code>{edge.source}</code>
-                          <span aria-hidden="true">→</span>
-                          <code>{edge.target}</code>
-                        </span>
-                        <span className="relationship-meta">
-                          <span className={`adjacency-badge ${adjacency}`}>{adjacency}</span>
-                          <strong>{edge.observations.toLocaleString()}</strong>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            </aside>
+            {renderWorkspaceRail()}
 
             <TopologyGraph
               data={data}
