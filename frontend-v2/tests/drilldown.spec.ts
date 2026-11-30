@@ -4,6 +4,51 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
   const pageErrors: Error[] = [];
   page.on("pageerror", (error) => pageErrors.push(error));
 
+  await page.route("**/api/v2/traces/trace-asn", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        trace_id: "trace-asn",
+        timestamp: "2026-11-29T21:59:00Z",
+        route_id: "route-asn",
+        legacy_route_sha1: "legacy-asn",
+        src: "192.0.2.10",
+        dest: "192.0.2.99",
+        ipv6: false,
+        destination_reached: true,
+        source: {
+          name: "raw_ps_trace",
+          index_pattern: "ps_trace-*",
+          authoritative: true,
+        },
+        hops: [
+          { ttl: 1, ip: "192.0.2.1", asn: 64500, rtt_ms: 1.1 },
+          { ttl: 2, ip: "192.0.2.2", asn: 64501, rtt_ms: 2.2 },
+        ],
+        relationships: [
+          {
+            from_ip: "192.0.2.10",
+            to_ip: "192.0.2.1",
+            from_ttl: 0,
+            to_ttl: 1,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.1",
+            to_ip: "192.0.2.2",
+            from_ttl: 1,
+            to_ttl: 2,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+        ],
+      }),
+    });
+  });
+
   await page.route("**/api/v2/routes?**", async (route) => {
     const url = new URL(route.request().url());
     const cursor = url.searchParams.get("cursor");
@@ -565,6 +610,11 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   const drilldown = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
   await expect(drilldown).toBeVisible();
   await drilldown.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.4/ }).click();
+  await expect(graph).toHaveAttribute("data-route-overlay", "route-explore");
+  await expect(
+    graph.getByText("Selected route highlighted using its representative raw trace."),
+  ).toBeVisible();
+
   await drilldown.getByRole("button", { name: /Destination not reached/ }).click();
 
   await expect(drilldown.getByText("Raw source authoritative")).toBeVisible();
@@ -713,7 +763,15 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
 
   await page.locator(".relationship-item").first().click();
 
-  await expect(page.getByText("12 trace observations")).toBeVisible();
+  const routeItem = page.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.99/ });
+  await expect(routeItem).toBeVisible();
+  await routeItem.click();
+  await expect(graph).toHaveAttribute("data-route-overlay", "route-asn");
+  await expect(
+    graph.getByText(
+      "Selected route highlighted from its representative trace using observed inter-AS transitions.",
+    ),
+  ).toBeVisible();
 
   const url = new URL(routeRequestUrl);
   expect(url.searchParams.get("from_asn")).toBe("64500");

@@ -14,6 +14,7 @@ interface DrilldownPanelProps {
   end: string;
   sourceFilter?: string;
   destinationFilter?: string;
+  onRouteDetailChange?: (detail: TraceDetailResponse | null) => void;
   onTraceDetailChange?: (detail: TraceDetailResponse | null) => void;
   onClose: () => void;
 }
@@ -58,6 +59,7 @@ export default function DrilldownPanel({
   end,
   sourceFilter,
   destinationFilter,
+  onRouteDetailChange,
   onTraceDetailChange,
   onClose,
 }: DrilldownPanelProps) {
@@ -85,6 +87,7 @@ export default function DrilldownPanel({
     setTraceCursor(null);
     setSelectedTrace(null);
     setTraceDetail(null);
+    onRouteDetailChange?.(null);
     onTraceDetailChange?.(null);
     setError(null);
     setLoadingRoutes(true);
@@ -153,9 +156,22 @@ export default function DrilldownPanel({
     setTraceCursor(null);
     setSelectedTrace(null);
     setTraceDetail(null);
+    onRouteDetailChange?.(null);
     onTraceDetailChange?.(null);
     setError(null);
     setLoadingTraces(true);
+
+    if (route.representative_trace_id) {
+      void fetchTraceDetail(route.representative_trace_id)
+        .then((detail) => {
+          if (requestGeneration.current !== generation) return;
+          if (selectedTrace) return;
+          onRouteDetailChange?.(detail);
+        })
+        .catch(() => {
+          // Route overlay is supplementary; route/trace drill-down remains usable.
+        });
+    }
 
     try {
       const response = await fetchTraces({
@@ -206,6 +222,7 @@ export default function DrilldownPanel({
     const generation = ++requestGeneration.current;
     setSelectedTrace(trace);
     setTraceDetail(null);
+    onRouteDetailChange?.(null);
     onTraceDetailChange?.(null);
     setError(null);
     setLoadingDetail(true);
