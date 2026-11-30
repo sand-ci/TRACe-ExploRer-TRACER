@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useState } from "react";
 
 import { fetchAsnLabels, fetchAsnTopology, fetchTopology } from "./api";
+import ContextInspector from "./ContextInspector";
 import DrilldownPanel from "./DrilldownPanel";
 import TopologyGraph from "./TopologyGraph";
 import type {
@@ -576,6 +577,7 @@ export default function App() {
               onSelectNode={(node) => {
                 setFocusedNode(node);
                 setSelectedEdge(null);
+                setActiveRouteDetail(null);
                 setActiveTraceDetail(null);
               }}
               onSelectEdge={(edge) => {
@@ -584,6 +586,17 @@ export default function App() {
                 setActiveRouteDetail(null);
                 setActiveTraceDetail(null);
               }}
+            />
+
+            <ContextInspector
+              data={data}
+              view={view}
+              focusedNodeId={focusedNode}
+              selectedEdge={selectedEdge}
+              routeDetail={activeRouteDetail}
+              traceDetail={activeTraceDetail}
+              asnHolders={asnHolders}
+              onClear={clearExploration}
             />
           </section>
 
