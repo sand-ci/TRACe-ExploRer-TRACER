@@ -142,6 +142,43 @@ export default function App() {
     }
   }
 
+  function renderWorkspaceRail() {
+    return (
+      <WorkspaceRail
+        start={start}
+        end={end}
+        coverage={coverage}
+        view={view}
+        family={family}
+        sourceFilter={sourceFilter}
+        destinationFilter={destinationFilter}
+        includeGaps={includeGaps}
+        loading={loading}
+        data={data}
+        focusedNode={focusedNode}
+        selectedEdge={selectedEdge}
+        nodeSearch={nodeSearch}
+        asnHolders={asnHolders}
+        onStartChange={setStart}
+        onEndChange={setEnd}
+        onCoverageChange={setCoverage}
+        onViewChange={(next) => {
+          setView(next);
+          if (next === "asn") setIncludeGaps(false);
+        }}
+        onFamilyChange={setFamily}
+        onSourceFilterChange={setSourceFilter}
+        onDestinationFilterChange={setDestinationFilter}
+        onIncludeGapsChange={setIncludeGaps}
+        onNodeSearchChange={setNodeSearch}
+        onLoad={loadTopology}
+        onFocusNode={focusNode}
+        onSelectRelationship={selectRelationship}
+        onClearExploration={clearExploration}
+      />
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -186,6 +223,36 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {!data && (
+        <section className="topology-workspace topology-workspace-empty" aria-label="Topology exploration workspace">
+          {renderWorkspaceRail()}
+          <section className="panel topology-empty-state" aria-label="Topology canvas">
+            <div>
+              <p className="eyebrow">Topology canvas</p>
+              <h2>Choose a window and load topology</h2>
+              <p>
+                Start with the one-hour, 90% ASN overview for a compact network-level
+                view, or switch to router topology for hop-level investigation.
+              </p>
+            </div>
+          </section>
+          <aside className="panel context-inspector context-inspector-empty" aria-label="Selection inspector">
+            <header className="context-inspector-header">
+              <div>
+                <p className="eyebrow">Context inspector</p>
+                <h2>No topology loaded</h2>
+              </div>
+            </header>
+            <div className="context-inspector-body">
+              <p className="context-help">
+                Selection details, route context, and trace evidence will appear here
+                after a topology query is loaded.
+              </p>
+            </div>
+          </aside>
+        </section>
+      )}
 
       {error && (
         <section className="panel error-panel" role="alert">
@@ -241,38 +308,7 @@ export default function App() {
           )}
 
           <section className="topology-workspace" aria-label="Topology exploration workspace">
-            <WorkspaceRail
-              start={start}
-              end={end}
-              coverage={coverage}
-              view={view}
-              family={family}
-              sourceFilter={sourceFilter}
-              destinationFilter={destinationFilter}
-              includeGaps={includeGaps}
-              loading={loading}
-              data={data}
-              focusedNode={focusedNode}
-              selectedEdge={selectedEdge}
-              nodeSearch={nodeSearch}
-              asnHolders={asnHolders}
-              onStartChange={setStart}
-              onEndChange={setEnd}
-              onCoverageChange={setCoverage}
-              onViewChange={(next) => {
-                setView(next);
-                if (next === "asn") setIncludeGaps(false);
-              }}
-              onFamilyChange={setFamily}
-              onSourceFilterChange={setSourceFilter}
-              onDestinationFilterChange={setDestinationFilter}
-              onIncludeGapsChange={setIncludeGaps}
-              onNodeSearchChange={setNodeSearch}
-              onLoad={loadTopology}
-              onFocusNode={focusNode}
-              onSelectRelationship={selectRelationship}
-              onClearExploration={clearExploration}
-            />
+            {renderWorkspaceRail()}
 
             <TopologyGraph
               data={data}
