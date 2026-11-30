@@ -13,6 +13,12 @@ import type {
 } from "./types";
 
 const coverageOptions = [90, 95, 99, 100];
+const quickRanges = [
+  { label: "15m", start: "now-15m" },
+  { label: "1h", start: "now-1h" },
+  { label: "6h", start: "now-6h" },
+  { label: "24h", start: "now-24h" },
+] as const;
 
 function validationEdgeRank(): number | null {
   const value = new URLSearchParams(window.location.search).get("validation_edge_rank");
@@ -205,47 +211,53 @@ export default function App() {
     }
   }
 
+  function applyQuickRange(rangeStart: string) {
+    setStart(rangeStart);
+    setEnd("now");
+  }
+
   return (
     <main className="app-shell">
-      <header className="hero">
+      <header className="app-header">
         <div className="brand-lockup">
           <img
             className="brand-mark"
             src="/tracer-v2-app-icon.svg"
             alt=""
-            width="96"
-            height="96"
+            width="56"
+            height="56"
           />
           <div>
             <p className="eyebrow">TRACER v2 · TRACe ExploRer</p>
-            <h1>Research network topology explorer</h1>
-            <p className="lede">
-              Explore traceroute-derived topology without turning missing hops into
-              invented links. Query by time range, traffic coverage, and address family.
-            </p>
-            <div className="semantic-key" aria-label="Network link semantics">
-              {view === "asn" ? (
-                <>
-                  <span>
-                    <i className="link-swatch observed" aria-hidden="true" />
-                    Observed inter-AS transition
-                  </span>
-                  <span>Direction shown by arrows</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    <i className="link-swatch observed" aria-hidden="true" />
-                    Observed link
-                  </span>
-                  <span>
-                    <i className="link-swatch gap" aria-hidden="true" />
-                    Gap relationship
-                  </span>
-                </>
-              )}
+            <div className="header-title-row">
+              <h1>Topology explorer</h1>
+              <span className="mode-badge">
+                {view === "asn" ? "ASN overview" : "Router topology"}
+              </span>
             </div>
           </div>
+        </div>
+        <div className="semantic-key" aria-label="Network link semantics">
+          {view === "asn" ? (
+            <>
+              <span>
+                <i className="link-swatch observed" aria-hidden="true" />
+                Observed inter-AS transition
+              </span>
+              <span>Arrows show direction</span>
+            </>
+          ) : (
+            <>
+              <span>
+                <i className="link-swatch observed" aria-hidden="true" />
+                Observed link
+              </span>
+              <span>
+                <i className="link-swatch gap" aria-hidden="true" />
+                Gap relationship
+              </span>
+            </>
+          )}
         </div>
       </header>
 
@@ -260,6 +272,26 @@ export default function App() {
             End
             <input value={end} onChange={(event) => setEnd(event.target.value)} />
           </label>
+
+          <div className="quick-range-control">
+            <span className="control-label">Quick range</span>
+            <div className="quick-range-buttons" aria-label="Quick time ranges">
+              {quickRanges.map((range) => {
+                const active = start === range.start && end === "now";
+                return (
+                  <button
+                    key={range.label}
+                    type="button"
+                    className={`quick-range-button ${active ? "active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => applyQuickRange(range.start)}
+                  >
+                    {range.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <label>
             Coverage
