@@ -13,7 +13,8 @@ export TRACER_ES_PASSWORD='...'
 export TRACER_ES_INDEX='ps_trace-*'
 export TRACER_ES_EDGE_INDEX='tracer-edge-observations'
 export TRACER_ES_ROLLUP_INDEX='tracer-edges-1m'
-export TRACER_COMPOSITE_PAGE_SIZE='1000'
+export TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE='10000'
+export TRACER_ASN_COMPOSITE_PAGE_SIZE='1000'
 ```
 
 ## Install and run
@@ -128,8 +129,19 @@ elasticsearch_took_ms
 ```
 
 For controlled performance testing, both topology endpoints accept a bounded
-`composite_page_size` request override from 100 through 10,000. The configured
-default remains `TRACER_COMPOSITE_PAGE_SIZE` and defaults to 1,000.
+`composite_page_size` request override from 100 through 10,000.
+
+Measured production defaults are query-shape specific:
+
+```text
+router/observation topology   10000
+ASN topology                   1000
+```
+
+Configure these with `TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE` and
+`TRACER_ASN_COMPOSITE_PAGE_SIZE`. The older
+`TRACER_COMPOSITE_PAGE_SIZE` remains a compatibility fallback when either
+split setting is absent.
 
 Use the fixed end from the 24-hour readiness check and compare 1k/2k/5k/10k
 without restarting the API:
@@ -146,9 +158,13 @@ python -m tracer_api.composite_benchmark \
 
 The benchmark rotates router-90, ASN-90, gaps-90, and gaps-100 between rounds
 to reduce simple cache-order bias. It records end-to-end request latency,
-Elasticsearch-reported cumulative `took`, and composite page count. Choose a
-new production default only from these fixed-window measurements; do not infer
-that a larger page is automatically faster.
+Elasticsearch-reported cumulative `took`, and composite page count.
+
+The 2026-11-30 fixed-window production run selected 10,000 for router/gap
+topology and retained 1,000 for ASN. The result also showed that cold-query
+variance remains an Elasticsearch concern even after reducing page count, so
+the larger topology page size is an optimization rather than a cache/cluster
+variance fix.
 
 ## Benchmark route drill-down
 

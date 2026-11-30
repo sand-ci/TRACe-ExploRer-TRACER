@@ -72,7 +72,7 @@ def topology(
 ):
     es = es_client()
     cfg = settings()
-    effective_page_size = composite_page_size or cfg.composite_page_size
+    effective_page_size = composite_page_size or cfg.topology_composite_page_size
 
     # Rollups intentionally omit per-source/destination identity and gaps.
     use_observations = bool(src or dest or include_gaps)
@@ -151,7 +151,7 @@ def topology_asn(
     composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     cfg = settings()
-    effective_page_size = composite_page_size or cfg.composite_page_size
+    effective_page_size = composite_page_size or cfg.asn_composite_page_size
     diagnostics = {}
     try:
         all_edges = query_asn_edges(
