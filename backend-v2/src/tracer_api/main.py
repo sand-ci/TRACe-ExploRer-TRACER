@@ -68,9 +68,11 @@ def topology(
     src: Optional[str] = Query(None),
     dest: Optional[str] = Query(None),
     include_gaps: bool = Query(False),
+    composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     es = es_client()
     cfg = settings()
+    effective_page_size = composite_page_size or cfg.composite_page_size
 
     # Rollups intentionally omit per-source/destination identity and gaps.
     use_observations = bool(src or dest or include_gaps)
@@ -88,7 +90,7 @@ def topology(
                 src=src,
                 dest=dest,
                 include_gaps=include_gaps,
-                page_size=cfg.composite_page_size,
+                page_size=effective_page_size,
                 diagnostics=diagnostics,
             )
         else:
@@ -98,7 +100,7 @@ def topology(
                 start=start,
                 end=end,
                 ipv6=ipv6,
-                page_size=cfg.composite_page_size,
+                page_size=effective_page_size,
                 diagnostics=diagnostics,
             )
     except NotFoundError as exc:
@@ -122,6 +124,7 @@ def topology(
             "src": src,
             "dest": dest,
             "include_gaps": include_gaps,
+            "composite_page_size": effective_page_size,
         },
         "diagnostics": diagnostics,
         "summary": {
@@ -145,8 +148,10 @@ def topology_asn(
     ipv6: Optional[bool] = Query(None),
     src: Optional[str] = Query(None),
     dest: Optional[str] = Query(None),
+    composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     cfg = settings()
+    effective_page_size = composite_page_size or cfg.composite_page_size
     diagnostics = {}
     try:
         all_edges = query_asn_edges(
@@ -157,7 +162,7 @@ def topology_asn(
             ipv6=ipv6,
             src=src,
             dest=dest,
-            page_size=cfg.composite_page_size,
+            page_size=effective_page_size,
             diagnostics=diagnostics,
         )
     except NotFoundError as exc:
@@ -181,6 +186,7 @@ def topology_asn(
             "src": src,
             "dest": dest,
             "include_gaps": False,
+            "composite_page_size": effective_page_size,
         },
         "diagnostics": diagnostics,
         "summary": {
