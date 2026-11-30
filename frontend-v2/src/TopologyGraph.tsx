@@ -299,14 +299,6 @@ export default function TopologyGraph({
 
   const isAsn = data.resolution === "asn_observations";
 
-  const selectedNodeData = useMemo(
-    () =>
-      focusedNodeId
-        ? data.nodes.find((node) => node.id === focusedNodeId) ?? null
-        : null,
-    [data.nodes, focusedNodeId],
-  );
-
   useEffect(() => {
     const renderer = rendererRef.current;
     const graph = graphRef.current;
@@ -769,27 +761,6 @@ export default function TopologyGraph({
         </span>
       </div>
 
-      {selectedNodeData && (
-        <aside className="node-inspector" aria-live="polite">
-          <div>
-            <span className="metric-label">
-              {isAsn ? "Focused ASN" : "Focused router"}
-            </span>
-            <strong>{selectedNodeData.id}</strong>
-          </div>
-          <div>
-            <span className="metric-label">Observations</span>
-            <strong>{selectedNodeData.observations.toLocaleString()}</strong>
-          </div>
-          <div>
-            <span className="metric-label">Visible context</span>
-            <strong>One-hop neighborhood</strong>
-          </div>
-          <p>
-            Choose a ranked relationship or another {isAsn ? "ASN" : "router"} to move the investigation.
-          </p>
-        </aside>
-      )}
     </section>
   );
 }
