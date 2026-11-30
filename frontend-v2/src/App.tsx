@@ -310,26 +310,45 @@ export default function App() {
           <section className="topology-workspace" aria-label="Topology exploration workspace">
             {renderWorkspaceRail()}
 
-            <TopologyGraph
-              data={data}
-              focusedNodeId={focusedNode}
-              selectedEdge={selectedEdge}
-              routeDetail={activeRouteDetail}
-              traceDetail={activeTraceDetail}
-              asnHolders={asnHolders}
-              onSelectNode={(node) => {
-                setFocusedNode(node);
-                setSelectedEdge(null);
-                setActiveRouteDetail(null);
-                setActiveTraceDetail(null);
-              }}
-              onSelectEdge={(edge) => {
-                setSelectedEdge(edge ? { ...edge, kind: view } : null);
-                setFocusedNode(null);
-                setActiveRouteDetail(null);
-                setActiveTraceDetail(null);
-              }}
-            />
+            <div className="topology-center-stack">
+              <TopologyGraph
+                data={data}
+                focusedNodeId={focusedNode}
+                selectedEdge={selectedEdge}
+                routeDetail={activeRouteDetail}
+                traceDetail={activeTraceDetail}
+                asnHolders={asnHolders}
+                onSelectNode={(node) => {
+                  setFocusedNode(node);
+                  setSelectedEdge(null);
+                  setActiveRouteDetail(null);
+                  setActiveTraceDetail(null);
+                }}
+                onSelectEdge={(edge) => {
+                  setSelectedEdge(edge ? { ...edge, kind: view } : null);
+                  setFocusedNode(null);
+                  setActiveRouteDetail(null);
+                  setActiveTraceDetail(null);
+                }}
+              />
+
+              {selectedEdge && (
+                <DrilldownPanel
+                  edge={selectedEdge}
+                  start={data.window.start}
+                  end={data.window.end}
+                  sourceFilter={data.filters.src ?? undefined}
+                  destinationFilter={data.filters.dest ?? undefined}
+                  onRouteDetailChange={setActiveRouteDetail}
+                  onTraceDetailChange={setActiveTraceDetail}
+                  onClose={() => {
+                    setSelectedEdge(null);
+                    setActiveRouteDetail(null);
+                    setActiveTraceDetail(null);
+                  }}
+                />
+              )}
+            </div>
 
             <ContextInspector
               data={data}
@@ -342,23 +361,6 @@ export default function App() {
               onClear={clearExploration}
             />
           </section>
-
-          {selectedEdge && (
-            <DrilldownPanel
-              edge={selectedEdge}
-              start={data.window.start}
-              end={data.window.end}
-              sourceFilter={data.filters.src ?? undefined}
-              destinationFilter={data.filters.dest ?? undefined}
-              onRouteDetailChange={setActiveRouteDetail}
-              onTraceDetailChange={setActiveTraceDetail}
-              onClose={() => {
-                setSelectedEdge(null);
-                setActiveRouteDetail(null);
-                setActiveTraceDetail(null);
-              }}
-            />
-          )}
         </>
       )}
     </main>
