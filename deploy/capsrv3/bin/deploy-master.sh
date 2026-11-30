@@ -1,0 +1,60 @@
+#!/bin/bash
+set -euo pipefail
+
+REPO=/opt/tracer/TRACe-ExploRer-TRACER
+BRANCH=${TRACER_DEPLOY_BRANCH:-master}
+
+cd "$REPO"
+
+echo "==> Fetching $BRANCH"
+git fetch origin
+git checkout "$BRANCH"
+git pull --ff-only origin "$BRANCH"
+
+echo "==> Installing backend"
+backend-v2/.venv/bin/python -m pip install -e 'backend-v2[test]'
+
+echo "==> Running backend unit tests"
+(
+  cd backend-v2
+  .venv/bin/python -m unittest discover -s tests -v
+)
+
+echo "==> Installing topology analyzer"
+topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
+
+echo "==> Running topology-analyzer unit tests"
+(
+  cd topology-analyzer
+  .venv/bin/python -m unittest discover -s tests -v
+)
+
+echo "==> Building frontend"
+(
+  cd frontend-v2
+  npm install
+  npm run build
+)
+
+echo "==> Validating systemd units"
+systemd-analyze verify /etc/systemd/system/tracer-api.service
+systemd-analyze verify /etc/systemd/system/tracer-edge-worker.service
+systemd-analyze verify /etc/systemd/system/tracer-edge-worker.timer
+systemd-analyze verify /etc/systemd/system/tracer-health-check.service
+systemd-analyze verify /etc/systemd/system/tracer-health-check.timer
+
+echo "==> Restarting API"
+systemctl restart tracer-api.service
+
+echo "==> Waiting for API readiness"
+for i in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:8000/api/v2/status >/tmp/tracer-api-status.json; then
+    break
+  fi
+  sleep 1
+done
+
+curl -fsS http://127.0.0.1:8000/api/v2/status | python3 -m json.tool
+
+echo "==> Deployment complete at commit"
+git rev-parse HEAD

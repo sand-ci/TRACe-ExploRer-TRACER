@@ -84,6 +84,8 @@ The v2 UI is designed for progressive exploration rather than rendering every ra
 - [`frontend-v2/`](frontend-v2/) — React/TypeScript visualization application
 - [`docs/TRACER_V2_PLAN.md`](docs/TRACER_V2_PLAN.md) — authoritative v2 architecture and implementation plan
 - [`docs/TRACER_V2_PRODUCTION_CUTOVER.md`](docs/TRACER_V2_PRODUCTION_CUTOVER.md) — production cutover and validation evidence
+- [`deploy/capsrv3/DEVOPS.md`](deploy/capsrv3/DEVOPS.md) — canonical TRACER v2 DevOps workflow on `capsrv3.aglt2.org`
+- [`deploy/capsrv3/README.md`](deploy/capsrv3/README.md) — capsrv3 bootstrap, runtime, worker handoff, and production operations
 - [`docs/branding/`](docs/branding/) — visual identity, logo sources, technical illustrations, and brand tokens
 
 ## Visual identity
@@ -110,6 +112,6 @@ The original TRACER application visualized network paths as 3D force graphs. It 
 
 ## Project status
 
-TRACER v2 is under active development. Current work includes hardening the derived-data pipeline and API, building the new React/TypeScript topology UI, measuring steady-state storage and performance, and preparing managed production deployment.
+TRACER v2 is under active development. `capsrv3.aglt2.org` is the canonical DevOps and runtime platform for builds, tests, deployments, application services, the edge worker, and operational validation. UChicago Elasticsearch remains the data platform.
 
 For current implementation status and next milestones, see the [TRACER v2 plan](docs/TRACER_V2_PLAN.md).
