@@ -465,7 +465,7 @@ export default function App() {
                   <p className="eyebrow">Explore topology</p>
                   <h2>Find a useful starting point</h2>
                 </div>
-                {(focusedNode || selectedEdge || activeTraceDetail) && (
+                {(focusedNode || selectedEdge || activeRouteDetail || activeTraceDetail) && (
                   <button
                     className="secondary-button"
                     type="button"
