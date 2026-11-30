@@ -204,7 +204,7 @@ The validator follows the same bounded path as the UI:
     -> authoritative raw trace detail
 ```
 
-Recommended production run on `umansb`:
+Recommended production run on `capsrv3.aglt2.org` (the `umansb` deployment is historical validation only):
 
 ```bash
 cd /root/ansible/playbooks/TRACe-ExploRer-TRACER/backend-v2
