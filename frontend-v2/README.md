@@ -303,7 +303,7 @@ ASN topology
   -> authoritative raw detail
 ```
 
-It verifies that the route request uses `from_asn/to_asn` rather than router IP filters, the ASN graph renders, route and trace lists populate, raw detail loads, and the browser reports no uncaught page or console errors.
+It verifies that the route request uses `from_asn/to_asn` rather than router IP filters, the ASN graph renders, the same-origin `/api/v2/asn/labels` endpoint resolves at least one registered holder name, holder-name search works, enriched Sigma label state is present, route and trace lists populate, raw detail loads, and the browser reports no uncaught page or console errors.
 
 Evidence is written to:
 
