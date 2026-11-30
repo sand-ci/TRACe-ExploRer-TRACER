@@ -1,0 +1,24 @@
+[Unit]
+Description=TRACER v2 FastAPI service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tracer
+Group=tracer
+EnvironmentFile=/etc/tracer/api.env
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/opt/tracer/TRACe-ExploRer-TRACER/backend-v2
+ExecStart=/opt/tracer/TRACe-ExploRer-TRACER/backend-v2/.venv/bin/uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=30s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
