@@ -81,6 +81,7 @@ export default function DrilldownPanel({
 
   useEffect(() => {
     const generation = ++requestGeneration.current;
+    setExpanded(true);
     setRoutes([]);
     setRouteCursor(null);
     setSelectedRoute(null);
