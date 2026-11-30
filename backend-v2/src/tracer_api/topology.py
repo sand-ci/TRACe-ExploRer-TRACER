@@ -51,9 +51,12 @@ def _composite_edges(
     observation_agg: Dict[str, Any],
     page_size: int = 1000,
     include_adjacency: bool = False,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     after: Optional[Dict[str, Any]] = None
     edges: List[Dict[str, Any]] = []
+    page_count = 0
+    es_took_ms = 0
 
     while True:
         sources: List[Dict[str, Any]] = [
@@ -84,6 +87,9 @@ def _composite_edges(
             track_total_hits=False,
         )
 
+        page_count += 1
+        es_took_ms += int(response.get("took") or 0)
+
         agg = response["aggregations"]["edges"]
         buckets = agg["buckets"]
         for bucket in buckets:
@@ -105,6 +111,15 @@ def _composite_edges(
         if not buckets or after is None:
             break
 
+    if diagnostics is not None:
+        diagnostics.update(
+            {
+                "composite_page_size": page_size,
+                "composite_pages": page_count,
+                "elasticsearch_took_ms": es_took_ms,
+            }
+        )
+
     return edges
 
 
@@ -115,6 +130,8 @@ def query_rollup_edges(
     start: str,
     end: str,
     ipv6: Optional[bool],
+    page_size: int = 1000,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     filters: List[Dict[str, Any]] = [{"range": {"minute": {"gte": start, "lt": end}}}]
     if ipv6 is not None:
@@ -126,6 +143,8 @@ def query_rollup_edges(
         filters=filters,
         time_field="minute",
         observation_agg={"sum": {"field": "observations"}},
+        page_size=page_size,
+        diagnostics=diagnostics,
     )
 
 
@@ -139,6 +158,8 @@ def query_observation_edges(
     src: Optional[str],
     dest: Optional[str],
     include_gaps: bool,
+    page_size: int = 1000,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     filters: List[Dict[str, Any]] = [{"range": {"@timestamp": {"gte": start, "lt": end}}}]
     if ipv6 is not None:
@@ -158,7 +179,9 @@ def query_observation_edges(
         filters=filters,
         time_field="@timestamp",
         observation_agg={"value_count": {"field": "source_trace_id"}},
+        page_size=page_size,
         include_adjacency=include_gaps,
+        diagnostics=diagnostics,
     )
 
 
@@ -172,6 +195,7 @@ def query_asn_edges(
     src: Optional[str] = None,
     dest: Optional[str] = None,
     page_size: int = 1000,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Aggregate observed inter-AS transitions from normalized edge observations.
 
@@ -195,6 +219,8 @@ def query_asn_edges(
 
     after: Optional[Dict[str, Any]] = None
     edges: List[Dict[str, Any]] = []
+    page_count = 0
+    es_took_ms = 0
 
     while True:
         composite: Dict[str, Any] = {
@@ -224,6 +250,9 @@ def query_asn_edges(
             track_total_hits=False,
         )
 
+        page_count += 1
+        es_took_ms += int(response.get("took") or 0)
+
         aggregation = response["aggregations"]["asn_edges"]
         buckets = aggregation.get("buckets") or []
 
@@ -247,5 +276,14 @@ def query_asn_edges(
         after = aggregation.get("after_key")
         if not buckets or after is None:
             break
+
+    if diagnostics is not None:
+        diagnostics.update(
+            {
+                "composite_page_size": page_size,
+                "composite_pages": page_count,
+                "elasticsearch_took_ms": es_took_ms,
+            }
+        )
 
     return edges
