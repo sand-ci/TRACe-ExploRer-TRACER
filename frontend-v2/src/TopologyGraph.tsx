@@ -104,6 +104,7 @@ interface TopologyGraphProps {
   data: TopologyResponse;
   focusedNodeId?: string | null;
   selectedEdge?: SelectedTopologyEdge | null;
+  routeDetail?: TraceDetailResponse | null;
   traceDetail?: TraceDetailResponse | null;
   onTelemetry?: (telemetry: RendererTelemetry) => void;
   onSelectNode?: (node: string | null) => void;
@@ -274,6 +275,7 @@ export default function TopologyGraph({
   data,
   focusedNodeId = null,
   selectedEdge = null,
+  routeDetail = null,
   traceDetail = null,
   onTelemetry,
   onSelectNode,
@@ -442,22 +444,46 @@ export default function TopologyGraph({
     const graph = graphRef.current;
     if (!renderer || !graph) return;
 
-    const traceNodes = new Set<string>();
-    const traceEdges = new Set<string>();
+    const overlayDetail = traceDetail ?? routeDetail;
+    const overlayNodes = new Set<string>();
+    const overlayEdges = new Set<string>();
 
-    if (traceDetail) {
-      traceNodes.add(traceDetail.src);
-      for (const hop of traceDetail.hops) traceNodes.add(hop.ip);
-      for (const relationship of traceDetail.relationships) {
-        traceEdges.add(
-          edgeKey(
-            relationship.from_ip,
-            relationship.to_ip,
-            relationship.adjacency,
-          ),
-        );
+    if (overlayDetail) {
+      if (isAsn) {
+        for (const hop of overlayDetail.hops) {
+          if (hop.asn !== null) overlayNodes.add(`AS${hop.asn}`);
+        }
+
+        for (let index = 1; index < overlayDetail.hops.length; index += 1) {
+          const relationship = overlayDetail.relationships[index];
+          const fromAsn = overlayDetail.hops[index - 1]?.asn;
+          const toAsn = overlayDetail.hops[index]?.asn;
+
+          if (
+            relationship?.adjacency === "observed" &&
+            fromAsn !== null &&
+            toAsn !== null &&
+            fromAsn !== toAsn
+          ) {
+            overlayEdges.add(
+              edgeKey(`AS${fromAsn}`, `AS${toAsn}`, "observed"),
+            );
+          }
+        }
+      } else {
+        overlayNodes.add(overlayDetail.src);
+        for (const hop of overlayDetail.hops) overlayNodes.add(hop.ip);
+        for (const relationship of overlayDetail.relationships) {
+          overlayEdges.add(
+            edgeKey(
+              relationship.from_ip,
+              relationship.to_ip,
+              relationship.adjacency,
+            ),
+          );
+        }
+        if (overlayDetail.destination_reached) overlayNodes.add(overlayDetail.dest);
       }
-      if (traceDetail.destination_reached) traceNodes.add(traceDetail.dest);
     }
 
     const neighborNodes =
@@ -470,15 +496,17 @@ export default function TopologyGraph({
       let size = attributes.baseSize;
       let highlighted = false;
 
-      if (traceDetail) {
-        const onTrace = traceNodes.has(nodeId);
-        color = onTrace
-          ? nodeId === traceDetail.dest && traceDetail.destination_reached
+      if (overlayDetail) {
+        const onPath = overlayNodes.has(nodeId);
+        color = onPath
+          ? !isAsn &&
+            nodeId === overlayDetail.dest &&
+            overlayDetail.destination_reached
             ? DESTINATION
             : ACTIVE
           : NODE_DIMMED;
-        size = onTrace ? Math.max(attributes.baseSize + 2.5, 8) : attributes.baseSize;
-        highlighted = onTrace;
+        size = onPath ? Math.max(attributes.baseSize + 2.5, 8) : attributes.baseSize;
+        highlighted = onPath;
       } else if (selectedEdge) {
         const active =
           nodeId === selectedEdge.source || nodeId === selectedEdge.target;
@@ -505,8 +533,8 @@ export default function TopologyGraph({
       let dashColor = attributes.baseDashColor;
       let size = attributes.baseSize;
 
-      if (traceDetail) {
-        const active = traceEdges.has(edgeKey(source, target, attributes.adjacency));
+      if (overlayDetail) {
+        const active = overlayEdges.has(edgeKey(source, target, attributes.adjacency));
         if (active) {
           plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
           dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
@@ -572,7 +600,7 @@ export default function TopologyGraph({
         );
       }
     }
-  }, [focusedNodeId, selectedEdge, traceDetail, isAsn]);
+  }, [focusedNodeId, selectedEdge, routeDetail, traceDetail, isAsn]);
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
@@ -627,6 +655,7 @@ export default function TopologyGraph({
           ? `${selectedEdge.source}->${selectedEdge.target}:${selectedEdge.adjacency}`
           : ""
       }
+      data-route-overlay={routeDetail?.route_id ?? ""}
       data-trace-overlay={traceDetail?.trace_id ?? ""}
       data-topology-mode={isAsn ? "asn" : "router"}
       data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
@@ -641,8 +670,14 @@ export default function TopologyGraph({
           </strong>
           <p className="topology-mode-hint">
             {traceDetail
-              ? "Selected trace highlighted; unrelated topology is dimmed."
-              : selectedEdge
+              ? isAsn
+                ? "Selected trace highlighted as observed inter-AS transitions."
+                : "Selected trace highlighted; unrelated topology is dimmed."
+              : routeDetail
+                ? isAsn
+                  ? "Selected route highlighted from its representative trace using observed inter-AS transitions."
+                  : "Selected route highlighted using its representative raw trace."
+                : selectedEdge
                 ? "Selected relationship highlighted; choose a route and trace below."
                 : focusedNodeId
                   ? isAsn
@@ -692,7 +727,7 @@ export default function TopologyGraph({
             </span>
           )}
           {isAsn && <span>Arrows show transition direction</span>}
-          {(selectedEdge || traceDetail) && (
+          {(selectedEdge || routeDetail || traceDetail) && (
             <span>
               <i className="link-swatch active" aria-hidden="true" />
               Selected path

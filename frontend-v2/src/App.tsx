@@ -74,6 +74,7 @@ export default function App() {
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
   const [nodeSearch, setNodeSearch] = useState("");
+  const [activeRouteDetail, setActiveRouteDetail] = useState<TraceDetailResponse | null>(null);
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -122,18 +123,21 @@ export default function App() {
   function clearExploration() {
     setFocusedNode(null);
     setSelectedEdge(null);
+    setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
   function focusNode(nodeId: string) {
     setFocusedNode(nodeId);
     setSelectedEdge(null);
+    setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
   function selectRelationship(edge: SelectedTopologyEdge) {
     setFocusedNode(null);
     setSelectedEdge(edge);
+    setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
@@ -497,7 +501,8 @@ export default function App() {
               data={data}
               focusedNodeId={focusedNode}
               selectedEdge={selectedEdge}
-              traceDetail={view === "router" ? activeTraceDetail : null}
+              routeDetail={activeRouteDetail}
+              traceDetail={activeTraceDetail}
               onSelectNode={(node) => {
                 setFocusedNode(node);
                 setSelectedEdge(null);
@@ -506,6 +511,7 @@ export default function App() {
               onSelectEdge={(edge) => {
                 setSelectedEdge(edge ? { ...edge, kind: view } : null);
                 setFocusedNode(null);
+                setActiveRouteDetail(null);
                 setActiveTraceDetail(null);
               }}
             />
@@ -518,11 +524,11 @@ export default function App() {
               end={data.window.end}
               sourceFilter={data.filters.src ?? undefined}
               destinationFilter={data.filters.dest ?? undefined}
-              onTraceDetailChange={
-                view === "router" ? setActiveTraceDetail : undefined
-              }
+              onRouteDetailChange={setActiveRouteDetail}
+              onTraceDetailChange={setActiveTraceDetail}
               onClose={() => {
                 setSelectedEdge(null);
+                setActiveRouteDetail(null);
                 setActiveTraceDetail(null);
               }}
             />
