@@ -16,6 +16,7 @@ class Settings:
     es_password: Optional[str] = None
     es_verify_certs: bool = True
     es_ca_certs: Optional[str] = None
+    composite_page_size: int = 1000
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -23,6 +24,9 @@ class Settings:
         if not url:
             raise RuntimeError("TRACER_ES_URL is required")
         verify = os.getenv("TRACER_ES_VERIFY_CERTS", "true").strip().lower()
+        composite_page_size = int(os.getenv("TRACER_COMPOSITE_PAGE_SIZE", "1000"))
+        if not 100 <= composite_page_size <= 10000:
+            raise RuntimeError("TRACER_COMPOSITE_PAGE_SIZE must be between 100 and 10000")
         return cls(
             es_url=url,
             es_index_raw=os.getenv("TRACER_ES_INDEX", "ps_trace-*"),
@@ -33,4 +37,5 @@ class Settings:
             es_password=os.getenv("TRACER_ES_PASSWORD") or None,
             es_verify_certs=verify not in {"0", "false", "no", "off"},
             es_ca_certs=os.getenv("TRACER_ES_CA_CERTS") or None,
+            composite_page_size=composite_page_size,
         )

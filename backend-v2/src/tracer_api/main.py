@@ -68,14 +68,17 @@ def topology(
     src: Optional[str] = Query(None),
     dest: Optional[str] = Query(None),
     include_gaps: bool = Query(False),
+    composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     es = es_client()
     cfg = settings()
+    effective_page_size = composite_page_size or cfg.composite_page_size
 
     # Rollups intentionally omit per-source/destination identity and gaps.
     use_observations = bool(src or dest or include_gaps)
     source = "edge_observations" if use_observations else "rollup_1m"
 
+    diagnostics = {}
     try:
         if use_observations:
             all_edges = query_observation_edges(
@@ -87,6 +90,8 @@ def topology(
                 src=src,
                 dest=dest,
                 include_gaps=include_gaps,
+                page_size=effective_page_size,
+                diagnostics=diagnostics,
             )
         else:
             all_edges = query_rollup_edges(
@@ -95,6 +100,8 @@ def topology(
                 start=start,
                 end=end,
                 ipv6=ipv6,
+                page_size=effective_page_size,
+                diagnostics=diagnostics,
             )
     except NotFoundError as exc:
         raise HTTPException(
@@ -117,7 +124,9 @@ def topology(
             "src": src,
             "dest": dest,
             "include_gaps": include_gaps,
+            "composite_page_size": effective_page_size,
         },
+        "diagnostics": diagnostics,
         "summary": {
             "total_observations": total_observations,
             "returned_observations": returned_observations,
@@ -139,16 +148,22 @@ def topology_asn(
     ipv6: Optional[bool] = Query(None),
     src: Optional[str] = Query(None),
     dest: Optional[str] = Query(None),
+    composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
+    cfg = settings()
+    effective_page_size = composite_page_size or cfg.composite_page_size
+    diagnostics = {}
     try:
         all_edges = query_asn_edges(
             es_client(),
-            index=settings().es_index_edges,
+            index=cfg.es_index_edges,
             start=start,
             end=end,
             ipv6=ipv6,
             src=src,
             dest=dest,
+            page_size=effective_page_size,
+            diagnostics=diagnostics,
         )
     except NotFoundError as exc:
         raise HTTPException(
@@ -171,7 +186,9 @@ def topology_asn(
             "src": src,
             "dest": dest,
             "include_gaps": False,
+            "composite_page_size": effective_page_size,
         },
+        "diagnostics": diagnostics,
         "summary": {
             "total_observations": total_observations,
             "returned_observations": returned_observations,

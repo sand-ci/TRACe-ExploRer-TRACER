@@ -227,6 +227,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["filters"]["ipv6"], True)
         self.assertEqual(rollup.call_args.kwargs["ipv6"], True)
 
+    def test_topology_accepts_bounded_composite_page_override(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_rollup_edges", return_value=[]) as rollup:
+            response = self.client.get(
+                "/api/v2/topology",
+                params={
+                    "start": "now-1h",
+                    "coverage": 90,
+                    "composite_page_size": 5000,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["composite_page_size"], 5000)
+        self.assertEqual(rollup.call_args.kwargs["page_size"], 5000)
+        self.assertIsInstance(rollup.call_args.kwargs["diagnostics"], dict)
+
+    def test_topology_rejects_out_of_range_composite_page_override(self):
+        response = self.client.get(
+            "/api/v2/topology",
+            params={"start": "now-1h", "composite_page_size": 10001},
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_topology_empty_result_is_stable(self):
         with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
             "tracer_api.main.settings", return_value=self.settings
@@ -290,6 +315,24 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["filters"]["dest"], "192.0.2.99")
         self.assertEqual(query.call_args.kwargs["src"], "192.0.2.10")
         self.assertEqual(query.call_args.kwargs["dest"], "192.0.2.99")
+
+    def test_asn_topology_accepts_composite_page_override(self):
+        with patch("tracer_api.main.es_client", return_value=MagicMock()), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch("tracer_api.main.query_asn_edges", return_value=[]) as query:
+            response = self.client.get(
+                "/api/v2/topology/asn",
+                params={
+                    "start": "now-1h",
+                    "coverage": 90,
+                    "composite_page_size": 2000,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["filters"]["composite_page_size"], 2000)
+        self.assertEqual(query.call_args.kwargs["page_size"], 2000)
+        self.assertIsInstance(query.call_args.kwargs["diagnostics"], dict)
 
     def test_asn_labels_returns_registered_holder_names(self):
         with patch(

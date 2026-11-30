@@ -13,6 +13,7 @@ export TRACER_ES_PASSWORD='...'
 export TRACER_ES_INDEX='ps_trace-*'
 export TRACER_ES_EDGE_INDEX='tracer-edge-observations'
 export TRACER_ES_ROLLUP_INDEX='tracer-edges-1m'
+export TRACER_COMPOSITE_PAGE_SIZE='1000'
 ```
 
 ## Install and run
@@ -115,6 +116,39 @@ whether all repeated requests returned the same topology shape
 
 The 24-hour results should be compared with the one-hour production baseline before adding 15-minute or hourly rollup tiers. Coarser rollups should be added only if the fully populated 24-hour measurements show a real latency, response-size, or topology-size need.
 
+
+## Benchmark composite aggregation page size
+
+The topology API reports per-request aggregation diagnostics:
+
+```text
+composite_page_size
+composite_pages
+elasticsearch_took_ms
+```
+
+For controlled performance testing, both topology endpoints accept a bounded
+`composite_page_size` request override from 100 through 10,000. The configured
+default remains `TRACER_COMPOSITE_PAGE_SIZE` and defaults to 1,000.
+
+Use the fixed end from the 24-hour readiness check and compare 1k/2k/5k/10k
+without restarting the API:
+
+```bash
+python -m tracer_api.composite_benchmark \
+  --base-url http://127.0.0.1:8000 \
+  --end "$BENCHMARK_END" \
+  --window 24h \
+  --page-sizes 1000,2000,5000,10000 \
+  --rounds 3 \
+  --output /tmp/tracer-composite-page-benchmark.json
+```
+
+The benchmark rotates router-90, ASN-90, gaps-90, and gaps-100 between rounds
+to reduce simple cache-order bias. It records end-to-end request latency,
+Elasticsearch-reported cumulative `took`, and composite page count. Choose a
+new production default only from these fixed-window measurements; do not infer
+that a larger page is automatically faster.
 
 ## Benchmark route drill-down
 

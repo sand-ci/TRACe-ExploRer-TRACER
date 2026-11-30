@@ -156,6 +156,52 @@ The 90% overview reduced the edge set by about 69% while retaining 90.001% of ob
 
 Detailed evidence: [TRACER v2 one-hour production operational baseline](TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md).
 
+### Fully populated 24-hour production topology benchmark
+
+On 2026-11-30, the fixed-end production readiness check covered
+`2026-11-29T18:59:00Z` through `2026-11-30T18:59:00Z` with all 1,440
+one-minute buckets present, zero empty buckets, and zero unusually thin
+minutes.
+
+The rollup-backed router topology contained 7,171 total edges and 7,486,966
+observations. Coverage results were stable across three repetitions:
+
+```text
+coverage   returned edges   returned nodes   response bytes   latency range
+90%             1,842           1,116          317,843        0.350-4.971 s
+95%             2,726           1,341          452,010        0.347-0.371 s
+99%             4,512           1,539          711,496        0.520-0.568 s
+100%            7,171           1,819        1,095,556        0.503-0.654 s
+```
+
+The 90% view retained 90.001% of observations with 1,842 edges. The repeated
+fixed-window topology shape was stable.
+
+Observation-backed measurements exposed a separate cold/warm-query issue:
+
+```text
+ASN 90%     86 edges       1.016-3.135 s
+ASN 100%   273 edges       0.048-0.280 s
+gaps 90%  2,618 edges      0.640-28.088 s
+gaps 100% 13,090 edges     0.922-3.454 s
+```
+
+These timings do not support adding 15-minute/hourly router rollups for
+latency. The next performance gate is composite-aggregation behavior and
+cache/order effects, especially for observation-backed gap topology. Before
+adding another time tier, benchmark composite page sizes 1k/2k/5k/10k using
+the same fixed window and record both end-to-end latency and
+Elasticsearch-reported aggregation time/page count.
+
+Architecture decisions from this gate:
+
+- keep `tracer-edges-1m` as the router topology layer;
+- do not add 15-minute/hourly router rollups for latency yet;
+- keep 90% as the default overview coverage;
+- optimize observation-backed gap topology before treating it as reliably interactive;
+- proceed with a compact historical ASN summary for retention/functionality rather than graph-size performance;
+- continue 3-day and 7-day rollup benchmarks as retention fills.
+
 ### Independent validation of expected derived-document rate
 
 The current edge extractor emits one normalized edge-observation document for each observed traceroute hop after truncating to the common `hops`/`ttls` length. The standalone analyzer counts hop observations using the same truncation rule. Therefore, for valid records:
@@ -222,8 +268,9 @@ Implemented today:
 
 Remaining:
 
-- representative fully populated 24-hour production topology benchmark
-- optional coarser summary layers only if evidence demonstrates a need
+- composite page-size/cold-query benchmark for router, ASN, and gap topology
+- 3-day and 7-day rollup benchmarks as retention fills
+- optional coarser summary layers only if those later measurements demonstrate a need
 - deploy the production runtime on `capsrv3.aglt2.org`
 - production browser validation of the real frontend against the managed API on `capsrv3.aglt2.org`
 - split least-privilege production Elasticsearch identities
