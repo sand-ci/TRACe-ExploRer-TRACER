@@ -165,7 +165,6 @@ export default function DrilldownPanel({
       void fetchTraceDetail(route.representative_trace_id)
         .then((detail) => {
           if (requestGeneration.current !== generation) return;
-          if (selectedTrace) return;
           onRouteDetailChange?.(detail);
         })
         .catch(() => {

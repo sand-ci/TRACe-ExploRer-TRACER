@@ -4,51 +4,6 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
   const pageErrors: Error[] = [];
   page.on("pageerror", (error) => pageErrors.push(error));
 
-  await page.route("**/api/v2/traces/trace-asn", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        trace_id: "trace-asn",
-        timestamp: "2026-11-29T21:59:00Z",
-        route_id: "route-asn",
-        legacy_route_sha1: "legacy-asn",
-        src: "192.0.2.10",
-        dest: "192.0.2.99",
-        ipv6: false,
-        destination_reached: true,
-        source: {
-          name: "raw_ps_trace",
-          index_pattern: "ps_trace-*",
-          authoritative: true,
-        },
-        hops: [
-          { ttl: 1, ip: "192.0.2.1", asn: 64500, rtt_ms: 1.1 },
-          { ttl: 2, ip: "192.0.2.2", asn: 64501, rtt_ms: 2.2 },
-        ],
-        relationships: [
-          {
-            from_ip: "192.0.2.10",
-            to_ip: "192.0.2.1",
-            from_ttl: 0,
-            to_ttl: 1,
-            ttl_delta: 1,
-            adjacency: "observed",
-            missing_hops: 0,
-          },
-          {
-            from_ip: "192.0.2.1",
-            to_ip: "192.0.2.2",
-            from_ttl: 1,
-            to_ttl: 2,
-            ttl_delta: 1,
-            adjacency: "observed",
-            missing_hops: 0,
-          },
-        ],
-      }),
-    });
-  });
-
   await page.route("**/api/v2/routes?**", async (route) => {
     const url = new URL(route.request().url());
     const cursor = url.searchParams.get("cursor");
@@ -626,6 +581,88 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
 test("ASN overview drills into routes using ASN transition filters", async ({ page }) => {
   let topologyRequestUrl = "";
   let routeRequestUrl = "";
+
+  await page.route("**/api/v2/traces/trace-asn", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        trace_id: "trace-asn",
+        timestamp: "2026-11-29T21:59:00Z",
+        route_id: "route-asn",
+        legacy_route_sha1: "legacy-asn",
+        src: "192.0.2.10",
+        dest: "192.0.2.99",
+        ipv6: false,
+        destination_reached: true,
+        source: {
+          name: "raw_ps_trace",
+          index_pattern: "ps_trace-*",
+          authoritative: true,
+        },
+        hops: [
+          { ttl: 1, ip: "192.0.2.1", asn: 64500, rtt_ms: 1.1 },
+          { ttl: 2, ip: "192.0.2.2", asn: 64501, rtt_ms: 2.2 },
+        ],
+        relationships: [
+          {
+            from_ip: "192.0.2.10",
+            to_ip: "192.0.2.1",
+            from_ttl: 0,
+            to_ttl: 1,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.1",
+            to_ip: "192.0.2.2",
+            from_ttl: 1,
+            to_ttl: 2,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/traces?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        source: {
+          name: "edge_observations",
+          retention: "48h",
+          historical_completeness: "bounded_by_retention",
+        },
+        filters: {
+          route_id: "route-asn",
+          from_ip: null,
+          to_ip: null,
+          adjacency: null,
+          src: "192.0.2.10",
+          dest: "192.0.2.99",
+          ipv6: null,
+        },
+        summary: { returned_traces: 1 },
+        traces: [
+          {
+            trace_id: "trace-asn",
+            timestamp: "2026-11-29T21:59:00Z",
+            route_id: "route-asn",
+            legacy_route_sha1: "legacy-asn",
+            src: "192.0.2.10",
+            dest: "192.0.2.99",
+            ipv6: false,
+            destination_reached: true,
+          },
+        ],
+        next_cursor: null,
+      }),
+    });
+  });
 
   await page.route("**/api/v2/topology/asn?**", async (route) => {
     topologyRequestUrl = route.request().url();
