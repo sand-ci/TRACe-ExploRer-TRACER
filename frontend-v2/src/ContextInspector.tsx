@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type {
   SelectedTopologyEdge,
   TopologyResponse,
@@ -41,6 +43,8 @@ export default function ContextInspector({
   asnHolders = {},
   onClear,
 }: ContextInspectorProps) {
+  const [compactOpen, setCompactOpen] = useState(false);
+
   const focusedNode = focusedNodeId
     ? data.nodes.find((node) => node.id === focusedNodeId) ?? null
     : null;
@@ -64,6 +68,36 @@ export default function ContextInspector({
       aria-label="Selection inspector"
       aria-live="polite"
     >
+      <button
+        className="responsive-panel-toggle"
+        type="button"
+        aria-expanded={compactOpen}
+        aria-controls="context-inspector-content"
+        onClick={() => setCompactOpen((current) => !current)}
+      >
+        <span>
+          <span className="metric-label">Context</span>
+          <strong>
+            {traceDetail
+              ? "Selected trace"
+              : routeDetail
+                ? "Selected route"
+                : selectedEdge
+                  ? "Selected relationship"
+                  : focusedNode
+                    ? view === "asn"
+                      ? "Focused ASN"
+                      : "Focused router"
+                    : "Topology overview"}
+          </strong>
+        </span>
+        <span aria-hidden="true">{compactOpen ? "−" : "+"}</span>
+      </button>
+
+      <div
+        id="context-inspector-content"
+        className={`responsive-panel-content ${compactOpen ? "compact-open" : ""}`}
+      >
       <header className="context-inspector-header">
         <div>
           <p className="eyebrow">Context inspector</p>
@@ -254,6 +288,7 @@ export default function ContextInspector({
           </p>
         </div>
       )}
+      </div>
     </aside>
   );
 }

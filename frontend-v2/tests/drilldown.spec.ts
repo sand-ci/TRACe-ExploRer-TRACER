@@ -861,3 +861,99 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   expect(url.searchParams.get("dest")).toBe("192.0.2.99");
   expect(url.searchParams.get("from_ip")).toBeNull();
 });
+
+
+test("narrow workspace exposes filter and context drawers", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 900 });
+
+  await page.route("**/api/v2/topology/asn?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        resolution: "asn_observations",
+        coverage_requested: 90,
+        coverage_actual: 90,
+        filters: {
+          ipv6: null,
+          src: null,
+          dest: null,
+          include_gaps: false,
+        },
+        summary: {
+          total_observations: 100,
+          returned_observations: 90,
+          total_edges: 1,
+          returned_edges: 1,
+          returned_nodes: 2,
+        },
+        nodes: [
+          { id: "AS64500", observations: 90 },
+          { id: "AS64501", observations: 80 },
+        ],
+        edges: [
+          {
+            source: "AS64500",
+            target: "AS64501",
+            observations: 90,
+            adjacency: "observed",
+            rtt_to_ms: { min: null, max: null },
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/asn/labels?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        source: {
+          name: "RIPEstat",
+          endpoint: "as-overview",
+          semantics: "registered ASN holder name",
+          cache_ttl_seconds: 86400,
+        },
+        labels: [],
+      }),
+    });
+  });
+
+  await page.goto("/");
+
+  const rail = page.getByRole("complementary", {
+    name: "Query and topology exploration controls",
+  });
+  const filterToggle = rail.getByRole("button", {
+    name: /Filters & exploration/i,
+  });
+
+  await expect(filterToggle).toBeVisible();
+  await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(rail.getByLabel("View")).toBeHidden();
+
+  await filterToggle.click();
+  await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(rail.getByLabel("View")).toBeVisible();
+  await rail.getByRole("button", { name: /load topology/i }).click();
+
+  const graph = page.locator('.topology-panel[aria-label="Interactive topology graph"]');
+  await expect(graph).toBeVisible();
+
+  const inspector = page.getByRole("complementary", {
+    name: "Selection inspector",
+  });
+  const contextToggle = inspector.getByRole("button", { name: /Context/i });
+
+  await expect(contextToggle).toBeVisible();
+  await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    inspector.getByRole("heading", { name: "Topology overview" }),
+  ).toBeHidden();
+
+  await contextToggle.click();
+  await expect(contextToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    inspector.getByRole("heading", { name: "Topology overview" }),
+  ).toBeVisible();
+});

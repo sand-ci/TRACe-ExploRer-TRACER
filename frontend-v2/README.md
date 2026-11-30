@@ -53,6 +53,7 @@ The initial shell provides:
 - loading and error states;
 - a compact analysis-oriented application header and denser topology summary cards;
 - a persistent left query/exploration rail with time, coverage, topology-level, address-family, gap, and path-context controls;
+- responsive filter and context drawers below 1100px so the topology canvas remains the primary surface;
 - topology summary cards;
 - Sigma.js WebGL topology rendering;
 - Graphology graph construction from the typed API response;
@@ -193,7 +194,9 @@ npm run test:drilldown
 
 The normal `npm run test:renderer` command runs the full Playwright test directory, so GitHub Actions also exercises this drill-down scenario on every frontend change.
 
-The mocked scenario validates:
+The mocked scenario validates desktop drill-down behavior plus narrow-workspace filter/context disclosure behavior.
+
+It validates:
 
 - selected-edge route loading;
 - route cursor continuation;
