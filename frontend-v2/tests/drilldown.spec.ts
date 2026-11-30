@@ -279,8 +279,8 @@ test("validation_edge_rank opens the real drill-down panel after topology load",
         coverage_actual: 100,
         filters: {
           ipv6: null,
-          src: "192.0.2.10",
-          dest: "192.0.2.99",
+          src: null,
+          dest: null,
           include_gaps: false,
         },
         summary: {
@@ -588,8 +588,8 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
         coverage_actual: 91.2,
         filters: {
           ipv6: null,
-          src: null,
-          dest: null,
+          src: "192.0.2.10",
+          dest: "192.0.2.99",
           include_gaps: false,
         },
         summary: {
