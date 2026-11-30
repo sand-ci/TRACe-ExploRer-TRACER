@@ -1,0 +1,18 @@
+[Unit]
+Description=TRACER v2 edge observation worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tracer
+Group=tracer
+EnvironmentFile=/etc/tracer/edge-worker.env
+WorkingDirectory=/opt/tracer/TRACe-ExploRer-TRACER/topology-analyzer
+ExecStart=/opt/tracer/TRACe-ExploRer-TRACER/topology-analyzer/.venv/bin/tracer-edge-worker --state-file /var/lib/tracer/tracer-edge-worker.json --max-window-seconds 300 --safety-delay-seconds 120
+StateDirectory=tracer
+StateDirectoryMode=0750
+UMask=0077
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
