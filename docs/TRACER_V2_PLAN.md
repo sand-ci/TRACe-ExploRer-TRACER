@@ -202,6 +202,39 @@ Architecture decisions from this gate:
 - proceed with a compact historical ASN summary for retention/functionality rather than graph-size performance;
 - continue 3-day and 7-day rollup benchmarks as retention fills.
 
+### Composite page-size production tuning
+
+A follow-up fixed-window benchmark compared composite page sizes 1,000, 2,000,
+5,000, and 10,000 while rotating router-90, ASN-90, gaps-90, and gaps-100
+between rounds.
+
+Median end-to-end results:
+
+```text
+case        1k       2k       5k       10k
+router-90   4.965s   2.089s   2.386s   1.984s
+gaps-90     3.387s   4.400s   0.505s   0.472s
+gaps-100    1.313s   1.779s   1.158s   0.754s
+asn-90      0.187s   2.029s   2.919s   0.841s
+```
+
+The cumulative Elasticsearch `took` values tracked end-to-end latency closely,
+showing that the dominant variance is inside Elasticsearch rather than FastAPI
+serialization.
+
+Decision:
+
+```text
+router/observation topology   composite page size 10000
+ASN topology                  composite page size 1000
+```
+
+This reduces router pagination from 9 to 2 composite pages and gap pagination
+from 15 to 3 pages for the measured 24-hour topology. It does not eliminate
+cold-query variance: occasional multi-second Elasticsearch outliers remain,
+so the new defaults are a measured pagination optimization rather than a cure
+for cache/cluster contention.
+
 ### Independent validation of expected derived-document rate
 
 The current edge extractor emits one normalized edge-observation document for each observed traceroute hop after truncating to the common `hops`/`ttls` length. The standalone analyzer counts hop observations using the same truncation rule. Therefore, for valid records:
@@ -268,7 +301,8 @@ Implemented today:
 
 Remaining:
 
-- composite page-size/cold-query benchmark for router, ASN, and gap topology
+- validate the split 10k router/gap and 1k ASN composite defaults after deployment
+- investigate remaining Elasticsearch cold-query outliers if they remain operationally significant
 - 3-day and 7-day rollup benchmarks as retention fills
 - optional coarser summary layers only if those later measurements demonstrate a need
 - deploy the production runtime on `capsrv3.aglt2.org`
