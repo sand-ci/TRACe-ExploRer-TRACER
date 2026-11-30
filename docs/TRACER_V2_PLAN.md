@@ -231,6 +231,31 @@ Remaining:
 - reverse proxy/TLS/public frontend deployment on `capsrv3.aglt2.org`
 - fixed-window WAN-path benchmark from `capsrv3.aglt2.org` to UChicago Elasticsearch
 
+### Architecture decision gate after storage validation
+
+The 9-10M documents/day estimate by itself is not sufficient reason to abandon the normalized-observation -> Elasticsearch-transform design. The target cluster is a large NVMe-backed Elasticsearch deployment, so the operational cost must be measured on that cluster rather than inferred from document count alone.
+
+Before committing to either the current two-stage design or a direct raw-trace -> minute-summary worker, benchmark both the storage cost and query/transform behavior.
+
+Keep the current architecture through the bounded validation phase:
+
+```text
+ps_trace-* -> tracer-edge-observations -> tracer-edges-1m
+```
+
+Then choose between:
+
+```text
+A. Keep two-stage design
+   if storage, transform load, and filtered-query value are acceptable.
+
+B. Direct aggregation
+   ps_trace-* -> Python minute aggregation -> tracer-edges-1m
+   if the observation stream adds unacceptable storage/indexing cost relative to its diagnostic and filtering value.
+```
+
+This is an evidence-based decision gate, not a predetermined migration to direct aggregation.
+
 ## 5. Topology semantics
 
 ![TRACER v2 observed-link and gap semantics](branding/tracer-v2-network-semantics.svg)
