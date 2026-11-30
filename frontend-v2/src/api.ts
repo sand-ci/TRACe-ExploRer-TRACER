@@ -13,6 +13,8 @@ export interface TopologyQuery {
   coverage: number;
   family: AddressFamily;
   includeGaps: boolean;
+  src?: string;
+  dest?: string;
 }
 
 export interface RouteQuery {
@@ -23,6 +25,8 @@ export interface RouteQuery {
   fromAsn?: number;
   toAsn?: number;
   adjacency?: TopologyAdjacency;
+  src?: string;
+  dest?: string;
   cursor?: string | null;
   limit?: number;
 }
@@ -56,6 +60,8 @@ export async function fetchTopology(query: TopologyQuery): Promise<TopologyRespo
   if (query.includeGaps) {
     params.set("include_gaps", "true");
   }
+  if (query.src) params.set("src", query.src);
+  if (query.dest) params.set("dest", query.dest);
 
   if (query.family === "ipv4") {
     params.set("ipv6", "false");
@@ -81,6 +87,8 @@ export async function fetchAsnTopology(query: TopologyQuery): Promise<TopologyRe
   } else if (query.family === "ipv6") {
     params.set("ipv6", "true");
   }
+  if (query.src) params.set("src", query.src);
+  if (query.dest) params.set("dest", query.dest);
 
   return getJson<TopologyResponse>(
     `/api/v2/topology/asn?${params.toString()}`,
@@ -103,6 +111,8 @@ export async function fetchRoutes(query: RouteQuery): Promise<RouteListResponse>
     params.set("to_asn", String(query.toAsn));
   }
   if (query.adjacency) params.set("adjacency", query.adjacency);
+  if (query.src) params.set("src", query.src);
+  if (query.dest) params.set("dest", query.dest);
   if (query.cursor) params.set("cursor", query.cursor);
 
   return getJson<RouteListResponse>(
