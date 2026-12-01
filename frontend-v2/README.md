@@ -63,7 +63,7 @@ The initial shell provides:
 - native dashed rendering for gap relationships;
 - an off-by-default gap overlay that requests `include_gaps=true` only when enabled;
 - a persistent context inspector for overview, node, relationship, route, and trace selection states, including ranked one-hop connectivity for focused nodes and route-summary metadata for selected routes;
-- edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph;
+- edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph, with ranked route variants and relative observation bars;
 - cursor-paginated route and trace lists;
 - authoritative raw trace detail with ordered TTL replies, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 

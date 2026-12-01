@@ -241,6 +241,20 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
   await page.getByRole("button", { name: "Load more routes" }).click();
   await expect(page.getByText("21 trace observations")).toBeVisible();
 
+  const routesPanel = page.getByRole("region", { name: "Routes" });
+  await expect(routesPanel.getByLabel("Route rank 1")).toBeVisible();
+  await expect(routesPanel.getByLabel("Route rank 2")).toBeVisible();
+  await expect(
+    routesPanel.getByRole("progressbar", {
+      name: "Relative observations for route-a",
+    }),
+  ).toHaveAttribute("aria-valuenow", "100");
+  await expect(
+    routesPanel.getByRole("progressbar", {
+      name: "Relative observations for route-b",
+    }),
+  ).toHaveAttribute("aria-valuenow", "7");
+
   await page.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.99/ }).first().click();
   await expect(page.getByText("Destination not reached")).toBeVisible();
 

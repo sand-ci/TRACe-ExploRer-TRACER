@@ -223,6 +223,13 @@ export default function DrilldownPanel({
     }
   }
 
+  const rankedRoutes = [...routes].sort(
+    (a, b) =>
+      b.observations - a.observations ||
+      a.route_id.localeCompare(b.route_id),
+  );
+  const maxRouteObservations = rankedRoutes[0]?.observations ?? 0;
+
   async function selectTrace(trace: TraceSummary) {
     const generation = ++requestGeneration.current;
     setSelectedTrace(trace);
@@ -301,24 +308,46 @@ export default function DrilldownPanel({
           )}
 
           <div className="drilldown-list">
-            {routes.map((route) => (
-              <button
-                className={`drilldown-item ${selectedRoute?.route_id === route.route_id ? "selected" : ""}`}
-                type="button"
-                key={route.route_id}
-                onClick={() => void selectRoute(route)}
-              >
-                <span className="drilldown-item-title">
-                  {route.src ?? "unknown source"} <span aria-hidden="true">→</span>{" "}
-                  {route.dest ?? "unknown destination"}
-                </span>
-                <span>{route.observations.toLocaleString()} trace observations</span>
-                <span>
-                  {timestampLabel(route.first_seen)} – {timestampLabel(route.last_seen)}
-                </span>
-                <code title={route.route_id}>{shortId(route.route_id)}</code>
-              </button>
-            ))}
+            {rankedRoutes.map((route, index) => {
+              const relativePercent =
+                maxRouteObservations > 0
+                  ? Math.round((route.observations / maxRouteObservations) * 100)
+                  : 0;
+              return (
+                <button
+                  className={`drilldown-item route-variant-item ${selectedRoute?.route_id === route.route_id ? "selected" : ""}`}
+                  type="button"
+                  key={route.route_id}
+                  onClick={() => void selectRoute(route)}
+                >
+                  <span className="route-variant-rank" aria-label={`Route rank ${index + 1}`}>
+                    #{index + 1}
+                  </span>
+                  <span className="drilldown-item-title">
+                    {route.src ?? "unknown source"} <span aria-hidden="true">→</span>{" "}
+                    {route.dest ?? "unknown destination"}
+                  </span>
+                  <span className="route-variant-count">
+                    {route.observations.toLocaleString()} trace observations
+                  </span>
+                  <span
+                    className="route-variant-bar"
+                    role="progressbar"
+                    aria-label={`Relative observations for ${route.route_id}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={relativePercent}
+                    title={`${relativePercent}% of the busiest loaded route`}
+                  >
+                    <i style={{ width: `${relativePercent}%` }} aria-hidden="true" />
+                  </span>
+                  <span>
+                    {timestampLabel(route.first_seen)} – {timestampLabel(route.last_seen)}
+                  </span>
+                  <code title={route.route_id}>{shortId(route.route_id)}</code>
+                </button>
+              );
+            })}
           </div>
 
           {routeCursor && (
