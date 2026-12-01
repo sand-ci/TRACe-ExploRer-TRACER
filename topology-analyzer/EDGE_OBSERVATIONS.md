@@ -241,3 +241,12 @@ The mapping update only adds new keyword fields; it does not rewrite existing
 documents. Existing observations therefore remain valid but have no endpoint
 metadata unless they were created after this extractor change or were explicitly
 backfilled.
+
+The extractor checks the current data-stream write index mapping at runtime.
+Until all endpoint fields are present, it continues writing the existing
+IP/topology-only document shape and reports
+`endpoint_metadata_enabled: false`. Once the live mapping is present, the same
+worker automatically begins preserving endpoint metadata and reports
+`endpoint_metadata_enabled: true`. This prevents a normal deployment from
+breaking the strict-mapped production stream if code is updated before the
+mapping migration is applied.
