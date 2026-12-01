@@ -377,3 +377,19 @@ The semantic renderer fixture exercises both roles, and the renderer smoke suite
 the expected marker grammar alongside the visual screenshot evidence. Selection and
 route overlays may increase prominence, but they do not change the source/destination
 role meaning.
+
+
+## Gap interaction semantics
+
+Gap relationships preserve their semantic treatment through every interaction state.
+
+- default gap: dashed blue-gray;
+- selected route gap: stronger dashed blue-gray, never cyan;
+- directly selected gap: stronger dashed blue-gray;
+- focused-neighborhood gap: dashed blue-gray;
+- hovered gap: stronger dashed blue-gray;
+- dimmed background gap: low-opacity dashed blue-gray.
+
+Selection and hover use width/opacity for emphasis rather than changing a gap into the
+cyan observed-link treatment. This keeps a missing-TTL relationship visually distinct
+from physical adjacency at all times.

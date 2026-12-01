@@ -44,6 +44,14 @@ for (const profile of profiles) {
         "data-destination-marker",
         "diamond-terminal",
       );
+      await expect(graph).toHaveAttribute(
+        "data-selected-gap-style",
+        "dashed-blue-gray",
+      );
+      await expect(graph).toHaveAttribute(
+        "data-hovered-gap-style",
+        "dashed-blue-gray",
+      );
     }
 
     await page.screenshot({
