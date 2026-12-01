@@ -1,0 +1,140 @@
+import { useEffect, useRef } from "react";
+
+interface HelpDrawerProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="help-drawer-backdrop" role="presentation" onMouseDown={onClose}>
+      <aside
+        className="help-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-drawer-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="help-drawer-header">
+          <div>
+            <p className="eyebrow">TRACER v2 help</p>
+            <h2 id="help-drawer-title">How to read the topology workspace</h2>
+          </div>
+          <button
+            ref={closeButtonRef}
+            className="secondary-button"
+            type="button"
+            onClick={onClose}
+          >
+            Close help
+          </button>
+        </header>
+
+        <div className="help-drawer-body">
+          <section>
+            <h3>Start with the query rail</h3>
+            <p>
+              Choose the time window, coverage, topology level, address family, and
+              optional source/destination context. Coverage changes which edges are
+              returned; excluded edges are not kept as faded geometry.
+            </p>
+          </section>
+
+          <section>
+            <h3>Topology semantics</h3>
+            <dl className="help-semantics">
+              <div>
+                <dt>
+                  <i className="link-swatch observed" aria-hidden="true" />
+                  Observed link
+                </dt>
+                <dd>Consecutive responding TTLs; rendered as a solid relationship.</dd>
+              </div>
+              <div>
+                <dt>
+                  <i className="link-swatch gap" aria-hidden="true" />
+                  Gap relationship
+                </dt>
+                <dd>
+                  One or more TTL replies are missing. Intermediate routers are unknown,
+                  so this is never presented as a physical adjacency.
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <i className="link-swatch active" aria-hidden="true" />
+                  Selected path
+                </dt>
+                <dd>
+                  The active edge, route, or trace is emphasized while unrelated topology
+                  is dimmed.
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section>
+            <h3>Investigate from topology to evidence</h3>
+            <ol>
+              <li>Select a router, ASN, or relationship in the graph or left rail.</li>
+              <li>
+                Use the context inspector to confirm endpoints, counts, semantics, and
+                RTT-to-hop values.
+              </li>
+              <li>
+                For a relationship, use the evidence drawer below the graph to choose a
+                canonical route, then a specific traceroute.
+              </li>
+              <li>
+                Raw trace detail is authoritative for hop order, TTL gaps, and
+                source-to-hop RTT values.
+              </li>
+            </ol>
+          </section>
+
+          <section>
+            <h3>Important interpretation rules</h3>
+            <ul>
+              <li>RTT is source-to-hop RTT, not measured physical link latency.</li>
+              <li>Missing TTLs never create synthetic routers or ordinary links.</li>
+              <li>
+                An incomplete trace never implies that the last responding hop is adjacent
+                to the destination.
+              </li>
+              <li>
+                ASN overview shows observed inter-AS transitions; arrows indicate
+                transition direction.
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h3>Export</h3>
+            <p>
+              Export JSON saves the active query, selection identifiers, and returned
+              topology response. It intentionally does not bundle authoritative raw
+              trace-detail payloads.
+            </p>
+          </section>
+        </div>
+      </aside>
+    </div>
+  );
+}
