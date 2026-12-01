@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -10,6 +11,7 @@ from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
 from .config import Settings
 from .elastic import build_client
 from .frontend_static import mount_frontend_from_env
+from .health_snapshot import load_health_snapshot
 from .routes import query_route_summaries
 from .topology import build_nodes, query_asn_edges, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
@@ -57,6 +59,15 @@ def status():
             "rollup": {"name": cfg.es_index_rollup, "exists": exists(cfg.es_index_rollup)},
         },
     }
+
+
+@app.get("/api/v2/health")
+def health():
+    cfg = settings()
+    return load_health_snapshot(
+        Path(cfg.health_snapshot_path),
+        max_age_seconds=cfg.health_snapshot_max_age_seconds,
+    )
 
 
 @app.get("/api/v2/topology")
