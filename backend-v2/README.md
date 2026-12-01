@@ -36,6 +36,7 @@ GET /api/v2/health
 GET /api/v2/sites?q=Michigan                      (recent directory, default start=now-2h)
 GET /api/v2/corridors?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
 GET /api/v2/corridor/summary?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
+GET /api/v2/corridor/compare?src_site=..&dest_site=..&before_start=..&before_end=..&after_start=..&after_end=..
 GET /api/v2/endpoints?start=now-1h&direction=source
 GET /api/v2/topology?start=now-24h&end=now&coverage=90[&src_site=..&dest_site=..]
 GET /api/v2/topology/asn?start=now-1h&coverage=90[&src_site=..&dest_site=..]
@@ -217,6 +218,64 @@ Semantics:
 - `source_rtt_ms` is source -> hop RTT of the representative trace, not link
   latency;
 - every `trace_id` resolves through `/api/v2/traces/{trace_id}`.
+
+### `/api/v2/corridor/compare` — before/after comparison
+
+Answers "did the route change between two periods, and was it an AS-path change
+or only routers inside the same networks?" for one site corridor.
+
+Parameters: `src_site`, `dest_site`, `before_start`, `before_end`,
+`after_start`, `after_end` (ISO-8601 or `now` / `now-<n>[smhd]`), `ipv6`,
+`min_share` (default 0.05, range 0.01-0.5), `common_host_pairs` (default true).
+The period parameter names match the planned ps-triage deep-link contract.
+
+How it works:
+
+- sites are resolved **once** over the span of both periods, so endpoint churn
+  cannot look like a route change;
+- by default only **host pairs measured in both periods** are compared:
+  different host pairs of one site pair often take different networks, so a
+  change in which pairs were measured would otherwise look like a route change.
+  Excluded pairs and the compared fraction of each period's traces are
+  reported;
+- canonical route IDs are **not** compared (missing-reply patterns make many
+  traces unique). Each period instead gets the share of its traces that
+  traverse every router, observed relationship, gap relationship, ASN and AS
+  transition (distinct `source_trace_id`), so periods of different lengths
+  compare fairly;
+- each item gets a status with hysteresis (`absent_share = min_share / 5`):
+
+```text
+gained   share >= min_share after and < absent_share before
+lost     share >= min_share before and < absent_share after
+shifted  otherwise |share change| >= min_share
+shared   otherwise present (>= min_share) in a period
+minor    below min_share in both periods
+```
+
+  A single cut-off turned ordinary ECMP jitter (e.g. 5.5% -> 4.6%) into false
+  changes on live data (15 of 45 corridors flagged between two 12 h halves);
+  with hysteresis 4 remained, each a genuinely new router;
+- verdict: `as_path_change` if any ASN or AS transition is gained/lost,
+  otherwise `router_change` if any router or observed relationship is
+  gained/lost, otherwise `share_shift`, otherwise `stable`, with caveats for
+  partial host-pair coverage, low volume, scan truncation, overlapping periods,
+  and (when `common_host_pairs=false`) a changed host-pair mix;
+- gap relationships are reported separately and never count as links or AS
+  transitions; nothing is inferred toward an unreached destination;
+- routers carry `median_source_rtt_ms` per period (source -> hop RTT, not link
+  latency);
+- every gained item carries up to 3 recent trace IDs from the after period and
+  every lost item from the before period (`/api/v2/traces/{trace_id}`).
+
+Cost: two host-pair scans and a handful of bounded composite aggregations per
+period, run in parallel; live 12 h vs 12 h comparisons took 0.2-0.7 s cold.
+
+`python -m tracer_api.corridor_validation ... --compare-split <ISO>` validates
+the comparison for `before=[start, split)` and `after=[split, end)`: status and
+verdict rules, gap separation, inter-AS transitions, evidence periods, common
+host pairs, and that a changed router's evidence trace really traverses that
+router inside its period.
 
 ### Route ordering
 

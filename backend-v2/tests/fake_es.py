@@ -8,6 +8,7 @@ against realistic observation documents instead of hand-written responses.
 from __future__ import annotations
 
 import fnmatch
+from datetime import datetime, timezone
 import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -29,14 +30,34 @@ def _match_term(doc_value: Any, spec: Any) -> bool:
     return doc_value == spec
 
 
+def _as_instant(value: Any) -> Any:
+    """Parse ISO timestamps so comparisons are chronological like Elasticsearch
+    (string comparison would order "11:00:00.000Z" before "11:00:00Z")."""
+    if not isinstance(value, str):
+        return value
+    text = value.replace("Z", "+00:00")
+    if "." in text:
+        head, _, rest = text.partition(".")
+        digits = "".join(ch for ch in rest if ch.isdigit())
+        tz = rest[len(digits):]
+        text = f"{head}.{(digits + '000000')[:6]}{tz}"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return value
+    # Elasticsearch treats timestamps without an offset as UTC.
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 def _range_ok(doc_value: Any, spec: Dict[str, Any]) -> bool:
     # Date math ("now-1h") is treated as unbounded; ISO bounds are compared.
     for op, bound in spec.items():
         if not isinstance(bound, str) or bound.startswith("now") or doc_value is None:
             continue
-        if op == "gte" and not doc_value >= bound:
+        left, right = _as_instant(doc_value), _as_instant(bound)
+        if op == "gte" and not left >= right:
             return False
-        if op == "lt" and not doc_value < bound:
+        if op == "lt" and not left < right:
             return False
     return True
 
@@ -86,6 +107,8 @@ class FakeObservationES:
         aggs = kwargs.get("aggs")
         if aggs:
             (name, spec), = aggs.items()
+            if "filters" in spec:
+                return {"took": 1, "aggregations": {name: self._filters(docs, spec)}}
             return {"took": 1, "aggregations": {name: self._composite(docs, spec)}}
         return {"took": 1, "hits": {"hits": self._hits(docs, kwargs)}}
 
@@ -142,6 +165,17 @@ class FakeObservationES:
                     bucket[sub_name] = {"value": picked, "value_as_string": picked}
                 elif kind == "cardinality":
                     bucket[sub_name] = {"value": len(set(values))}
+                elif kind == "percentiles":
+                    ordered = sorted(values)
+                    out = {}
+                    for pct in body.get("percents", [50]):
+                        if not ordered:
+                            out[f"{float(pct)}"] = None
+                            continue
+                        rank = (len(ordered) - 1) * float(pct) / 100.0
+                        low, high = int(rank), min(int(rank) + 1, len(ordered) - 1)
+                        out[f"{float(pct)}"] = ordered[low] + (ordered[high] - ordered[low]) * (rank - low)
+                    bucket[sub_name] = {"values": out}
                 elif kind in ("value_count",):
                     bucket[sub_name] = {"value": len(values)}
                 elif kind == "sum":
@@ -154,6 +188,23 @@ class FakeObservationES:
         if buckets:
             result["after_key"] = dict(buckets[-1]["key"])
         return result
+
+    def _filters(self, docs: List[Dict[str, Any]], spec: Dict[str, Any]) -> Dict[str, Any]:
+        buckets: Dict[str, Any] = {}
+        for key, query in spec["filters"]["filters"].items():
+            members = [d for d in docs if matches(d, query)]
+            bucket: Dict[str, Any] = {"doc_count": len(members)}
+            for sub_name, sub in (spec.get("aggs") or {}).items():
+                (kind, body), = sub.items()
+                if kind != "top_hits":
+                    raise NotImplementedError(kind)
+                source = body.get("_source") or {}
+                bucket[sub_name] = {"hits": {"hits": self._hits(members, {
+                    "sort": body.get("sort"), "size": body.get("size", 3),
+                    "_source": source.get("includes") if isinstance(source, dict) else source,
+                })}}
+            buckets[key] = bucket
+        return {"buckets": buckets}
 
     def _hits(self, docs: List[Dict[str, Any]], kwargs: Dict[str, Any]) -> List[Dict[str, Any]]:
         sort_spec = kwargs.get("sort") or []

@@ -17,7 +17,7 @@ frontend corridor workflow implemented (see "Implementation status").
 | Site-filtered topology / ASN topology / routes / traces | done (`src_site` / `dest_site`) |
 | Distinct-trace route ranking | done (`/routes?sort=observations`, corridor summary) |
 | Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
-| Before/after period comparison | not started |
+| Before/after period comparison | API done (`/corridor/compare`: common host pairs, router/relationship/gap/ASN/AS-transition shares with hysteresis, AS-path vs router-only verdict, raw evidence); frontend next |
 | Frontend site pickers, measured-destination narrowing, corridor panel (AS paths, timeline, ranked variants, recent and raw traces), provenance labels, deep links | done (frontend corridor workflow) |
 | triage_dashboard deep links | URL contract ready (`src_site`, `dest_site`, `start`, `end`, ...); integration not started |
 

@@ -234,6 +234,143 @@ def validate_live_corridor(
     }
 
 
+_COMPARE_CATEGORIES = ("asns", "as_transitions", "routers", "relationships", "gaps")
+
+
+def _expected_status(before: float, after: float, threshold: float, absent: float) -> str:
+    # Independent restatement of the documented rule (not imported) so the
+    # validator catches drift in the implementation.
+    if after >= threshold and before < absent:
+        return "gained"
+    if before >= threshold and after < absent:
+        return "lost"
+    if abs(after - before) >= threshold:
+        return "shifted"
+    return "shared" if (before >= threshold or after >= threshold) else "minor"
+
+
+def compare_checks(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Semantic checks for a /corridor/compare response (no network access)."""
+    checks: List[Dict[str, Any]] = []
+    threshold = float((result.get("parameters") or {}).get("min_share") or 0.05)
+    absent = float((result.get("parameters") or {}).get("absent_share") or threshold / 5)
+    bad_share, bad_status = [], []
+    for category in _COMPARE_CATEGORIES:
+        for row in result.get(category) or []:
+            sb, sa = float(row["before"]["share"]), float(row["after"]["share"])
+            if not (0.0 <= sb <= 1.0 and 0.0 <= sa <= 1.0):
+                bad_share.append(f"{category}:{row['id']}")
+            if row["status"] != _expected_status(sb, sa, threshold, absent):
+                bad_status.append(f"{category}:{row['id']}")
+    checks.append(_check("compare_shares_in_range", not bad_share, f"{len(bad_share)} out-of-range shares {bad_share[:3]}"))
+    checks.append(_check("compare_status_rule", not bad_status, f"{len(bad_status)} statuses disagree with the min_share rule {bad_status[:3]}"))
+
+    def changed(category: str) -> int:
+        return sum(1 for row in result.get(category) or [] if row["status"] in ("gained", "lost"))
+
+    as_changes = changed("asns") + changed("as_transitions")
+    router_changes = changed("routers") + changed("relationships")
+    shifted = sum(1 for c in ("asns", "as_transitions", "routers", "relationships") for r in result.get(c) or [] if r["status"] == "shifted")
+    expected = "as_path_change" if as_changes else "router_change" if router_changes else "share_shift" if shifted else "stable"
+    kind = (result.get("verdict") or {}).get("kind")
+    checks.append(_check("compare_verdict_rule", kind == expected or bool(result.get("empty_reason")), f"verdict {kind} vs expected {expected}"))
+    checks.append(
+        _check(
+            "compare_gaps_separate",
+            all(r.get("adjacency") == "observed" for r in result.get("relationships") or [])
+            and all(r.get("adjacency") == "gap" for r in result.get("gaps") or []),
+            "observed relationships and gap relationships are never mixed",
+        )
+    )
+    checks.append(
+        _check(
+            "compare_transitions_inter_as",
+            all(r["from_asn"] != r["to_asn"] for r in result.get("as_transitions") or []),
+            "AS transitions always cross networks",
+        )
+    )
+    wrong_period = []
+    for category in _COMPARE_CATEGORIES:
+        for row in result.get(category) or []:
+            for item in row.get("evidence") or []:
+                want = "after" if row["status"] == "gained" else "before"
+                if item.get("period") != want:
+                    wrong_period.append(f"{category}:{row['id']}")
+    checks.append(_check("compare_evidence_period", not wrong_period, f"{len(wrong_period)} evidence items from the wrong period"))
+    if (result.get("parameters") or {}).get("common_host_pairs"):
+        periods = result.get("periods") or {}
+        pairs = [
+            {(p["src_ip"], p["dest_ip"], p["address_family"]) for p in (periods.get(name) or {}).get("host_pairs_compared") or []}
+            for name in ("before", "after")
+        ]
+        checks.append(_check("compare_common_host_pairs", pairs[0] == pairs[1], f"{len(pairs[0])} vs {len(pairs[1])} compared host pairs"))
+    return checks
+
+
+def validate_live_compare(
+    *,
+    base_url: str,
+    src_site: str,
+    dest_site: str,
+    start: str,
+    split: str,
+    end: str,
+    ipv6: Optional[bool],
+    repetitions: int,
+    timeout: float,
+) -> Dict[str, Any]:
+    family = {} if ipv6 is None else {"ipv6": str(ipv6).lower()}
+    params = {
+        "src_site": src_site, "dest_site": dest_site,
+        "before_start": start, "before_end": split, "after_start": split, "after_end": end, **family,
+    }
+    result, stage = _timed(base_url, "/api/v2/corridor/compare", params, timeout, repetitions)
+    checks = compare_checks(result)
+    periods = {name: (result.get("periods") or {}).get(name) or {} for name in ("before", "after")}
+
+    # Raw evidence: the first gained/lost router's evidence trace must have
+    # traversed that router inside the claimed period.
+    raw_check = None
+    for row in result.get("routers") or []:
+        evidence = row.get("evidence") or []
+        if row["status"] not in ("gained", "lost") or not evidence:
+            continue
+        item = evidence[0]
+        detail, _ = _get_json(base_url=base_url, path=f"/api/v2/traces/{item['trace_id']}", params=None, timeout=timeout)
+        period = periods[item["period"]]
+        hop_ips = {_canon(h.get("ip")) for h in detail.get("hops") or []}
+        stamp = str(detail.get("timestamp") or "")
+        in_period = (not period.get("start", "").startswith("now") and stamp[:19] >= str(period.get("start"))[:19]
+                     and stamp[:19] < str(period.get("end"))[:19]) if stamp else False
+        raw_check = _check(
+            "compare_raw_evidence",
+            _canon(row["ip"]) in hop_ips and (in_period or str(period.get("start", "")).startswith("now")),
+            f"trace {item['trace_id']} ({item['period']}) traverses {row['ip']}: {_canon(row['ip']) in hop_ips}; in period: {in_period}",
+        )
+        break
+    if raw_check:
+        checks.append(raw_check)
+
+    passed = all(c["passed"] for c in checks)
+    return {
+        "status": "no_evidence" if result.get("empty_reason") else ("passed" if passed else "failed"),
+        "corridor": {"src_site": src_site, "dest_site": dest_site, "ipv6": ipv6},
+        "periods": {"before": [start, split], "after": [split, end]},
+        "verdict": result.get("verdict"),
+        "empty_reason": result.get("empty_reason"),
+        "changes": {
+            category: [
+                {k: row.get(k) for k in ("id", "status", "share_delta")} | {"before": row["before"]["share"], "after": row["after"]["share"]}
+                for row in result.get(category) or [] if row["status"] in ("gained", "lost", "shifted")
+            ][:10]
+            for category in _COMPARE_CATEGORIES
+        },
+        "stage": stage,
+        "checks": checks,
+        "passed": passed and not result.get("empty_reason"),
+    }
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Validate TRACER site-corridor API contracts against a running API (read-only).")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
@@ -245,6 +382,10 @@ def main(argv=None) -> int:
     parser.add_argument("--repetitions", type=int, default=2, help="requests per stage; first is cold, later are warm")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--output")
+    parser.add_argument(
+        "--compare-split",
+        help="also validate /corridor/compare with before=[start, split) and after=[split, end)",
+    )
     family = parser.add_mutually_exclusive_group()
     family.add_argument("--ipv4", action="store_true")
     family.add_argument("--ipv6", action="store_true")
@@ -262,6 +403,22 @@ def main(argv=None) -> int:
         repetitions=args.repetitions,
         timeout=args.timeout,
     )
+    if args.compare_split:
+        comparison = validate_live_compare(
+            base_url=args.base_url,
+            src_site=args.src_site,
+            dest_site=args.dest_site,
+            start=args.start,
+            split=args.compare_split,
+            end=args.end,
+            ipv6=ipv6,
+            repetitions=args.repetitions,
+            timeout=args.timeout,
+        )
+        result["comparison"] = comparison
+        if comparison["status"] == "failed":
+            result["status"] = "failed"
+            result["passed"] = False
     text = json.dumps(result, indent=2)
     if args.output:
         Path(args.output).write_text(text + "\n", encoding="utf-8")
