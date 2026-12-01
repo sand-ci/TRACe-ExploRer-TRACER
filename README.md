@@ -86,6 +86,8 @@ The v2 UI is designed for progressive exploration rather than rendering every ra
 - [`docs/TRACER_V2_PRODUCTION_CUTOVER.md`](docs/TRACER_V2_PRODUCTION_CUTOVER.md) — production cutover and validation evidence
 - [`deploy/capsrv3/DEVOPS.md`](deploy/capsrv3/DEVOPS.md) — canonical TRACER v2 DevOps workflow on `capsrv3.aglt2.org`
 - [`deploy/capsrv3/README.md`](deploy/capsrv3/README.md) — capsrv3 bootstrap, runtime, worker handoff, and production operations
+- [`Dockerfile`](Dockerfile) — container image with the FastAPI v2 API serving the built frontend (published as `ivukotic/tracer`)
+- [`deploy/river-dev/`](deploy/river-dev/) — Kustomize manifests for the Kubernetes deployment
 - [`docs/branding/`](docs/branding/) — visual identity, logo sources, technical illustrations, and brand tokens
 
 ## Visual identity
@@ -101,14 +103,7 @@ Canonical branding assets and usage guidance are in [`docs/branding/`](docs/bran
 
 ## Legacy TRACER
 
-The original TRACER application visualized network paths as 3D force graphs. It remains in this repository during the v2 migration and provides historical context for the modernization.
-
-<details>
-<summary>Legacy TRACER screenshot</summary>
-
-![Legacy TRACER screenshot](Screenshot.png)
-
-</details>
+The original TRACER application was a Django app that visualized network paths as 3D force graphs. It has been removed from this repository; its code remains available in the git history.
 
 ## Project status
 

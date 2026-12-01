@@ -11,4 +11,3 @@
 **/.env
 **/secret.yaml
 deploy
-kube

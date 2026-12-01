@@ -86,7 +86,6 @@ button:disabled {
   position: relative;
   width: min(1180px, calc(100% - 2rem));
   margin: 0 auto;
-  padding: 2.5rem 0 5rem;
 }
 
 .hero {
