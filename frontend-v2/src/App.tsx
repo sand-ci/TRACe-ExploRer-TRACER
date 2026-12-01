@@ -8,6 +8,7 @@ import TopologyGraph from "./TopologyGraph";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
+  RouteSummary,
   SelectedTopologyEdge,
   TopologyEdge,
   TopologyResponse,
@@ -65,6 +66,7 @@ export default function App() {
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
   const [nodeSearch, setNodeSearch] = useState("");
   const [asnHolders, setAsnHolders] = useState<Record<string, string>>({});
+  const [selectedRouteSummary, setSelectedRouteSummary] = useState<RouteSummary | null>(null);
   const [activeRouteDetail, setActiveRouteDetail] = useState<TraceDetailResponse | null>(null);
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,7 @@ export default function App() {
   function clearExploration() {
     setFocusedNode(null);
     setSelectedEdge(null);
+    setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
@@ -88,6 +91,7 @@ export default function App() {
   function selectRelationship(edge: SelectedTopologyEdge) {
     setFocusedNode(null);
     setSelectedEdge(edge);
+    setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
@@ -170,7 +174,7 @@ export default function App() {
       selection: {
         focused_node: focusedNode,
         edge: selectedEdge,
-        route_id: activeRouteDetail?.route_id ?? null,
+        route_id: selectedRouteSummary?.route_id ?? activeRouteDetail?.route_id ?? null,
         trace_id: activeTraceDetail?.trace_id ?? null,
       },
       topology: data,
@@ -358,18 +362,21 @@ export default function App() {
                 data={data}
                 focusedNodeId={focusedNode}
                 selectedEdge={selectedEdge}
-                routeDetail={activeRouteDetail}
+                routeSummary={selectedRouteSummary}
+              routeDetail={activeRouteDetail}
                 traceDetail={activeTraceDetail}
                 asnHolders={asnHolders}
                 onSelectNode={(node) => {
                   setFocusedNode(node);
                   setSelectedEdge(null);
+                  setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
                 onSelectEdge={(edge) => {
                   setSelectedEdge(edge ? { ...edge, kind: view } : null);
                   setFocusedNode(null);
+                  setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
@@ -382,10 +389,12 @@ export default function App() {
                   end={data.window.end}
                   sourceFilter={data.filters.src ?? undefined}
                   destinationFilter={data.filters.dest ?? undefined}
+                  onRouteSelectionChange={setSelectedRouteSummary}
                   onRouteDetailChange={setActiveRouteDetail}
                   onTraceDetailChange={setActiveTraceDetail}
                   onClose={() => {
                     setSelectedEdge(null);
+                    setSelectedRouteSummary(null);
                     setActiveRouteDetail(null);
                     setActiveTraceDetail(null);
                   }}
