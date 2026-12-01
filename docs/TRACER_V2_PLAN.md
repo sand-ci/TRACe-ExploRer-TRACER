@@ -1,7 +1,7 @@
 # TRACER v2 Plan
 
 Status: active design and implementation plan  
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 This document is the authoritative high-level plan for TRACER v2. It records the architecture, data semantics, performance evidence, completed work, and remaining milestones. Component-specific operator instructions live in the linked documents.
 
@@ -296,21 +296,24 @@ Implemented today:
 - React/TypeScript Sigma.js + Graphology topology renderer
 - topology edge -> route -> trace -> raw-trace drill-down UI
 - managed FastAPI and health-check systemd deployment
-- optional same-origin static frontend mount for production validation
+- canonical production runtime on `capsrv3.aglt2.org`
+- canonical public service at `https://tracer.aglt2.org/` with nginx/TLS
+- managed edge-worker checkpoint handoff from `umansb` to `capsrv3`
+- CheckMK integration through the AGLT2-managed local check
+- same-origin production frontend serving through FastAPI/nginx
+- router and ASN production browser validation
+- fixed-window capsrv3-to-UChicago Elasticsearch performance validation
+- production health snapshot API and frontend health drawer
 - automated renderer and drill-down browser smoke tests
 
 Remaining:
 
-- validate the split 10k router/gap and 1k ASN composite defaults after deployment
 - investigate remaining Elasticsearch cold-query outliers if they remain operationally significant
 - 3-day and 7-day rollup benchmarks as retention fills
 - optional coarser summary layers only if those later measurements demonstrate a need
-- deploy the production runtime on `capsrv3.aglt2.org`
-- production browser validation of the real frontend against the managed API on `capsrv3.aglt2.org`
-- split least-privilege production Elasticsearch identities
-- CheckMK integration on `capsrv3.aglt2.org`
-- reverse proxy/TLS/public frontend deployment on `capsrv3.aglt2.org`
-- fixed-window WAN-path benchmark from `capsrv3.aglt2.org` to UChicago Elasticsearch
+- split development credentials into least-privilege production Elasticsearch identities
+- compare representative v1/v2 workflows before final legacy-retirement decisions
+- decide whether richer router-to-ASN/site grouping is worth a backend contract extension
 
 ### Architecture decision gate after storage validation
 
@@ -955,7 +958,7 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, first steady-state one-hour storage/load baseline, route/trace drill-down backend, and frontend browser smoke coverage are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds and a monitoring-friendly health-check command are implemented. An optional same-origin frontend mount is available for controlled browser validation through the managed API service. Remaining production hardening work centers on real frontend production validation, notification delivery/integration, service-identity hardening, reverse proxy/TLS, and a fully populated 24-hour production topology benchmark.
+The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, steady-state storage/load baselines, route/trace drill-down backend, frontend browser validation, nginx/TLS public service, CheckMK integration, and worker cutover to `capsrv3` are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds are implemented by `tracer-health-check`, persisted as a read-only health snapshot, and surfaced in both CheckMK and the frontend operations drawer. Remaining production hardening is primarily least-privilege Elasticsearch identity separation, longer-retention benchmark follow-up, and representative v1/v2 workflow comparison before final legacy-retirement decisions.
 
 The updated validation sequence is:
 
@@ -1166,23 +1169,33 @@ Completed:
 - Sigma.js v4 + Graphology WebGL renderer
 - ForceAtlas2 worker layout
 - 2D router topology
+- ASN overview for observed inter-AS transitions with holder enrichment
 - 90/95/99/100 coverage control
 - off-by-default gap overlay
 - IPv4/IPv6 filtering
-- node selection/details
+- source/destination workspace controls
+- node selection/details and ranked connected relationships
 - topology-edge selection
 - route and trace drill-down
-- authoritative raw-trace inspector
+- selected-route and raw-trace graph overlays
+- one bounded alternate-route comparison overlay
+- authoritative raw-trace inspector with explicit missing-TTL rows
+- source/destination non-color node markers
+- transient hover context
+- positional continuity across nearby topology updates
+- bounded topology JSON export
+- responsive filter/context drawers
+- in-app semantics help
+- production health badge and operations drawer
 - mocked end-to-end Playwright drill-down smoke
 - synthetic renderer acceptance profiles and live-renderer benchmark tooling
+- production browser validation for router and ASN drill-down flows
 
 Remaining:
 
-- production browser validation against the managed API using the same-origin frontend deployment bridge (completed for router topology and drill-down; ASN overview production validation also completed)
-- collect real renderer benchmark evidence on representative desktop hardware
-- source/destination workspace controls
-- selected-route overlay/highlighting in the topology graph
-- ASN overview/grouping implemented and production-validated for observed inter-AS transitions; future work may add richer ASN/site labeling and navigation
+- collect additional real renderer benchmark evidence on representative desktop hardware if needed for future performance SLOs
+- decide whether richer ASN/site grouping and navigation justify a backend topology-contract extension
+- continue accessibility/interaction hardening as real user feedback identifies gaps
 
 ### Milestone E: production migration
 
@@ -1193,23 +1206,25 @@ Completed:
 - managed continuous extractor worker/timer
 - production Elasticsearch transform and derived-data lifecycle
 - managed FastAPI service
-- managed five-minute health check
+- managed five-minute health check and persisted health snapshot
+- checked-in `deploy/capsrv3/` workflow as the canonical DevOps/deployment path
+- API/frontend WAN-path validation from `capsrv3`
+- controlled worker checkpoint handoff from `umansb` to `capsrv3` with no overlapping workers
+- TRACER v2 services disabled on `umansb`
+- public nginx/TLS deployment for `https://tracer.aglt2.org/`
+- AGLT2 nftables integration
+- AGLT2 CheckMK integration
+- IPv4 and IPv6 public HTTPS validation
+- router/ASN browser validation on the managed production stack
+- remote Elasticsearch benchmark coverage for router, ASN, and gap topology
 - operations/deployment runbooks
-- optional same-origin static frontend serving for controlled production validation
 
 Remaining:
 
-- establish the checked-in `deploy/capsrv3/` workflow as the canonical DevOps/deployment path
-- complete the API/frontend WAN-path validation on `capsrv3.aglt2.org` before moving the worker
-- perform the controlled worker checkpoint handoff from `umansb` to `capsrv3` with no overlapping workers
-- install the AGLT2-approved TLS certificate and enable the checked-in nginx reverse-proxy configuration
-- connect `tracer-health-check` to AGLT2 CheckMK
 - replace development credentials with separate least-privilege `tracer-worker`, transform-owner, and read-only `tracer-api` identities
-- benchmark the remote Elasticsearch path from `capsrv3.aglt2.org`: 24h router-rollup, ASN-observation, gap-observation, worker throughput, transform lag, and behavior across temporary ES/network interruptions
 - compare v1/v2 results on representative user workflows
-- cut over only after correctness, lag, latency, restart, and monitoring checks pass
-- disable all TRACER v2 services on `umansb` and remove its validation deployment immediately after the checkpoint cutover is validated
-- retire or retain v1 based on validation
+- retire or retain the remaining legacy application based on that validation
+- continue restart/network-interruption drills if operational evidence indicates a need
 
 ## 20. Open questions
 
