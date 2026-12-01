@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type {
+  RouteSummary,
   SelectedTopologyEdge,
   TopologyResponse,
   TopologyView,
@@ -12,6 +13,7 @@ interface ContextInspectorProps {
   view: TopologyView;
   focusedNodeId?: string | null;
   selectedEdge?: SelectedTopologyEdge | null;
+  routeSummary?: RouteSummary | null;
   routeDetail?: TraceDetailResponse | null;
   traceDetail?: TraceDetailResponse | null;
   asnHolders?: Record<string, string>;
@@ -34,11 +36,19 @@ function rttRangeLabel(min: number | null, max: number | null): string {
   return value === null ? "Not available" : `${value.toFixed(3)} ms`;
 }
 
+
+function timestampLabel(value: string | null): string {
+  if (!value) return "Unknown";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
 export default function ContextInspector({
   data,
   view,
   focusedNodeId = null,
   selectedEdge = null,
+  routeSummary = null,
   routeDetail = null,
   traceDetail = null,
   asnHolders = {},
@@ -91,7 +101,7 @@ export default function ContextInspector({
     : 0;
 
   const hasSelection = Boolean(
-    focusedNode || selectedEdge || routeDetail || traceDetail,
+    focusedNode || selectedEdge || routeSummary || routeDetail || traceDetail,
   );
 
   return (
@@ -112,7 +122,7 @@ export default function ContextInspector({
           <strong>
             {traceDetail
               ? "Selected trace"
-              : routeDetail
+              : routeSummary || routeDetail
                 ? "Selected route"
                 : selectedEdge
                   ? "Selected relationship"
@@ -136,7 +146,7 @@ export default function ContextInspector({
           <h2>
             {traceDetail
               ? "Selected trace"
-              : routeDetail
+              : routeSummary || routeDetail
                 ? "Selected route"
                 : selectedEdge
                   ? "Selected relationship"
@@ -193,30 +203,70 @@ export default function ContextInspector({
             </p>
           )}
         </div>
-      ) : routeDetail ? (
+      ) : routeSummary || routeDetail ? (
         <div className="context-inspector-body">
           <div className="context-primary">
             <span className="metric-label">Canonical route</span>
-            <code title={routeDetail.route_id}>{shortId(routeDetail.route_id)}</code>
+            <code title={routeSummary?.route_id ?? routeDetail?.route_id}>
+              {shortId(routeSummary?.route_id ?? routeDetail?.route_id ?? "unknown")}
+            </code>
           </div>
+
           <div className="context-path">
-            <code>{routeDetail.src}</code>
+            <code>{routeSummary?.src ?? routeDetail?.src ?? "unknown source"}</code>
             <span aria-hidden="true">→</span>
-            <code>{routeDetail.dest}</code>
+            <code>{routeSummary?.dest ?? routeDetail?.dest ?? "unknown destination"}</code>
           </div>
+
           <dl className="context-facts">
+            {routeSummary && (
+              <>
+                <div>
+                  <dt>Trace observations</dt>
+                  <dd>{routeSummary.observations.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>First seen</dt>
+                  <dd>{timestampLabel(routeSummary.first_seen)}</dd>
+                </div>
+                <div>
+                  <dt>Last seen</dt>
+                  <dd>{timestampLabel(routeSummary.last_seen)}</dd>
+                </div>
+                <div>
+                  <dt>Address family</dt>
+                  <dd>
+                    {routeSummary.ipv6 === null
+                      ? "Unknown"
+                      : routeSummary.ipv6
+                        ? "IPv6"
+                        : "IPv4"}
+                  </dd>
+                </div>
+              </>
+            )}
             <div>
-              <dt>Representative hop replies</dt>
-              <dd>{routeDetail.hops.length.toLocaleString()}</dd>
+              <dt>Representative trace</dt>
+              <dd>
+                {routeSummary?.representative_trace_id
+                  ? shortId(routeSummary.representative_trace_id)
+                  : routeDetail
+                    ? shortId(routeDetail.trace_id)
+                    : "Unavailable"}
+              </dd>
             </div>
-            <div>
-              <dt>Destination</dt>
-              <dd>{routeDetail.destination_reached ? "Reached" : "Not reached"}</dd>
-            </div>
+            {routeDetail && (
+              <div>
+                <dt>Representative hop replies</dt>
+                <dd>{routeDetail.hops.length.toLocaleString()}</dd>
+              </div>
+            )}
           </dl>
+
           <p className="context-help">
-            The highlighted path uses the route's representative raw trace. Choose a
-            specific trace below to inspect authoritative hop detail.
+            Route metadata comes from the bounded route summary. When available, the
+            highlighted graph overlay uses the representative raw trace; choose a
+            specific trace in the evidence drawer for authoritative hop detail.
           </p>
         </div>
       ) : selectedEdge ? (
