@@ -1,2 +1,25 @@
 # Unsealed Kubernetes secrets (commit only the SealedSecret output of kubeseal)
 secret.yaml
+
+# Generated development artifacts only. Do not ignore lockfiles:
+# frontend-v2/package-lock.json is intentionally NOT ignored (see CLAUDE.md).
+
+# Python environments, caches and build metadata
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# TRACER v2 frontend build and test output
+frontend-v2/node_modules/
+frontend-v2/dist/
+frontend-v2/test-results/
+frontend-v2/playwright-report/
+frontend-v2/blob-report/
+frontend-v2/playwright/.cache/
+frontend-v2/*.tsbuildinfo
+# emitted by `tsc -b` from vite.config.ts
+frontend-v2/vite.config.js
+frontend-v2/vite.config.d.ts

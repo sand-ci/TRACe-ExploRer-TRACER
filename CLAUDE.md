@@ -97,10 +97,14 @@ ps_trace-* (raw, authoritative)
 
 ## Development and tests
 
-Work in `/root/Git-Repositories/TRACe-ExploRer-TRACER`. There is no `.gitignore`:
-`.venv/`, `node_modules/`, `dist/`, `package-lock.json`, `test-results/` and
-`*.tsbuildinfo` show as untracked. **Never `git add -A` or `git add .`**; stage
-explicit paths.
+Work in `/root/Git-Repositories/TRACe-ExploRer-TRACER`. The root `.gitignore`
+covers generated artifacts (venvs, caches, `node_modules/`, `dist/`, Playwright
+output). Still **never `git add -A` or `git add .`**; stage explicit paths.
+
+Known follow-up: `frontend-v2/package-lock.json` is not tracked, so frontend
+builds are not reproducible from the repository alone (production relies on an
+untracked local lockfile). It is deliberately not ignored; tracking it is a
+separate decision.
 
 ```bash
 # backend (107 tests at time of writing)
