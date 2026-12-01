@@ -295,6 +295,8 @@ export default function TopologyGraph({
   const onSelectEdgeRef = useRef(onSelectEdge);
   const onTelemetryRef = useRef(onTelemetry);
   const [telemetry, setTelemetry] = useState<RendererTelemetry | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [hoveredEdge, setHoveredEdge] = useState<SelectedTopologyEdge | null>(null);
 
   onSelectNodeRef.current = onSelectNode;
   onSelectEdgeRef.current = onSelectEdge;
@@ -417,6 +419,36 @@ export default function TopologyGraph({
       onSelectNodeRef.current?.(null);
       onSelectEdgeRef.current?.(null);
     });
+    renderer.on("enterNode", ({ node }) => {
+      setHoveredNodeId(node);
+      setHoveredEdge(null);
+    });
+    renderer.on("leaveNode", ({ node }) => {
+      setHoveredNodeId((current) => (current === node ? null : current));
+    });
+    renderer.on("enterEdge", ({ edge }) => {
+      const [source, target] = graph.extremities(edge);
+      const attributes = graph.getEdgeAttributes(edge);
+      setHoveredNodeId(null);
+      setHoveredEdge({
+        source,
+        target,
+        observations: attributes.observations,
+        adjacency: attributes.adjacency,
+      });
+    });
+    renderer.on("leaveEdge", ({ edge }) => {
+      const [source, target] = graph.extremities(edge);
+      const attributes = graph.getEdgeAttributes(edge);
+      setHoveredEdge((current) =>
+        current &&
+        current.source === source &&
+        current.target === target &&
+        current.adjacency === attributes.adjacency
+          ? null
+          : current,
+      );
+    });
 
     const inferred = forceAtlas2.inferSettings(graph);
     const layout = new FA2Layout(graph, {
@@ -517,6 +549,10 @@ export default function TopologyGraph({
       focusedNodeId && graph.hasNode(focusedNodeId)
         ? new Set([focusedNodeId, ...graph.neighbors(focusedNodeId)])
         : null;
+    const hoverNeighborNodes =
+      hoveredNodeId && graph.hasNode(hoveredNodeId)
+        ? new Set([hoveredNodeId, ...graph.neighbors(hoveredNodeId)])
+        : null;
 
     graph.forEachNode((nodeId, attributes) => {
       let color = attributes.baseColor;
@@ -555,6 +591,20 @@ export default function TopologyGraph({
             ? Math.max(attributes.baseSize + 3, 9)
             : attributes.baseSize;
         highlighted = nodeId === focusedNodeId;
+      } else if (hoveredEdge) {
+        const active =
+          nodeId === hoveredEdge.source || nodeId === hoveredEdge.target;
+        color = active ? attributes.baseColor : NODE_DIMMED;
+        size = active ? Math.max(attributes.baseSize + 1.5, 6) : attributes.baseSize;
+        highlighted = active;
+      } else if (hoverNeighborNodes) {
+        const active = hoverNeighborNodes.has(nodeId);
+        color = active ? attributes.baseColor : NODE_DIMMED;
+        size =
+          nodeId === hoveredNodeId
+            ? Math.max(attributes.baseSize + 2, 7)
+            : attributes.baseSize;
+        highlighted = nodeId === hoveredNodeId;
       }
 
       graph.setNodeAttribute(nodeId, "color", color);
@@ -622,6 +672,39 @@ export default function TopologyGraph({
           }
           size = Math.max(attributes.baseSize + 1.25, 2.5);
         }
+      } else if (hoveredEdge) {
+        const active =
+          source === hoveredEdge.source &&
+          target === hoveredEdge.target &&
+          attributes.adjacency === hoveredEdge.adjacency;
+        plainColor = active
+          ? attributes.adjacency === "gap"
+            ? TRANSPARENT
+            : ACTIVE_DIM
+          : attributes.adjacency === "gap"
+            ? TRANSPARENT
+            : OBSERVED_DIMMED;
+        dashColor = active
+          ? attributes.adjacency === "gap"
+            ? ACTIVE_DIM
+            : TRANSPARENT
+          : attributes.adjacency === "gap"
+            ? GAP_DIMMED
+            : TRANSPARENT;
+        if (active) size = Math.max(attributes.baseSize + 1.25, 2.5);
+      } else if (hoverNeighborNodes) {
+        const directlyConnected =
+          source === hoveredNodeId || target === hoveredNodeId;
+        const active =
+          directlyConnected && attributes.adjacency === "observed";
+        plainColor = active
+          ? ACTIVE_DIM
+          : attributes.adjacency === "gap"
+            ? TRANSPARENT
+            : attributes.basePlainColor;
+        dashColor =
+          attributes.adjacency === "gap" ? attributes.baseDashColor : TRANSPARENT;
+        if (active) size = Math.max(attributes.baseSize + 1.1, 2.25);
       }
 
       graph.setEdgeAttribute(edgeId, "plainColor", plainColor);
@@ -642,7 +725,28 @@ export default function TopologyGraph({
         );
       }
     }
-  }, [focusedNodeId, selectedEdge, routeDetail, comparisonRouteDetail, traceDetail, isAsn]);
+  }, [
+    focusedNodeId,
+    selectedEdge,
+    routeDetail,
+    comparisonRouteDetail,
+    traceDetail,
+    hoveredNodeId,
+    hoveredEdge,
+    isAsn,
+  ]);
+
+  const hoveredNode = hoveredNodeId
+    ? data.nodes.find((node) => node.id === hoveredNodeId) ?? null
+    : null;
+  const hoveredEdgeData = hoveredEdge
+    ? data.edges.find(
+        (edge) =>
+          edge.source === hoveredEdge.source &&
+          edge.target === hoveredEdge.target &&
+          (edge.adjacency ?? "observed") === hoveredEdge.adjacency,
+      ) ?? null
+    : null;
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
@@ -759,6 +863,49 @@ export default function TopologyGraph({
 
       <div className="topology-canvas-wrap">
         <div ref={containerRef} className="topology-canvas" />
+
+        {(hoveredNode || hoveredEdge) && (
+          <aside className="topology-hover-card" aria-live="polite">
+            {hoveredNode ? (
+              <>
+                <span className="metric-label">
+                  {isAsn ? "Hovered ASN" : "Hovered router"}
+                </span>
+                <code>{hoveredNode.id}</code>
+                {isAsn && asnHolders[hoveredNode.id] && (
+                  <strong>{asnHolders[hoveredNode.id]}</strong>
+                )}
+                <span>{hoveredNode.observations.toLocaleString()} observations</span>
+                <small>
+                  {graphRef.current?.degree(hoveredNode.id) ?? 0} visible relationships
+                </small>
+              </>
+            ) : hoveredEdge ? (
+              <>
+                <span className="metric-label">Hovered relationship</span>
+                <div className="topology-hover-path">
+                  <code>{hoveredEdge.source}</code>
+                  <span aria-hidden="true">→</span>
+                  <code>{hoveredEdge.target}</code>
+                </div>
+                <span className={`adjacency-badge ${hoveredEdge.adjacency}`}>
+                  {hoveredEdge.adjacency}
+                </span>
+                <span>{hoveredEdge.observations.toLocaleString()} observations</span>
+                {!isAsn && hoveredEdgeData && (
+                  <small>
+                    Source RTT to target{" "}
+                    {hoveredEdgeData.rtt_to_ms.min === null &&
+                    hoveredEdgeData.rtt_to_ms.max === null
+                      ? "not available"
+                      : `${hoveredEdgeData.rtt_to_ms.min ?? "?"}–${hoveredEdgeData.rtt_to_ms.max ?? "?"} ms`}
+                  </small>
+                )}
+              </>
+            ) : null}
+          </aside>
+        )}
+
         <div className="topology-canvas-key" aria-label="Graph semantics">
           <span>
             <i className="link-swatch observed" aria-hidden="true" />
