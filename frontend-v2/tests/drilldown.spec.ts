@@ -1207,3 +1207,91 @@ test("help drawer explains topology semantics and closes accessibly", async ({ p
   await expect(dialog).toBeHidden();
   await expect(helpButton).toHaveAttribute("aria-expanded", "false");
 });
+
+
+test("system health badge opens the authoritative operations drawer", async ({ page }) => {
+  await page.route("**/api/v2/health", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "warning",
+        reported_status: "warning",
+        checked_at: "2026-11-30T20:05:00Z",
+        age_seconds: 145,
+        stale: false,
+        message: "health snapshot is current",
+        checks: [
+          {
+            name: "worker_timer",
+            status: "ok",
+            message: "worker timer is active",
+            unit: "tracer-edge-worker.timer",
+          },
+          {
+            name: "worker_state",
+            status: "warning",
+            message: "worker watermark lag exceeds warning threshold",
+            watermark_lag_seconds: 245,
+            warning_lag_seconds: 240,
+            critical_lag_seconds: 600,
+          },
+          {
+            name: "transform",
+            status: "ok",
+            message: "transform is started, green, and current",
+            state: "started",
+            health: "green",
+            checkpoint: 1465,
+            checkpoint_lag_seconds: 87,
+            index_failures: 0,
+            search_failures: 0,
+          },
+          {
+            name: "api_status",
+            status: "ok",
+            message: "API status is healthy",
+            cluster_name: "atlas",
+            elasticsearch_version: "9.4.4",
+            elapsed_seconds: 0.212,
+          },
+          {
+            name: "topology_latency",
+            status: "ok",
+            message: "topology request latency is within target",
+            elapsed_seconds: 0.535,
+            warning_seconds: 1,
+            critical_seconds: 5,
+            coverage_actual: 90.004,
+            returned_edges: 1735,
+            returned_nodes: 1034,
+            response_resolution: "rollup_1m",
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.goto("/");
+
+  const badge = page.getByRole("button", {
+    name: /System health.*Warning/i,
+  });
+  await expect(badge).toBeVisible();
+  await badge.click();
+
+  const dialog = page.getByRole("dialog", { name: "System health" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Overall status")).toBeVisible();
+  await expect(dialog.getByText("Warning", { exact: true }).first()).toBeVisible();
+  await expect(dialog.getByText("Worker state", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Worker lag", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("245.0 s", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("One-minute transform", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Topology latency", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("0.5 s", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("atlas", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Current", { exact: true })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
