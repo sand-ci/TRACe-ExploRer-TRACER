@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "description": "Reviewed endpoint -> site mappings for perfSONAR endpoints that the bundled CRIC snapshot does not map. Entries are exact hostnames or exact IP addresses only: no wildcards, domain suffixes, or reverse-DNS inference. CRIC host mappings always take precedence. Each entry must record why it exists and who reviewed it.",
+  "entry_schema": {
+    "site_id": "required: normalized site/resource-centre identifier to assign",
+    "site_name": "optional: display name when site_id has no CRIC record",
+    "reason": "required: evidence for the mapping",
+    "reviewed_by": "required: person who verified the mapping",
+    "reviewed_at": "required: ISO date of review (YYYY-MM-DD)",
+    "reference": "optional: ticket, mesh config, or documentation link"
+  },
+  "hosts": {},
+  "ips": {}
+}

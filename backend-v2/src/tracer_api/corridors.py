@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from .sites import IDENTITY_SOURCE_RANK, normalize_endpoint_site, site_selector_filter
+from .endpoints import FIRST_HOP_FILTER, TRACE_COUNT_METHOD
+from .sites import IDENTITY_SOURCE_RANK
+from .site_resolution import identify_endpoint_ips, resolution_summary, resolve_site
 
 
 CORRIDOR_SCAN_LIMIT = 5000
-CORRIDOR_PAGE_SIZE = 500
+CORRIDOR_PAGE_SIZE = 1000
+SAMPLE_HOST_PAIRS = 10
 
 
 def _earlier(current: Optional[str], candidate: Optional[str]) -> Optional[str]:
@@ -25,23 +28,149 @@ def _later(current: Optional[str], candidate: Optional[str]) -> Optional[str]:
     return current
 
 
-def _endpoint_sources(prefix: str) -> List[Dict[str, Any]]:
-    return [
-        {f"{prefix}_ip": {"terms": {"field": prefix, "missing_bucket": True}}},
-        {f"{prefix}_host": {"terms": {"field": f"{prefix}_host", "missing_bucket": True}}},
-        {f"{prefix}_site": {"terms": {"field": f"{prefix}_site", "missing_bucket": True}}},
-        {f"{prefix}_netsite": {"terms": {"field": f"{prefix}_netsite", "missing_bucket": True}}},
-        {f"{prefix}_rcsite": {"terms": {"field": f"{prefix}_rcsite", "missing_bucket": True}}},
+def _family(ipv6: Any) -> str:
+    if ipv6 is True:
+        return "ipv6"
+    if ipv6 is False:
+        return "ipv4"
+    return "unknown"
+
+
+def scan_host_pairs(
+    es,
+    *,
+    index: str,
+    filters: List[Dict[str, Any]],
+    scan_limit: int = CORRIDOR_SCAN_LIMIT,
+    page_size: int = CORRIDOR_PAGE_SIZE,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Scan (src IP, dest IP, ipv6) host pairs over first-relationship docs.
+
+    Each first-relationship document is one traceroute, so ``doc_count`` is
+    the pair's trace count. Truncation is detected with a one-bucket probe.
+    """
+    sources = [
+        {"src": {"terms": {"field": "src"}}},
+        {"dest": {"terms": {"field": "dest"}}},
+        {"ipv6": {"terms": {"field": "ipv6", "missing_bucket": True}}},
     ]
 
+    def search(size: int, after: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        composite: Dict[str, Any] = {"size": size, "sources": sources}
+        if after is not None:
+            composite["after"] = after
+        return es.search(
+            index=index,
+            size=0,
+            query={"bool": {"filter": filters}},
+            aggs={
+                "pairs": {
+                    "composite": composite,
+                    "aggs": {
+                        "first_seen": {"min": {"field": "@timestamp"}},
+                        "last_seen": {"max": {"field": "@timestamp"}},
+                    },
+                }
+            },
+            track_total_hits=False,
+        )
 
-def _profile_from_key(key: Dict[str, Any], prefix: str) -> Dict[str, Any]:
+    pairs: List[Dict[str, Any]] = []
+    after: Optional[Dict[str, Any]] = None
+    truncated = False
+    pages = 0
+    took = 0
+    scanned = 0
+    without_endpoint = {"host_pairs": 0, "traces": 0}
+    while True:
+        remaining = scan_limit - scanned
+        if remaining <= 0:
+            if after is not None:
+                probe = search(1, after)
+                pages += 1
+                took += int(probe.get("took") or 0)
+                truncated = bool(((probe.get("aggregations") or {}).get("pairs") or {}).get("buckets"))
+            break
+        size = min(page_size, remaining)
+        response = search(size, after)
+        pages += 1
+        took += int(response.get("took") or 0)
+        aggregation = (response.get("aggregations") or {}).get("pairs") or {}
+        buckets = aggregation.get("buckets") or []
+        scanned += len(buckets)
+        for bucket in buckets:
+            key = bucket.get("key") or {}
+            if not key.get("src") or not key.get("dest"):
+                # The extractor keeps traces whose destination is "" because
+                # their hop topology is valid, but they have no destination
+                # identity and cannot belong to a site corridor.
+                without_endpoint["host_pairs"] += 1
+                without_endpoint["traces"] += int(bucket.get("doc_count") or 0)
+                continue
+            pairs.append(
+                {
+                    "src": str(key["src"]),
+                    "dest": str(key["dest"]),
+                    "ipv6": key.get("ipv6"),
+                    "trace_count": int(bucket.get("doc_count") or 0),
+                    "first_seen": (bucket.get("first_seen") or {}).get("value_as_string"),
+                    "last_seen": (bucket.get("last_seen") or {}).get("value_as_string"),
+                }
+            )
+        after = aggregation.get("after_key")
+        if not buckets or after is None or len(buckets) < size:
+            break
+
+    return pairs, {
+        "host_pair_profiles_scanned": scanned,
+        "excluded_without_endpoint": without_endpoint,
+        "scan_limit": scan_limit,
+        "scan_truncated": truncated,
+        "composite_pages": pages,
+        "elasticsearch_took_ms": took,
+        "trace_count_method": TRACE_COUNT_METHOD,
+    }
+
+
+def _identity_from_resolution(resolution: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    mapping: Dict[str, Dict[str, Any]] = {}
+    for endpoint in resolution["endpoints"]:
+        mapping[endpoint["ip"]] = {
+            "site_id": resolution["site_id"],
+            "site_name": resolution["site_name"],
+            "identity_source": endpoint["identity_source"],
+            "identity_rank": IDENTITY_SOURCE_RANK.get(endpoint["identity_source"], 0),
+            "cric": resolution["cric"],
+            "host": endpoint.get("host"),
+            "ip": endpoint["ip"],
+        }
+    return mapping
+
+
+def _identity_from_scan(identified: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    mapping: Dict[str, Dict[str, Any]] = {}
+    for ip, (identity, _profile) in identified["identities"].items():
+        mapping[ip] = {
+            "site_id": identity["site_id"],
+            "site_name": identity["site_name"],
+            "identity_source": identity["identity_source"],
+            "identity_rank": identity["identity_rank"],
+            "cric": identity.get("cric"),
+            "host": identity.get("host"),
+            "ip": ip,
+        }
+    return mapping
+
+
+def _ip_only_identity(ip: str) -> Dict[str, Any]:
     return {
-        "ip": key.get(f"{prefix}_ip"),
-        "host": key.get(f"{prefix}_host"),
-        "site": key.get(f"{prefix}_site"),
-        "netsite": key.get(f"{prefix}_netsite"),
-        "rcsite": key.get(f"{prefix}_rcsite"),
+        "site_id": ip,
+        "site_name": ip,
+        "identity_source": "ip",
+        "identity_rank": IDENTITY_SOURCE_RANK["ip"],
+        "cric": None,
+        "host": None,
+        "ip": ip,
     }
 
 
@@ -64,161 +193,146 @@ def query_corridors(
     dest_site: Optional[str] = None,
     ipv6: Optional[bool] = None,
     limit: int = 50,
+    scan_limit: int = CORRIDOR_SCAN_LIMIT,
 ) -> Dict[str, Any]:
     if limit < 1 or limit > 100:
         raise ValueError("limit must be between 1 and 100")
 
+    resolutions: Dict[str, Optional[Dict[str, Any]]] = {"source": None, "destination": None}
+    if src_site:
+        resolutions["source"] = resolve_site(
+            es, index=index, start=start, end=end, site_id=src_site, direction="source", ipv6=ipv6
+        )
+    if dest_site:
+        resolutions["destination"] = resolve_site(
+            es, index=index, start=start, end=end, site_id=dest_site, direction="destination", ipv6=ipv6
+        )
+    public_resolution = {
+        side: resolution_summary(value) if value is not None else None
+        for side, value in resolutions.items()
+    }
+
+    unresolved = [
+        side for side, value in resolutions.items() if value is not None and not value["resolved"]
+    ]
+    if unresolved:
+        return {
+            "corridors": [],
+            "site_resolution": public_resolution,
+            "diagnostics": {
+                "host_pair_profiles_scanned": 0,
+                "scan_limit": scan_limit,
+                "scan_truncated": False,
+                "normalized_corridors": 0,
+                "unresolved_sites": unresolved,
+            },
+        }
+
     filters: List[Dict[str, Any]] = [
         {"range": {"@timestamp": {"gte": start, "lt": end}}},
+        FIRST_HOP_FILTER,
         {"exists": {"field": "src"}},
         {"exists": {"field": "dest"}},
     ]
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
-    if src_site:
-        filters.append(site_selector_filter("src", src_site))
-    if dest_site:
-        filters.append(site_selector_filter("dest", dest_site))
+    if resolutions["source"] is not None:
+        filters.append({"terms": {"src": resolutions["source"]["ips"]}})
+    if resolutions["destination"] is not None:
+        filters.append({"terms": {"dest": resolutions["destination"]["ips"]}})
 
-    sources = _endpoint_sources("src") + _endpoint_sources("dest")
-    sources.append({"ipv6": {"terms": {"field": "ipv6", "missing_bucket": True}}})
+    pairs, scan_diag = scan_host_pairs(es, index=index, filters=filters, scan_limit=scan_limit)
 
-    after: Optional[Dict[str, Any]] = None
-    scanned = 0
-    truncated = False
-    grouped: Dict[Tuple[str, str], Dict[str, Any]] = {}
-
-    while scanned < CORRIDOR_SCAN_LIMIT:
-        page_size = min(CORRIDOR_PAGE_SIZE, CORRIDOR_SCAN_LIMIT - scanned)
-        composite: Dict[str, Any] = {"size": page_size, "sources": sources}
-        if after is not None:
-            composite["after"] = after
-
-        response = es.search(
+    identity_diag: Dict[str, Any] = {}
+    identity_maps: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    for side, ip_key in (("source", "src"), ("destination", "dest")):
+        resolution = resolutions[side]
+        if resolution is not None:
+            identity_maps[side] = _identity_from_resolution(resolution)
+            continue
+        identified = identify_endpoint_ips(
+            es,
             index=index,
-            size=0,
-            query={"bool": {"filter": filters}},
-            aggs={
-                "pairs": {
-                    "composite": composite,
-                    "aggs": {
-                        "trace_count": {
-                            "cardinality": {
-                                "field": "source_trace_id",
-                                "precision_threshold": 40000,
-                            }
-                        },
-                        "first_seen": {"min": {"field": "@timestamp"}},
-                        "last_seen": {"max": {"field": "@timestamp"}},
-                    },
-                }
-            },
-            track_total_hits=False,
+            start=start,
+            end=end,
+            direction=side,
+            ips=[pair[ip_key] for pair in pairs],
+            ipv6=ipv6,
         )
+        identity_maps[side] = _identity_from_scan(identified)
+        identity_diag[side] = identified["diagnostics"]
 
-        aggregation = (response.get("aggregations") or {}).get("pairs") or {}
-        buckets = aggregation.get("buckets") or []
-        scanned += len(buckets)
+    grouped: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    unidentified = 0
+    for pair in pairs:
+        src_identity = identity_maps["source"].get(pair["src"])
+        dest_identity = identity_maps["destination"].get(pair["dest"])
+        if src_identity is None or dest_identity is None:
+            # The identity scan was truncated or the IP sits outside a
+            # resolved set; fall back to explicit IP identity, never a guess.
+            unidentified += 1
+            src_identity = src_identity or _ip_only_identity(pair["src"])
+            dest_identity = dest_identity or _ip_only_identity(pair["dest"])
 
-        for bucket in buckets:
-            key = bucket.get("key") or {}
-            try:
-                src_identity = normalize_endpoint_site(_profile_from_key(key, "src"))
-                dest_identity = normalize_endpoint_site(_profile_from_key(key, "dest"))
-            except ValueError:
-                continue
+        key = (src_identity["site_id"], dest_identity["site_id"])
+        row = grouped.get(key)
+        if row is None:
+            row = {
+                "source": _public_identity(src_identity),
+                "destination": _public_identity(dest_identity),
+                "trace_count": 0,
+                "first_seen": None,
+                "last_seen": None,
+                "_pairs": [],
+                "_families": set(),
+                "_source_rank": src_identity["identity_rank"],
+                "_destination_rank": dest_identity["identity_rank"],
+                "_source_sources": set(),
+                "_destination_sources": set(),
+            }
+            grouped[key] = row
+        if src_identity["identity_rank"] > row["_source_rank"]:
+            row["source"] = _public_identity(src_identity)
+            row["_source_rank"] = src_identity["identity_rank"]
+        if dest_identity["identity_rank"] > row["_destination_rank"]:
+            row["destination"] = _public_identity(dest_identity)
+            row["_destination_rank"] = dest_identity["identity_rank"]
 
-            if src_site and src_identity["site_id"] != src_site:
-                continue
-            if dest_site and dest_identity["site_id"] != dest_site:
-                continue
-
-            pair_key = (src_identity["site_id"], dest_identity["site_id"])
-            row = grouped.get(pair_key)
-            if row is None:
-                row = {
-                    "source": _public_identity(src_identity),
-                    "destination": _public_identity(dest_identity),
-                    "trace_count": 0,
-                    "first_seen": None,
-                    "last_seen": None,
-                    "_host_pairs": set(),
-                    "_address_families": set(),
-                    "_source_rank": src_identity["identity_rank"],
-                    "_destination_rank": dest_identity["identity_rank"],
-                }
-                grouped[pair_key] = row
-
-            if src_identity["identity_rank"] > row["_source_rank"]:
-                row["source"] = _public_identity(src_identity)
-                row["_source_rank"] = src_identity["identity_rank"]
-            if dest_identity["identity_rank"] > row["_destination_rank"]:
-                row["destination"] = _public_identity(dest_identity)
-                row["_destination_rank"] = dest_identity["identity_rank"]
-
-            trace_count = int(round(((bucket.get("trace_count") or {}).get("value") or 0)))
-            row["trace_count"] += trace_count
-            row["first_seen"] = _earlier(
-                row["first_seen"],
-                (bucket.get("first_seen") or {}).get("value_as_string"),
-            )
-            row["last_seen"] = _later(
-                row["last_seen"],
-                (bucket.get("last_seen") or {}).get("value_as_string"),
-            )
-
-            src_host = src_identity.get("host") or src_identity.get("ip")
-            dest_host = dest_identity.get("host") or dest_identity.get("ip")
-            if key.get("ipv6") is True:
-                family = "ipv6"
-            elif key.get("ipv6") is False:
-                family = "ipv4"
-            else:
-                family = (
-                    src_identity.get("address_family")
-                    or dest_identity.get("address_family")
-                    or "unknown"
-                )
-            if src_host and dest_host:
-                row["_host_pairs"].add(
-                    (
-                        str(src_host),
-                        str(src_identity.get("ip") or ""),
-                        str(dest_host),
-                        str(dest_identity.get("ip") or ""),
-                        family,
-                    )
-                )
-            row["_address_families"].add(family)
-
-        after = aggregation.get("after_key")
-        if not buckets or after is None:
-            break
-        if scanned >= CORRIDOR_SCAN_LIMIT:
-            truncated = True
-            break
+        family = _family(pair["ipv6"])
+        row["trace_count"] += pair["trace_count"]
+        row["first_seen"] = _earlier(row["first_seen"], pair["first_seen"])
+        row["last_seen"] = _later(row["last_seen"], pair["last_seen"])
+        row["_families"].add(family)
+        row["_source_sources"].add(src_identity["identity_source"])
+        row["_destination_sources"].add(dest_identity["identity_source"])
+        row["_pairs"].append(
+            {
+                "src_host": src_identity.get("host") or pair["src"],
+                "src_ip": pair["src"],
+                "dest_host": dest_identity.get("host") or pair["dest"],
+                "dest_ip": pair["dest"],
+                "address_family": family,
+                "trace_count": pair["trace_count"],
+                "first_seen": pair["first_seen"],
+                "last_seen": pair["last_seen"],
+            }
+        )
 
     corridors: List[Dict[str, Any]] = []
     for row in grouped.values():
-        host_pairs: Set[Tuple[str, str, str, str, str]] = row.pop("_host_pairs")
+        host_pairs = sorted(
+            row.pop("_pairs"),
+            key=lambda item: (-item["trace_count"], item["src_host"], item["dest_host"], item["address_family"]),
+        )
+        source_sources = row.pop("_source_sources")
+        destination_sources = row.pop("_destination_sources")
         row.pop("_source_rank", None)
         row.pop("_destination_rank", None)
-        address_families = sorted(row.pop("_address_families"))
-
-        sample_pairs = [
-            {
-                "src_host": pair[0],
-                "src_ip": pair[1] or None,
-                "dest_host": pair[2],
-                "dest_ip": pair[3] or None,
-                "address_family": pair[4],
-            }
-            for pair in sorted(host_pairs)[:10]
-        ]
-
+        row["address_families"] = sorted(row.pop("_families"))
+        row["source"]["identity_sources_seen"] = sorted(source_sources)
+        row["destination"]["identity_sources_seen"] = sorted(destination_sources)
         row["host_pair_count"] = len(host_pairs)
-        row["address_families"] = address_families
-        row["sample_host_pairs"] = sample_pairs
+        row["sample_host_pairs"] = host_pairs[:SAMPLE_HOST_PAIRS]
         corridors.append(row)
 
     corridors.sort(
@@ -229,12 +343,16 @@ def query_corridors(
         )
     )
 
+    diagnostics = dict(scan_diag)
+    diagnostics.update(
+        {
+            "normalized_corridors": len(grouped),
+            "unidentified_host_pairs": unidentified,
+            "identity_scans": identity_diag,
+        }
+    )
     return {
         "corridors": corridors[:limit],
-        "diagnostics": {
-            "host_pair_profiles_scanned": scanned,
-            "scan_limit": CORRIDOR_SCAN_LIMIT,
-            "scan_truncated": truncated,
-            "normalized_corridors": len(grouped),
-        },
+        "site_resolution": public_resolution,
+        "diagnostics": diagnostics,
     }

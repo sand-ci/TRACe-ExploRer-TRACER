@@ -4,7 +4,7 @@ This document defines the API contract for drilling from topology to route examp
 
 Implementation status:
 
-- `GET /api/v2/routes` — implemented
+- `GET /api/v2/routes` — implemented (`sort=route_id` cursor listing; `sort=observations` ranking)
 - `GET /api/v2/traces` — implemented
 - `GET /api/v2/traces/{trace_id}` — implemented
 
@@ -222,6 +222,31 @@ representative_trace_id
 This lets the UI open one concrete traceroute without issuing an additional route-to-trace lookup first.
 
 The representative trace selection policy is deterministic: the most recent matching trace in the requested window is selected, with trace ID as the tie-breaker.
+
+### 3.7 Route ordering and ranking
+
+The default listing (`sort=route_id`) is paginated in canonical route-ID order
+so cursors stay stable. That order is a hash order: **it is not a ranking**. A
+client must not label the first row of a page, or the busiest row among loaded
+pages, as the "top", "normal", or "#1" route.
+
+For a ranking, request `sort=observations`. The API scans every
+(route, trace) pair of the bounded selection up to 20,000 traces, ranks routes
+by distinct-trace count, and returns:
+
+```text
+routes[].rank, routes[].share_of_scanned_traces
+ranking.basis = distinct_traces
+ranking.complete            false when the scan cap was reached
+ranking.traces_scanned, ranking.routes_found, ranking.scan_limit
+```
+
+`cursor` is rejected with `sort=observations`, which also requires a bounded
+selector (relationship, ASN transition, `src`/`dest`, `src_site`/`dest_site`, or
+`route_id`). Every response echoes `ordering` to make the semantics explicit.
+
+`src_site`/`dest_site` are accepted by `/routes` and `/traces`; see the backend
+README for site resolution and the `site_resolution` response field.
 
 ## 4. Trace listing
 

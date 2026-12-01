@@ -1,10 +1,18 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 PROFILE_SCAN_LIMIT = 1000
 PROFILE_PAGE_SIZE = 250
+
+# Every accepted traceroute produces exactly one edge-observation document for
+# the conceptual source (TTL 0) -> first reply relationship. Restricting
+# endpoint scans to those documents makes each document one trace, so the
+# bucket doc_count is the trace count without a cardinality sub-aggregation
+# and the scan touches roughly 1/hop-count of the stream.
+FIRST_HOP_FILTER: Dict[str, Any] = {"term": {"from_ttl": 0}}
+TRACE_COUNT_METHOD = "first_relationship_documents"
 
 _DIRECTION_FIELDS = {
     "source": {
@@ -137,7 +145,20 @@ def _collapse_profiles_by_ip(
     return collapsed
 
 
-def scan_endpoint_profiles(
+def direction_fields(direction: str) -> Dict[str, str]:
+    if direction not in _DIRECTION_FIELDS:
+        raise ValueError("direction must be 'source' or 'destination'")
+    return dict(_DIRECTION_FIELDS[direction])
+
+
+def _profile_sources(fields: Dict[str, str]) -> List[Dict[str, Any]]:
+    return [
+        {name: {"terms": {"field": field, "missing_bucket": True}}}
+        for name, field in fields.items()
+    ]
+
+
+def scan_endpoint_profiles_detailed(
     es,
     *,
     index: str,
@@ -146,47 +167,44 @@ def scan_endpoint_profiles(
     direction: str,
     ipv6: Optional[bool] = None,
     q: Optional[str] = None,
-) -> List[Dict[str, Any]]:
-    if direction not in _DIRECTION_FIELDS:
-        raise ValueError("direction must be 'source' or 'destination'")
+    extra_filters: Optional[List[Dict[str, Any]]] = None,
+    scan_limit: int = PROFILE_SCAN_LIMIT,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Scan raw endpoint identity profiles and collapse them by IP.
 
-    fields = _DIRECTION_FIELDS[direction]
+    Returns ``(profiles, diagnostics)``. ``diagnostics["scan_truncated"]`` is
+    true only when more profile buckets exist beyond ``scan_limit``; composite
+    order is by key, so truncation drops lexically later IPs rather than
+    low-volume ones and must always be reported.
+    """
+    fields = direction_fields(direction)
+    if scan_limit < 1:
+        raise ValueError("scan_limit must be positive")
+
     filters: List[Dict[str, Any]] = [
         {"range": {"@timestamp": {"gte": start, "lt": end}}},
         {"exists": {"field": fields["ip"]}},
+        FIRST_HOP_FILTER,
     ]
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
     if q is not None:
         filters.append(_wildcard_filter(q, fields))
+    filters.extend(extra_filters or [])
 
+    sources = _profile_sources(fields)
     after: Optional[Dict[str, Any]] = None
     profiles: List[Dict[str, Any]] = []
+    buckets_scanned = 0
+    pages = 0
+    took_ms = 0
+    truncated = False
 
-    while len(profiles) < PROFILE_SCAN_LIMIT:
-        remaining = PROFILE_SCAN_LIMIT - len(profiles)
-        page_size = min(PROFILE_PAGE_SIZE, remaining)
-        sources = []
-        for name, field in fields.items():
-            sources.append(
-                {
-                    name: {
-                        "terms": {
-                            "field": field,
-                            "missing_bucket": True,
-                        }
-                    }
-                }
-            )
-
-        composite: Dict[str, Any] = {
-            "size": page_size,
-            "sources": sources,
-        }
-        if after is not None:
-            composite["after"] = after
-
-        response = es.search(
+    def search(size: int, after_key: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        composite: Dict[str, Any] = {"size": size, "sources": sources}
+        if after_key is not None:
+            composite["after"] = after_key
+        return es.search(
             index=index,
             size=0,
             query={"bool": {"filter": filters}},
@@ -194,12 +212,6 @@ def scan_endpoint_profiles(
                 "profiles": {
                     "composite": composite,
                     "aggs": {
-                        "trace_count": {
-                            "cardinality": {
-                                "field": "source_trace_id",
-                                "precision_threshold": 40000,
-                            }
-                        },
                         "first_seen": {"min": {"field": "@timestamp"}},
                         "last_seen": {"max": {"field": "@timestamp"}},
                     },
@@ -208,8 +220,27 @@ def scan_endpoint_profiles(
             track_total_hits=False,
         )
 
+    while True:
+        remaining = scan_limit - buckets_scanned
+        if remaining <= 0:
+            # Probe for one more bucket so truncation is reported exactly.
+            if after is not None:
+                probe = search(1, after)
+                pages += 1
+                took_ms += int(probe.get("took") or 0)
+                truncated = bool(
+                    ((probe.get("aggregations") or {}).get("profiles") or {}).get("buckets")
+                )
+            break
+
+        page_size = min(PROFILE_PAGE_SIZE, remaining)
+        response = search(page_size, after)
+        pages += 1
+        took_ms += int(response.get("took") or 0)
+
         aggregation = response["aggregations"]["profiles"]
         buckets = aggregation.get("buckets") or []
+        buckets_scanned += len(buckets)
         for bucket in buckets:
             key = bucket["key"]
             ip = key.get("ip")
@@ -223,17 +254,48 @@ def scan_endpoint_profiles(
                     "site": key.get("site"),
                     "netsite": key.get("netsite"),
                     "rcsite": key.get("rcsite"),
-                    "trace_count": int(round((bucket.get("trace_count") or {}).get("value") or 0)),
+                    "trace_count": int(bucket.get("doc_count") or 0),
                     "first_seen": (bucket.get("first_seen") or {}).get("value_as_string"),
                     "last_seen": (bucket.get("last_seen") or {}).get("value_as_string"),
                 }
             )
 
         after = aggregation.get("after_key")
-        if not buckets or after is None:
+        if not buckets or after is None or len(buckets) < page_size:
             break
 
-    return _collapse_profiles_by_ip(profiles, direction=direction)
+    diagnostics = {
+        "direction": direction,
+        "profiles_scanned": buckets_scanned,
+        "scan_limit": scan_limit,
+        "scan_truncated": truncated,
+        "composite_pages": pages,
+        "elasticsearch_took_ms": took_ms,
+        "trace_count_method": TRACE_COUNT_METHOD,
+    }
+    return _collapse_profiles_by_ip(profiles, direction=direction), diagnostics
+
+
+def scan_endpoint_profiles(
+    es,
+    *,
+    index: str,
+    start: str,
+    end: str,
+    direction: str,
+    ipv6: Optional[bool] = None,
+    q: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    profiles, _ = scan_endpoint_profiles_detailed(
+        es,
+        index=index,
+        start=start,
+        end=end,
+        direction=direction,
+        ipv6=ipv6,
+        q=q,
+    )
+    return profiles
 
 
 def query_endpoint_profiles(

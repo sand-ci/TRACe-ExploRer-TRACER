@@ -1,6 +1,38 @@
 # TRACER v2 Site-to-Site Investigation
 
-Status: proposed primary product workflow
+Status: primary product workflow — API foundation implemented (see
+"Implementation status"); frontend workflow pending.
+
+## Implementation status
+
+| Capability | State |
+| --- | --- |
+| Endpoint metadata retained in edge observations | done (#156) |
+| Endpoint profile discovery (`/endpoints`) | done (#157, #159) |
+| CRIC-backed normalized site directory (`/sites`) | done (#160); recent-window cached directory |
+| Reviewed site overrides with `identity_source=override` | infrastructure done; no entries yet (FNAL identity to be verified) |
+| Shared site -> endpoint-IP resolver | done |
+| Host / IP fallback sites selectable | done |
+| Ordered corridor discovery (`/corridors`) | done; merged-by-IP identity shared with `/sites` |
+| Site-filtered topology / ASN topology / routes / traces | done (`src_site` / `dest_site`) |
+| Distinct-trace route ranking | done (`/routes?sort=observations`, corridor summary) |
+| Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
+| Before/after period comparison | not started |
+| Frontend site pickers, corridor view, deep links | not started (next) |
+| triage_dashboard deep links | not started |
+
+Live observations from the first API validation (2026-12-01, 24 h windows):
+
+- canonical route variants fragment heavily under ECMP (e.g. CERN-PROD ->
+  BNL-ATLAS: ~217 variants on one AS path, top variant ~1% of traces), so the
+  UI should lead with AS-path groups and treat router-level variants as
+  drill-down detail;
+- several corridors report `destination_reached` 0% because traces end inside
+  the path (for example at private LHCOPN hops), consistent with raw traces;
+- some sites (e.g. BNL-ATLAS) never source traceroutes, so reverse corridors
+  have no evidence;
+- ~1/3 of directory sites are host-name fallbacks until CRIC or reviewed
+  overrides cover them.
 
 ## Why this is the next milestone
 

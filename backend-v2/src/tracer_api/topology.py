@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from .query_filters import empty_endpoint_selection, endpoint_filters
+
 
 COVERAGE_LEVELS = (50, 75, 90, 95, 99, 100)
 
@@ -160,14 +162,17 @@ def query_observation_edges(
     include_gaps: bool,
     page_size: int = 1000,
     diagnostics: Optional[Dict[str, Any]] = None,
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
+    if empty_endpoint_selection(src_ips, dest_ips):
+        if diagnostics is not None:
+            diagnostics.update({"composite_page_size": page_size, "composite_pages": 0, "elasticsearch_took_ms": 0})
+        return []
     filters: List[Dict[str, Any]] = [{"range": {"@timestamp": {"gte": start, "lt": end}}}]
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
-    if src:
-        filters.append({"term": {"src": src}})
-    if dest:
-        filters.append({"term": {"dest": dest}})
+    filters.extend(endpoint_filters(src=src or None, dest=dest or None, src_ips=src_ips, dest_ips=dest_ips))
     if include_gaps:
         filters.append({"terms": {"adjacency": ["observed", "gap"]}})
     else:
@@ -196,6 +201,8 @@ def query_asn_edges(
     dest: Optional[str] = None,
     page_size: int = 1000,
     diagnostics: Optional[Dict[str, Any]] = None,
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Aggregate observed inter-AS transitions from normalized edge observations.
 
@@ -210,12 +217,13 @@ def query_asn_edges(
         {"exists": {"field": "from_asn"}},
         {"exists": {"field": "to_asn"}},
     ]
+    if empty_endpoint_selection(src_ips, dest_ips):
+        if diagnostics is not None:
+            diagnostics.update({"composite_page_size": page_size, "composite_pages": 0, "elasticsearch_took_ms": 0})
+        return []
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
-    if src:
-        filters.append({"term": {"src": src}})
-    if dest:
-        filters.append({"term": {"dest": dest}})
+    filters.extend(endpoint_filters(src=src or None, dest=dest or None, src_ips=src_ips, dest_ips=dest_ips))
 
     after: Optional[Dict[str, Any]] = None
     edges: List[Dict[str, Any]] = []
