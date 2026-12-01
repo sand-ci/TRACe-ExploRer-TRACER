@@ -4,6 +4,8 @@ import base64
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
+from .query_filters import empty_endpoint_selection, endpoint_filters
+
 
 CURSOR_VERSION = 1
 
@@ -49,6 +51,8 @@ def _filters(
     src: Optional[str],
     dest: Optional[str],
     ipv6: Optional[bool],
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     filters: List[Dict[str, Any]] = [
         {"range": {"@timestamp": {"gte": start, "lt": end}}},
@@ -61,10 +65,7 @@ def _filters(
         filters.append({"term": {"to_ip": to_ip}})
     if adjacency is not None:
         filters.append({"term": {"adjacency": adjacency}})
-    if src is not None:
-        filters.append({"term": {"src": src}})
-    if dest is not None:
-        filters.append({"term": {"dest": dest}})
+    filters.extend(endpoint_filters(src=src, dest=dest, src_ips=src_ips, dest_ips=dest_ips))
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
     return filters
@@ -107,8 +108,12 @@ def query_trace_summaries(
     ipv6: Optional[bool] = None,
     limit: int = 50,
     cursor: Optional[str] = None,
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     after = decode_cursor(cursor) if cursor else None
+    if empty_endpoint_selection(src_ips, dest_ips):
+        return [], None
     filters = _filters(
         start=start,
         end=end,
@@ -119,6 +124,8 @@ def query_trace_summaries(
         src=src,
         dest=dest,
         ipv6=ipv6,
+        src_ips=src_ips,
+        dest_ips=dest_ips,
     )
 
     composite: Dict[str, Any] = {

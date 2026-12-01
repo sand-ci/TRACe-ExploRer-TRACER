@@ -9,16 +9,19 @@ from elasticsearch import NotFoundError
 
 from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
 from .config import Settings
+from .corridor_summary import build_corridor_summary
 from .corridors import query_corridors
 from .elastic import build_client
 from .endpoints import query_endpoint_profiles
 from .frontend_static import mount_frontend_from_env
 from .health_snapshot import load_health_snapshot
-from .routes import query_route_summaries
-from .sites import query_sites
+from .routes import query_route_summaries, rank_route_summaries
+from .site_resolution import resolution_summary, resolve_site
+from .sites import DIRECTORY_DEFAULT_START, DIRECTORY_MAX_LIMIT, SITE_ID_PRECEDENCE, query_sites
 from .topology import build_nodes, query_asn_edges, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
 from .traces import query_trace_summaries
+from .window import retention_status
 
 
 app = FastAPI(
@@ -36,6 +39,60 @@ def settings() -> Settings:
 @lru_cache(maxsize=1)
 def es_client():
     return build_client(settings())
+
+
+OBSERVATION_SOURCE = {
+    "name": "edge_observations",
+    "retention": "48h",
+    "historical_completeness": "bounded_by_retention",
+}
+
+
+def _site_selection(
+    *,
+    start: str,
+    end: str,
+    ipv6: Optional[bool],
+    src: Optional[str],
+    dest: Optional[str],
+    src_site: Optional[str],
+    dest_site: Optional[str],
+):
+    """Resolve public site selectors to internal endpoint IP sets.
+
+    Returns ``(src_ips, dest_ips, resolution)``. Resolved IP sets are internal
+    query arguments; the public response echoes the resolution instead.
+    """
+    if src and src_site:
+        raise HTTPException(status_code=400, detail="src and src_site are mutually exclusive; choose one source selector")
+    if dest and dest_site:
+        raise HTTPException(status_code=400, detail="dest and dest_site are mutually exclusive; choose one destination selector")
+
+    resolution = {"source": None, "destination": None}
+    src_ips = dest_ips = None
+    if not (src_site or dest_site):
+        return src_ips, dest_ips, None
+
+    es = es_client()
+    index = settings().es_index_edges
+    try:
+        if src_site:
+            resolved = resolve_site(es, index=index, start=start, end=end, site_id=src_site, direction="source", ipv6=ipv6)
+            src_ips = resolved["ips"]
+            resolution["source"] = resolution_summary(resolved)
+        if dest_site:
+            resolved = resolve_site(es, index=index, start=start, end=end, site_id=dest_site, direction="destination", ipv6=ipv6)
+            dest_ips = resolved["ips"]
+            resolution["destination"] = resolution_summary(resolved)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for site resolution",
+        ) from exc
+    resolution["retention"] = retention_status(start, end)
+    return src_ips, dest_ips, resolution
 
 
 @app.get("/api/v2/status")
@@ -75,11 +132,15 @@ def health():
 
 @app.get("/api/v2/sites")
 def sites(
-    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    start: str = Query(
+        DIRECTORY_DEFAULT_START,
+        description="Directory window start. Defaults to the recent interactive directory window; "
+        "selected sites are resolved separately against the investigation window.",
+    ),
     end: str = Query("now"),
     ipv6: Optional[bool] = Query(None),
     q: Optional[str] = Query(None, min_length=1, max_length=200),
-    limit: int = Query(50, ge=1, le=100),
+    limit: int = Query(50, ge=1, le=DIRECTORY_MAX_LIMIT),
 ):
     try:
         result = query_sites(
@@ -105,7 +166,7 @@ def sites(
             "name": "edge_observations",
             "retention": "48h",
             "historical_completeness": "bounded_by_retention",
-            "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot",
+            "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot plus reviewed overrides",
         },
         "filters": {
             "ipv6": ipv6,
@@ -113,21 +174,20 @@ def sites(
             "limit": limit,
         },
         "semantics": {
-            "site_id_precedence": [
-                "cric_host",
-                "raw_rcsite",
-                "raw_netsite",
-                "raw_site",
-                "host",
-                "ip",
-            ],
+            "site_id_precedence": SITE_ID_PRECEDENCE,
             "identity_provenance_exposed": True,
+            "directory_role": "recent site picker; sites are resolved against the investigation window when selected",
+            "trace_count": "traceroutes observed (one first-relationship observation per trace)",
         },
         "summary": {
             "returned_sites": len(result["sites"]),
+            "matched_sites": result["diagnostics"]["matched_sites"],
         },
         "diagnostics": result["diagnostics"],
+        "cache": result["cache"],
         "cric_source": result["cric_source"],
+        "override_source": result["override_source"],
+        "retention": retention_status(start, end),
         "sites": result["sites"],
     }
 
@@ -176,15 +236,75 @@ def corridors(
         },
         "semantics": {
             "corridor": "ordered normalized source site_id -> destination site_id",
-            "site_filters": "exact normalized site_id values returned by /api/v2/sites",
-            "trace_count": "sum of approximate distinct source_trace_id cardinality across endpoint-profile buckets",
-            "host_pair_count": "distinct source/destination host-or-IP pairs in scanned endpoint profiles",
+            "site_filters": "normalized site_id values; resolved to endpoint IP sets for the requested window",
+            "identity": "merged-by-IP endpoint identity, identical to /api/v2/sites",
+            "trace_count": "traceroutes observed (one first-relationship observation per trace)",
+            "host_pair_count": "distinct source IP / destination IP / address-family pairs",
         },
         "summary": {
             "returned_corridors": len(result["corridors"]),
         },
+        "site_resolution": result["site_resolution"],
+        "retention": retention_status(start, end),
         "diagnostics": result["diagnostics"],
         "corridors": result["corridors"],
+    }
+
+
+@app.get("/api/v2/corridor/summary")
+def corridor_summary(
+    src_site: str = Query(..., min_length=1, max_length=253, description="Normalized source site_id"),
+    dest_site: str = Query(..., min_length=1, max_length=253, description="Normalized destination site_id"),
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp (within 48h retention)"),
+    end: str = Query("now"),
+    ipv6: Optional[bool] = Query(None),
+    route_limit: int = Query(10, ge=1, le=25),
+    recent_traces: int = Query(5, ge=0, le=20),
+    buckets: int = Query(24, ge=1, le=96),
+):
+    try:
+        result = build_corridor_summary(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            src_site=src_site,
+            dest_site=dest_site,
+            ipv6=ipv6,
+            route_limit=route_limit,
+            recent_traces=recent_traces,
+            buckets=buckets,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for corridor summary",
+        ) from exc
+
+    return {
+        "window": {"start": start, "end": end},
+        "source": {**OBSERVATION_SOURCE, "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
+        "filters": {
+            "src_site": src_site,
+            "dest_site": dest_site,
+            "ipv6": ipv6,
+            "route_limit": route_limit,
+            "recent_traces": recent_traces,
+            "buckets": buckets,
+        },
+        "semantics": {
+            "corridor": "ordered source site -> destination site, resolved to endpoint IP sets for this window",
+            "route_variant": "canonical route: (src, dest, ordered (TTL, reply IP))",
+            "route_ranking": "distinct-trace count across the whole scanned corridor result",
+            "as_path": "consecutive distinct known reply ASNs of the representative trace; unknown ASNs are skipped and counted",
+            "relationships": "ttl_delta == 1 observed; > 1 gap (no inferred routers); <= 0 anomalous",
+            "incomplete_traces": "no relationship to the destination is added when it did not reply",
+            "rtt": "source_rtt_ms is source -> hop traceroute RTT, not link latency",
+            "raw_evidence": "trace_id values resolve via /api/v2/traces/{trace_id}",
+        },
+        **result,
     }
 
 
@@ -232,7 +352,7 @@ def endpoints(
         "semantics": {
             "canonical_site_id": None,
             "site_fields_preserved_separately": True,
-            "trace_count": "approximate distinct source_trace_id cardinality",
+            "trace_count": "traceroutes observed (one first-relationship observation per trace)",
         },
         "summary": {
             "returned_profiles": len(profiles),
@@ -247,17 +367,22 @@ def topology(
     end: str = Query("now"),
     coverage: int = Query(90, ge=1, le=100),
     ipv6: Optional[bool] = Query(None),
-    src: Optional[str] = Query(None),
-    dest: Optional[str] = Query(None),
+    src: Optional[str] = Query(None, description="Advanced: exact source endpoint IP"),
+    dest: Optional[str] = Query(None, description="Advanced: exact destination endpoint IP"),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
     include_gaps: bool = Query(False),
     composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
+    src_ips, dest_ips, resolution = _site_selection(
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+    )
     es = es_client()
     cfg = settings()
     effective_page_size = composite_page_size or cfg.topology_composite_page_size
 
     # Rollups intentionally omit per-source/destination identity and gaps.
-    use_observations = bool(src or dest or include_gaps)
+    use_observations = bool(src or dest or src_site or dest_site or include_gaps)
     source = "edge_observations" if use_observations else "rollup_1m"
 
     diagnostics = {}
@@ -274,6 +399,8 @@ def topology(
                 include_gaps=include_gaps,
                 page_size=effective_page_size,
                 diagnostics=diagnostics,
+                src_ips=src_ips,
+                dest_ips=dest_ips,
             )
         else:
             all_edges = query_rollup_edges(
@@ -305,9 +432,12 @@ def topology(
             "ipv6": ipv6,
             "src": src,
             "dest": dest,
+            "src_site": src_site,
+            "dest_site": dest_site,
             "include_gaps": include_gaps,
             "composite_page_size": effective_page_size,
         },
+        "site_resolution": resolution,
         "diagnostics": diagnostics,
         "summary": {
             "total_observations": total_observations,
@@ -328,10 +458,15 @@ def topology_asn(
     end: str = Query("now"),
     coverage: int = Query(90, ge=1, le=100),
     ipv6: Optional[bool] = Query(None),
-    src: Optional[str] = Query(None),
-    dest: Optional[str] = Query(None),
+    src: Optional[str] = Query(None, description="Advanced: exact source endpoint IP"),
+    dest: Optional[str] = Query(None, description="Advanced: exact destination endpoint IP"),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
     composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
+    src_ips, dest_ips, resolution = _site_selection(
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+    )
     cfg = settings()
     effective_page_size = composite_page_size or cfg.asn_composite_page_size
     diagnostics = {}
@@ -346,6 +481,8 @@ def topology_asn(
             dest=dest,
             page_size=effective_page_size,
             diagnostics=diagnostics,
+            src_ips=src_ips,
+            dest_ips=dest_ips,
         )
     except NotFoundError as exc:
         raise HTTPException(
@@ -367,9 +504,12 @@ def topology_asn(
             "ipv6": ipv6,
             "src": src,
             "dest": dest,
+            "src_site": src_site,
+            "dest_site": dest_site,
             "include_gaps": False,
             "composite_page_size": effective_page_size,
         },
+        "site_resolution": resolution,
         "diagnostics": diagnostics,
         "summary": {
             "total_observations": total_observations,
@@ -430,9 +570,19 @@ def routes(
     route_id: Optional[str] = Query(None),
     from_asn: Optional[int] = Query(None, ge=1),
     to_asn: Optional[int] = Query(None, ge=1),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    sort: str = Query(
+        "route_id",
+        pattern="^(route_id|observations)$",
+        description="route_id: cursor-paginated in canonical route-ID order (NOT a ranking). "
+        "observations: ranked by distinct-trace count across the bounded result.",
+    ),
     limit: int = Query(25, ge=1, le=100),
     cursor: Optional[str] = Query(None),
 ):
+    if sort == "observations" and cursor:
+        raise HTTPException(status_code=400, detail="cursor is not supported with sort=observations")
     if (from_ip is None) != (to_ip is None):
         raise HTTPException(
             status_code=400,
@@ -453,24 +603,41 @@ def routes(
     if (from_ip is not None or from_asn is not None) and effective_adjacency is None:
         effective_adjacency = "observed"
 
-    try:
-        route_rows, next_cursor = query_route_summaries(
-            es_client(),
-            index=settings().es_index_edges,
-            start=start,
-            end=end,
-            from_ip=from_ip,
-            to_ip=to_ip,
-            adjacency=effective_adjacency,
-            src=src,
-            dest=dest,
-            ipv6=ipv6,
-            route_id=route_id,
-            from_asn=from_asn,
-            to_asn=to_asn,
-            limit=limit,
-            cursor=cursor,
+    src_ips, dest_ips, resolution = _site_selection(
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+    )
+    if sort == "observations" and not any(
+        value is not None for value in (from_ip, from_asn, src, dest, src_site, dest_site, route_id)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="sort=observations requires a bounded selector: from_ip/to_ip, from_asn/to_asn, src, dest, src_site, dest_site, or route_id",
         )
+
+    ranking = None
+    common = dict(
+        index=settings().es_index_edges,
+        start=start,
+        end=end,
+        from_ip=from_ip,
+        to_ip=to_ip,
+        adjacency=effective_adjacency,
+        src=src,
+        dest=dest,
+        ipv6=ipv6,
+        route_id=route_id,
+        from_asn=from_asn,
+        to_asn=to_asn,
+        limit=limit,
+        src_ips=src_ips,
+        dest_ips=dest_ips,
+    )
+    try:
+        if sort == "observations":
+            route_rows, ranking = rank_route_summaries(es_client(), **common)
+            next_cursor = None
+        else:
+            route_rows, next_cursor = query_route_summaries(es_client(), cursor=cursor, **common)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except NotFoundError as exc:
@@ -496,7 +663,17 @@ def routes(
             "route_id": route_id,
             "from_asn": from_asn,
             "to_asn": to_asn,
+            "src_site": src_site,
+            "dest_site": dest_site,
+            "sort": sort,
         },
+        "ordering": (
+            "ranked by distinct-trace count across the bounded result; see ranking.complete"
+            if sort == "observations"
+            else "canonical route-ID order for cursor pagination; NOT a ranking by observations"
+        ),
+        "ranking": ranking,
+        "site_resolution": resolution,
         "summary": {
             "returned_routes": len(route_rows),
         },
@@ -517,6 +694,8 @@ def traces(
     src: Optional[str] = Query(None),
     dest: Optional[str] = Query(None),
     ipv6: Optional[bool] = Query(None),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
     limit: int = Query(50, ge=1, le=100),
     cursor: Optional[str] = Query(None),
 ):
@@ -526,11 +705,14 @@ def traces(
             detail="from_ip and to_ip must be supplied together",
         )
 
-    if not any([route_id, from_ip, src, dest]):
+    if not any([route_id, from_ip, src, dest, src_site, dest_site]):
         raise HTTPException(
             status_code=400,
-            detail="trace listing requires route_id, from_ip/to_ip, src, or dest",
+            detail="trace listing requires route_id, from_ip/to_ip, src, dest, src_site, or dest_site",
         )
+    src_ips, dest_ips, resolution = _site_selection(
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+    )
 
     effective_adjacency = adjacency
     if from_ip is not None and effective_adjacency is None:
@@ -551,6 +733,8 @@ def traces(
             ipv6=ipv6,
             limit=limit,
             cursor=cursor,
+            src_ips=src_ips,
+            dest_ips=dest_ips,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -575,7 +759,11 @@ def traces(
             "src": src,
             "dest": dest,
             "ipv6": ipv6,
+            "src_site": src_site,
+            "dest_site": dest_site,
         },
+        "ordering": "source_trace_id order for cursor pagination; NOT chronological",
+        "site_resolution": resolution,
         "summary": {
             "returned_traces": len(trace_rows),
         },

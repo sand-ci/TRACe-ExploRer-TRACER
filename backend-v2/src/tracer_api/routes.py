@@ -4,6 +4,9 @@ import base64
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
+from .endpoints import FIRST_HOP_FILTER
+from .query_filters import empty_endpoint_selection, endpoint_filters
+
 
 CURSOR_VERSION = 1
 DEFAULT_PAGE_SIZE = 1000
@@ -53,6 +56,8 @@ def _filters(
     route_id: Optional[str],
     from_asn: Optional[int],
     to_asn: Optional[int],
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     filters: List[Dict[str, Any]] = [
         {"range": {"@timestamp": {"gte": start, "lt": end}}},
@@ -63,10 +68,7 @@ def _filters(
         filters.append({"term": {"to_ip": to_ip}})
     if adjacency is not None:
         filters.append({"term": {"adjacency": adjacency}})
-    if src is not None:
-        filters.append({"term": {"src": src}})
-    if dest is not None:
-        filters.append({"term": {"dest": dest}})
+    filters.extend(endpoint_filters(src=src, dest=dest, src_ips=src_ips, dest_ips=dest_ips))
     if ipv6 is not None:
         filters.append({"term": {"ipv6": ipv6}})
     if route_id is not None:
@@ -197,8 +199,12 @@ def query_route_summaries(
     limit: int = 25,
     cursor: Optional[str] = None,
     page_size: int = DEFAULT_PAGE_SIZE,
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     after = decode_cursor(cursor) if cursor else None
+    if empty_endpoint_selection(src_ips, dest_ips):
+        return [], None
     filters = _filters(
         start=start,
         end=end,
@@ -211,6 +217,8 @@ def query_route_summaries(
         route_id=route_id,
         from_asn=from_asn,
         to_asn=to_asn,
+        src_ips=src_ips,
+        dest_ips=dest_ips,
     )
 
     routes: List[Dict[str, Any]] = []
@@ -313,3 +321,178 @@ def query_route_summaries(
         else None
     )
     return routes, next_cursor
+
+
+RANK_SCAN_LIMIT = 20000
+RANK_PAGE_SIZE = 5000
+
+
+def rank_route_summaries(
+    es,
+    *,
+    index: str,
+    start: str,
+    end: str,
+    from_ip: Optional[str] = None,
+    to_ip: Optional[str] = None,
+    adjacency: Optional[str] = None,
+    src: Optional[str] = None,
+    dest: Optional[str] = None,
+    ipv6: Optional[bool] = None,
+    route_id: Optional[str] = None,
+    from_asn: Optional[int] = None,
+    to_asn: Optional[int] = None,
+    limit: int = 25,
+    src_ips: Optional[List[str]] = None,
+    dest_ips: Optional[List[str]] = None,
+    scan_limit: int = RANK_SCAN_LIMIT,
+    page_size: int = RANK_PAGE_SIZE,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Rank canonical routes by distinct-trace count across the bounded result.
+
+    Unlike the route-ID-ordered cursor listing, this scans every
+    (route, trace) pair up to ``scan_limit`` traces before ranking. When the
+    cap is reached ``ranking.complete`` is false: the ranking then covers only
+    the scanned subset (in route-ID order) and must not be presented as the
+    dominant or "normal" route.
+    """
+    ranking: Dict[str, Any] = {
+        "basis": "distinct_traces",
+        "complete": True,
+        "traces_scanned": 0,
+        "routes_found": 0,
+        "scan_limit": scan_limit,
+        "scan_truncated": False,
+        "elasticsearch_took_ms": 0,
+    }
+    if empty_endpoint_selection(src_ips, dest_ips):
+        return [], ranking
+
+    filters = _filters(
+        start=start,
+        end=end,
+        from_ip=from_ip,
+        to_ip=to_ip,
+        adjacency=adjacency,
+        src=src,
+        dest=dest,
+        ipv6=ipv6,
+        route_id=route_id,
+        from_asn=from_asn,
+        to_asn=to_asn,
+        src_ips=src_ips,
+        dest_ips=dest_ips,
+    )
+    relationship_filter = any(value is not None for value in (from_ip, to_ip, from_asn, to_asn, adjacency))
+    if not relationship_filter:
+        # Without a relationship selector every trace is represented by its
+        # single first-relationship document, ~1/hop-count of the stream.
+        filters.append(FIRST_HOP_FILTER)
+
+    sources = [
+        {"route_id": {"terms": {"field": "canonical_route_id"}}},
+        {"trace_id": {"terms": {"field": "source_trace_id"}}},
+    ]
+
+    def search(size: int, after: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        composite: Dict[str, Any] = {"size": size, "sources": sources}
+        if after is not None:
+            composite["after"] = after
+        return es.search(
+            index=index,
+            size=0,
+            query={"bool": {"filter": filters}},
+            aggs={
+                "route_traces": {
+                    "composite": composite,
+                    "aggs": {
+                        "ts": {"max": {"field": "@timestamp", "format": "strict_date_time"}},
+                    },
+                }
+            },
+            track_total_hits=False,
+        )
+
+    per_route: Dict[str, Dict[str, Any]] = {}
+    after: Optional[Dict[str, Any]] = None
+    scanned = 0
+    while True:
+        remaining = scan_limit - scanned
+        if remaining <= 0:
+            if after is not None:
+                probe = search(1, after)
+                ranking["elasticsearch_took_ms"] += int(probe.get("took") or 0)
+                if ((probe.get("aggregations") or {}).get("route_traces") or {}).get("buckets"):
+                    ranking["scan_truncated"] = True
+                    ranking["complete"] = False
+            break
+        size = min(page_size, remaining)
+        response = search(size, after)
+        ranking["elasticsearch_took_ms"] += int(response.get("took") or 0)
+        aggregation = response["aggregations"]["route_traces"]
+        buckets = aggregation.get("buckets") or []
+        scanned += len(buckets)
+        for bucket in buckets:
+            key = bucket["key"]
+            rid = str(key["route_id"])
+            ts = _timestamp_value(bucket.get("ts") or {})
+            row = per_route.get(rid)
+            if row is None:
+                row = {"traces": 0, "first_seen": None, "last_seen": None, "rep": None, "rep_ts": None}
+                per_route[rid] = row
+            row["traces"] += 1
+            row["first_seen"] = _earlier(row["first_seen"], ts)
+            row["last_seen"] = _later(row["last_seen"], ts)
+            trace_id = str(key["trace_id"])
+            if row["rep_ts"] is None or (ts is not None and (ts > row["rep_ts"] or (ts == row["rep_ts"] and trace_id < row["rep"]))):
+                row["rep"], row["rep_ts"] = trace_id, ts
+        after = aggregation.get("after_key")
+        if not buckets or after is None or len(buckets) < size:
+            break
+
+    ranking["traces_scanned"] = scanned
+    ranking["routes_found"] = len(per_route)
+
+    ordered = sorted(per_route.items(), key=lambda item: (-item[1]["traces"], item[0]))[:limit]
+    representatives = [row["rep"] for _, row in ordered if row["rep"]]
+    metadata: Dict[str, Dict[str, Any]] = {}
+    if representatives:
+        response = es.search(
+            index=index,
+            size=len(representatives),
+            query={
+                "bool": {
+                    "filter": [
+                        {"range": {"@timestamp": {"gte": start, "lt": end}}},
+                        {"terms": {"source_trace_id": representatives}},
+                        FIRST_HOP_FILTER,
+                    ]
+                }
+            },
+            _source=["source_trace_id", "route_sha1", "src", "dest", "ipv6"],
+            track_total_hits=False,
+        )
+        ranking["elasticsearch_took_ms"] += int(response.get("took") or 0)
+        for hit in (response.get("hits") or {}).get("hits") or []:
+            source = hit.get("_source") or {}
+            metadata[str(source.get("source_trace_id"))] = source
+
+    rows: List[Dict[str, Any]] = []
+    for rank, (rid, row) in enumerate(ordered, start=1):
+        meta = metadata.get(str(row["rep"]), {})
+        rows.append(
+            {
+                "rank": rank,
+                "route_id": rid,
+                "legacy_route_sha1": meta.get("route_sha1") or "",
+                "src": meta.get("src"),
+                "dest": meta.get("dest"),
+                "ipv6": meta.get("ipv6"),
+                "observations": row["traces"],
+                "share_of_scanned_traces": round(row["traces"] / scanned, 6) if scanned else 0.0,
+                "first_seen": row["first_seen"],
+                "last_seen": row["last_seen"],
+                "representative_trace_id": row["rep"],
+            }
+        )
+    return rows, ranking
