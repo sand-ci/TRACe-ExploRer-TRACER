@@ -1050,3 +1050,32 @@ test("exports the current topology as a bounded JSON snapshot", async ({ page })
   expect(snapshot.topology.summary.returned_edges).toBe(1);
   expect(snapshot).not.toHaveProperty("trace_detail");
 });
+
+
+test("help drawer explains topology semantics and closes accessibly", async ({ page }) => {
+  await page.goto("/");
+
+  const helpButton = page.getByRole("button", { name: "Help" });
+  await expect(helpButton).toBeVisible();
+  await expect(helpButton).toHaveAttribute("aria-expanded", "false");
+
+  await helpButton.click();
+
+  const dialog = page.getByRole("dialog", {
+    name: "How to read the topology workspace",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(helpButton).toHaveAttribute("aria-expanded", "true");
+  await expect(dialog.getByText("Observed link", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Gap relationship", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText(/RTT is source-to-hop RTT, not measured physical link latency/i),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(/Missing TTLs never create synthetic routers or ordinary links/i),
+  ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(helpButton).toHaveAttribute("aria-expanded", "false");
+});
