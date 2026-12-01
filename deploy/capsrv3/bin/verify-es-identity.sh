@@ -36,7 +36,8 @@ case "$ROLE" in
       "index": [
         {"names":["ps_trace-*"],"privileges":["read","view_index_metadata"]},
         {"names":["tracer-edge-observations*"],"privileges":["read","view_index_metadata"]},
-        {"names":["tracer-edges-1m*"],"privileges":["read","view_index_metadata"]}
+        {"names":["tracer-edges-1m*"],"privileges":["read","view_index_metadata"]},
+        {"names":["ps_asns"],"privileges":["read"]}
       ]
     }'
     ;;
