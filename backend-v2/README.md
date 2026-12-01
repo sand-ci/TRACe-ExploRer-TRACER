@@ -31,141 +31,228 @@ uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000
 
 ```text
 GET /api/v2/status
-GET /api/v2/sites?start=now-1h&q=Michigan
-GET /api/v2/corridors?start=now-1h&src_site=MWT2&dest_site=BNL-ATLAS
+GET /api/v2/health
+GET /api/v2/sites?q=Michigan                      (recent directory, default start=now-2h)
+GET /api/v2/corridors?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
+GET /api/v2/corridor/summary?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
 GET /api/v2/endpoints?start=now-1h&direction=source
-GET /api/v2/topology?start=now-24h&end=now&coverage=90
-GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
-GET /api/v2/traces?start=now-1h&end=now&route_id=<canonical-route-id>
+GET /api/v2/topology?start=now-24h&end=now&coverage=90[&src_site=..&dest_site=..]
+GET /api/v2/topology/asn?start=now-1h&coverage=90[&src_site=..&dest_site=..]
+GET /api/v2/routes?start=now-1h&from_ip=192.0.2.1&to_ip=192.0.2.2[&sort=observations]
+GET /api/v2/routes?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS&sort=observations
+GET /api/v2/traces?start=now-1h&route_id=<canonical-route-id>
 GET /api/v2/traces/<trace-id>
+GET /api/v2/asn/labels?asn=64500
 ```
 
-### Normalized site directory
+## Site-to-site investigation
 
-`/api/v2/sites` groups measured endpoint profiles into operator-facing site
-identities. It uses the same bundled CRIC perfSONAR host -> resource-centre data
-model as `sand-ci/triage_dashboard`.
-
-Identity precedence is explicit:
+The site workflow is built on one invariant:
 
 ```text
-CRIC host -> resource centre
-raw rcsite
-raw netsite
-raw site
-host/FQDN
-IP
+site identity -> endpoint IP set for the requested window -> existing bounded
+                 trace/topology/route machinery
 ```
 
-Every result includes `identity_source`, so a fallback is never presented as if
-it were an authoritative CRIC/resource-centre match.
+Every site-aware endpoint uses the same resolver
+(`tracer_api/site_resolution.py`), so one `site_id` means the same endpoints
+everywhere for a given window.
 
-A site row includes:
+### Site identity and provenance
+
+Identity precedence is explicit and every result carries `identity_source`:
 
 ```text
-site_id
-site_name
-identity_source / identity_sources_seen
-CRIC institute / description / country when available
-source/destination trace counts
-source/destination endpoint counts
-hosts
-IPs
-netsites
-raw sites / rcsites
-IPv4/IPv6 availability
-first/last seen
-identity conflict count
+cric_host     bundled CRIC perfSONAR host -> resource centre (authoritative)
+override      reviewed explicit mapping (data/site_overrides.json)
+raw_rcsite    producer rcsite
+raw_netsite   producer netsite
+raw_site      producer site
+host          host/FQDN fallback (site_id = lowercased hostname)
+ip            IP fallback (endpoint has no metadata at all)
 ```
 
-Search `q` matches normalized IDs/names plus host, IP, netsite, raw site,
-resource-centre, institution, and country values.
+Raw host, IP, site, netsite and rcsite evidence is always returned alongside the
+assigned identity. A fallback is never presented as a CRIC match, and sites are
+never inferred from reverse DNS or domain suffixes.
 
-### Ordered site corridors
+### Reviewed overrides
 
-`/api/v2/corridors` discovers measured ordered site pairs:
+`src/tracer_api/data/site_overrides.json` maps **exact** hostnames or **exact**
+IP addresses that CRIC does not map. Each entry requires `site_id`, `reason`,
+`reviewed_by` and `reviewed_at` (YYYY-MM-DD); `site_name` and `reference` are
+optional. Wildcards, suffixes, uppercase hostnames, CIDR ranges and duplicate IP
+spellings are rejected. A malformed file disables all overrides and is reported
+as `override_source.status = "invalid"` instead of being partially applied. CRIC
+host mappings always win over overrides. Override-derived identities report
+`identity_source: "override"` plus the override's reason and reviewer.
+
+The bundled file currently contains no entries; add mappings only after the
+intended site identity has been verified.
+
+### Endpoint merge rule
+
+Endpoint profiles are merged by IP. Observations written before endpoint
+metadata existed (IP only) fold into the most complete metadata-bearing identity
+for the same IP. Downstream queries filter on the resolved IPs, so those older
+observations remain part of the site's evidence.
+
+`src`/`dest` keep the producer's stored spelling (for example uncompressed IPv6)
+and are usable as exact filters. Topology node IDs come from ip-typed fields and
+are canonical (compressed). Resolved endpoints therefore expose both `ip` and
+`ip_canonical`, and corridor-summary path IPs are canonical.
+
+### `/api/v2/sites` — recent site directory
+
+Intended for an interactive site picker. `start` defaults to `now-2h`; results
+are cached in-process for 120 s per window/address family (`cache.hit`,
+`cache.age_seconds`). `q` filtering and `limit` (1-500) are applied after the
+cache. Source and destination profile scans run concurrently and each scans at
+most 5,000 profiles.
+
+A site need not appear in the recent directory to be investigated: selected or
+deep-linked `site_id` values are resolved against the actual investigation
+window by every other endpoint.
+
+Diagnostics report truncation rather than dropping results silently:
 
 ```text
-source site_id -> destination site_id
+source_scan_truncated / destination_scan_truncated / scan_truncated
+matched_sites / limit_truncated
+trace_count_method = first_relationship_documents
 ```
 
-Use exact `site_id` values returned by `/api/v2/sites`:
+### Trace counting
+
+Every accepted traceroute produces exactly one observation document for the
+conceptual source (TTL 0) -> first reply relationship. Site, endpoint and
+corridor scans filter `from_ttl == 0`, so one document is one trace. This
+replaces the earlier per-bucket cardinality estimate (live counts agree within
+~0.5%) and scans roughly 1/hop-count of the stream.
+
+### Site filters on topology, ASN topology, routes and traces
+
+`src_site` / `dest_site` are accepted by `/topology`, `/topology/asn`,
+`/routes` and `/traces`. They are resolved to endpoint IP sets internally and
+applied as `terms` filters on `src` / `dest`; resolved IP lists are not a public
+parameter. The existing single-IP `src` / `dest` parameters remain for advanced
+use. Supplying both a site and an IP for the same side returns **HTTP 400**.
+
+Site-filtered responses add `site_resolution`:
 
 ```text
-GET /api/v2/corridors?start=now-1h&src_site=MWT2&dest_site=BNL-ATLAS
+site_resolution.source / .destination
+    site_id, site_name, identity_source, identity_sources_seen, cric
+    hosts, ips, ips_canonical, address_families
+    endpoints[]: ip, ip_canonical, host, identity_source, override, raw{...},
+                 trace_count, historical_null_metadata, first/last seen
+    diagnostics: candidate_ips, excluded_candidates, scan_truncated
+site_resolution.retention: 48h observation retention status for the window
 ```
 
-Each corridor reports:
+(`/topology` keeps its existing top-level `resolution` field, which names the
+data source: `rollup_1m`, `edge_observations` or `asn_observations`.)
+
+A site that resolves to no endpoints in the window returns an empty result with
+`resolved: false` instead of querying the topology.
+
+Resolution runs two bounded phases (candidate prefilter, then all profiles for
+the candidate IPs) and is cached for 60 s per window/site/direction/family.
+
+### `/api/v2/corridors`
+
+Discovers measured ordered site pairs. Host pairs are scanned as
+(`src`, `dest`, `ipv6`) over first-relationship documents (cap 5,000 host
+pairs, exact `scan_truncated` via a probe), and every IP is identified with the
+same merged-by-IP rule as `/sites`. Optional `src_site` / `dest_site` are
+resolved to IP sets first. Traces with an empty destination have no destination
+identity and are excluded and counted in `excluded_without_endpoint`.
+
+### `/api/v2/corridor/summary`
+
+One bounded request for a site pair:
 
 ```text
-normalized source/destination identity
-approximate distinct trace count
-distinct host-pair count
-sample host pairs
-IPv4/IPv6 availability
-first/last seen
+site pair -> resolved endpoints -> host pairs -> ranked route variants
+          -> AS-path groups -> timeline -> recent traces -> raw evidence
 ```
 
-The aggregation scans at most 5,000 endpoint-pair profiles per request and reports
-`scan_truncated` in diagnostics.
+Parameters: `src_site`, `dest_site`, `start` (required), `end`, `ipv6`,
+`route_limit` (1-25, default 10), `recent_traces` (0-20, default 5),
+`buckets` (1-96, default 24).
 
-During the endpoint-metadata rollout, observations written before metadata was
-enabled contain only IP identities. Those historical records may appear as
-IP-fallback corridors and exact site filters cannot recover their missing site
-metadata. This is temporary under the 48-hour observation retention and is
-reported through identity provenance rather than silently assigning old IP-only
-records to a site.
+Cost after cached resolution: one newest-first scan of first-relationship
+documents (cap 20,000 traces) and one path fetch for the representative traces
+of up to 1,000 ranked routes.
 
-### Endpoint/site discovery
-
-`/api/v2/endpoints` is the first site-to-site investigation API. It queries the
-48-hour edge-observation stream and returns bounded endpoint profiles for either
-the source or destination side.
-
-Example:
+Response sections:
 
 ```text
-GET /api/v2/endpoints?start=now-1h&end=now&direction=source&q=Michigan&limit=25
+site_resolution, retention, empty_reason
+summary       traces, host_pairs, route_variants, as_path_variants,
+              destination_reached fraction, first/last seen
+ranking       basis=distinct_traces, complete, scan_truncated, oldest_scanned
+host_pairs    per src/dest IP pair: hosts, family, traces, route_variants
+routes        rank, share, traces, as_path, path{hops, relationships,
+              gap/missing/anomalous counts}, representative_trace_id,
+              recent_traces[]
+as_path_groups traces, share, route_variants, router_level_variation
+as_path_grouping coverage of traces with a reconstructed path
+timeline      per bucket: traces, top-route counts, AS-path-group counts
 ```
 
-Each returned profile is one endpoint IP. During metadata migrations, older
-observations may contain only the IP while newer observations contain the
-host/site aliases. The API collapses those historical variants by IP and prefers
-the most complete metadata-bearing identity.
+Semantics:
+
+- route variants are canonical routes ranked by distinct-trace count across the
+  whole scanned corridor; when the scan cap is hit `ranking.complete` is false
+  and the oldest traces are excluded;
+- `as_path` is the sequence of distinct known reply ASNs of the representative
+  trace; unknown ASNs are skipped and counted, never guessed;
+- `router_level_variation=true` means several router-level variants share one
+  AS path (for example ECMP inside a network) rather than an AS-path change;
+- relationships come from the extractor's observation documents: TTL delta 1 is
+  observed, >1 is a gap with `missing_hops`, <=0 is anomalous; no router is
+  invented and no relationship to an unreached destination is added;
+- `source_rtt_ms` is source -> hop RTT of the representative trace, not link
+  latency;
+- every `trace_id` resolves through `/api/v2/traces/{trace_id}`.
+
+### Route ordering
+
+`/api/v2/routes` has two explicit orderings, echoed in the response `ordering`
+field:
 
 ```text
-ip
-host
-site
-netsite
-rcsite
-trace_count
-first_seen
-last_seen
-metadata_variants
-historical_null_metadata
+sort=route_id       (default) cursor-paginated in canonical route-ID order.
+                    This is NOT a ranking; do not label its first row "top".
+sort=observations   ranked by distinct-trace count across the bounded result
+                    (cap 20,000 traces). Reports ranking.complete; no cursor.
+                    Requires a bounded selector.
 ```
 
-`historical_null_metadata=true` means the requested time range still includes
-older observations written before endpoint metadata was available.
-`metadata_variants` reports how many non-null identity combinations were seen
-for that IP. These fields make rolling migrations visible without allowing an
-older high-volume null bucket to hide newly available endpoint metadata.
+Without a relationship selector, ranked scans use first-relationship documents.
 
-The API deliberately reports `canonical_site_id: null`. Historical `site`,
-newer `netsite`, and resource-centre identifiers are not collapsed yet. This
-endpoint exists so production values can be compared before choosing the durable
-site identity and frontend autocomplete model.
+`/api/v2/traces` remains cursor-paginated in `source_trace_id` order (not
+chronological). The corridor summary provides the most recent traces per route.
 
-Search `q` matches IP, hostname, site, netsite, and rcsite fields. Requests scan
-at most 1,000 distinct profiles and return at most 100. Results are ordered by
-approximate distinct `source_trace_id` count, then stable identity fields.
+### Retention
 
-Because the observation stream repeats endpoint metadata on each hop,
-`trace_count` uses Elasticsearch cardinality and is explicitly approximate. It
-is suitable for discovery/ranking, not accounting.
+Everything site-, route- and trace-related is served from the 48 h
+`tracer-edge-observations` stream. Responses include `retention` /
+`site_resolution.retention` with `exceeds_retention` when the window starts
+before the retention horizon.
 
-The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
+### Endpoint/site discovery (`/api/v2/endpoints`)
+
+Returns raw endpoint profiles for one direction, collapsed by IP (fields `ip`,
+`host`, `site`, `netsite`, `rcsite`, `trace_count`, `first_seen`, `last_seen`,
+`metadata_variants`, `historical_null_metadata`). It does not assign a site;
+use `/api/v2/sites` for normalized identities. Requests scan at most 1,000
+profiles and return at most 100.
+
+## Topology and drill-down
+
+The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, `src_site`, `dest_site`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
 
 The response always has the same node/edge graph contract regardless of the selected Elasticsearch source.
 
@@ -177,11 +264,35 @@ Relationship lookup requires `from_ip` and `to_ip` together. When those are supp
 
 The observation stream currently has 48-hour retention. Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
 
-The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, or `dest` as the required bounded selector and returns one summary per distinct `source_trace_id`.
+The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, `dest`, `src_site`, or `dest_site` as the required bounded selector and returns one summary per distinct `source_trace_id`.
 
 The trace-detail stage, `/api/v2/traces/{trace_id}`, looks up the authoritative raw traceroute by exact Elasticsearch document ID in the configured raw index pattern. The response normalizes ordered TTL replies, ASNs, source-to-hop RTT values, and relationships. A TTL delta of 1 is observed adjacency, a positive delta greater than 1 is a gap, and a non-positive delta is anomalous. The API never fabricates missing routers and never invents a final last-hop-to-destination relationship for an incomplete trace.
 
 The raw source remains authoritative, but its retention duration is not asserted by this API because raw `ps_trace-*` retention is managed outside the derived observation/rollup lifecycle.
+
+## Live corridor validation
+
+`tracer_api.corridor_validation` follows the operator workflow against a running
+API (read-only): recent directory -> `/corridors` -> `/corridor/summary` ->
+`/routes?sort=observations` -> site-filtered router and ASN topology -> raw trace
+detail. It checks ranking monotonicity and agreement between the summary and
+`/routes`, host-pair/AS-group/timeline accounting, relationship semantics,
+absence of synthetic destination edges, that the summary's reconstructed path
+matches the authoritative raw trace, and records per-stage cold/warm latency.
+
+```bash
+python -m tracer_api.corridor_validation \
+  --base-url http://127.0.0.1:8000 \
+  --src-site AGLT2 --dest-site BNL-ATLAS \
+  --start 2026-11-30T17:00:00Z --end 2026-12-01T17:00:00Z \
+  --output /tmp/tracer-corridor-validation.json
+```
+
+Use fixed ISO windows inside the 48 h retention so counts are comparable across
+endpoints. Exit status: `0` passed, `2` semantic failure, `3` no measured
+evidence for the corridor in the window (a data fact, e.g. a site that never
+sources traceroutes).
+
 
 
 ## Benchmark the topology API
