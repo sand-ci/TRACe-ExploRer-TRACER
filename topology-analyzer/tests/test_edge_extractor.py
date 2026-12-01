@@ -197,6 +197,61 @@ class EdgeExtractorTests(unittest.TestCase):
         self.assertEqual(stats["records_accepted"], 1)
         self.assertNotIn("records_skipped", stats)
 
+    def test_endpoint_metadata_is_preserved_without_normalizing_site_identity(self):
+        record = {
+            "_id": "trace-endpoint-metadata",
+            "@timestamp": "2026-12-01T12:00:00Z",
+            "src": "192.0.2.10",
+            "dest": "192.0.2.99",
+            "src_host": "ps-src.example.org",
+            "dest_host": "ps-dest.example.org",
+            "src_site": "LEGACY-SRC",
+            "dest_site": "LEGACY-DST",
+            "src_netsite": "SRC-NETSITE",
+            "dest_netsite": "DST-NETSITE",
+            "src_rcsite": "SRC-RC",
+            "dest_rcsite": "DST-RC",
+            "MA": "ps-src.example.org",
+            "hops": ["192.0.2.1"],
+            "ttls": [1],
+        }
+
+        edge = list(iter_edge_observations(record))[0]["_source"]
+
+        self.assertEqual(edge["src_host"], "ps-src.example.org")
+        self.assertEqual(edge["dest_host"], "ps-dest.example.org")
+        self.assertEqual(edge["src_site"], "LEGACY-SRC")
+        self.assertEqual(edge["dest_site"], "LEGACY-DST")
+        self.assertEqual(edge["src_netsite"], "SRC-NETSITE")
+        self.assertEqual(edge["dest_netsite"], "DST-NETSITE")
+        self.assertEqual(edge["src_rcsite"], "SRC-RC")
+        self.assertEqual(edge["dest_rcsite"], "DST-RC")
+        self.assertEqual(edge["measurement_agent"], "ps-src.example.org")
+
+    def test_empty_endpoint_metadata_is_omitted(self):
+        record = {
+            "_id": "trace-empty-endpoint-metadata",
+            "@timestamp": "2026-12-01T12:00:00Z",
+            "src": "192.0.2.10",
+            "dest": "192.0.2.99",
+            "src_host": "",
+            "dest_host": None,
+            "src_site": "   ",
+            "MA": "",
+            "hops": ["192.0.2.1"],
+            "ttls": [1],
+        }
+
+        edge = list(iter_edge_observations(record))[0]["_source"]
+
+        for field in (
+            "src_host",
+            "dest_host",
+            "src_site",
+            "measurement_agent",
+        ):
+            self.assertNotIn(field, edge)
+
 
 if __name__ == "__main__":
     unittest.main()
