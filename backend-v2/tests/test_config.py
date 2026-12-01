@@ -12,6 +12,11 @@ class ConfigTests(unittest.TestCase):
 
         self.assertEqual(settings.topology_composite_page_size, 10000)
         self.assertEqual(settings.asn_composite_page_size, 1000)
+        self.assertEqual(
+            settings.health_snapshot_path,
+            "/var/lib/tracer/tracer-health.json",
+        )
+        self.assertEqual(settings.health_snapshot_max_age_seconds, 660.0)
 
     def test_legacy_composite_setting_is_compatibility_fallback(self):
         with patch.dict(

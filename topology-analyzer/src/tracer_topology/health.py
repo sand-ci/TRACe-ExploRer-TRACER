@@ -28,6 +28,14 @@ DEFAULT_TOPOLOGY_CRITICAL_SECONDS = 5.0
 LEVELS = {"ok": 0, "warning": 1, "critical": 2}
 
 
+def write_health_snapshot(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.chmod(temporary, 0o640)
+    os.replace(temporary, path)
+
+
 def _parse_utc(value: str) -> datetime:
     normalized = value.strip()
     if normalized.endswith("Z"):
@@ -319,6 +327,10 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=DEFAULT_TOPOLOGY_CRITICAL_SECONDS,
     )
+    parser.add_argument(
+        "--output",
+        help="Optional path for an atomically replaced JSON health snapshot.",
+    )
     return parser
 
 
@@ -429,11 +441,15 @@ def main(argv=None) -> int:
     for check in checks:
         overall = _max_level(overall, str(check["status"]))
 
-    print(json.dumps({
+    payload = {
         "status": overall,
         "checked_at": _format_utc(now),
         "checks": checks,
-    }, indent=2))
+    }
+    print(json.dumps(payload, indent=2))
+
+    if args.output:
+        write_health_snapshot(Path(args.output), payload)
 
     return LEVELS[overall]
 

@@ -100,3 +100,18 @@ That is the topology compression factor that will determine the practicality of 
 cd topology-analyzer
 python -m unittest discover -s tests -v
 ```
+
+
+## Production health snapshot
+
+`tracer-health-check` can atomically persist its structured JSON result while
+retaining the existing stdout and exit-code behavior:
+
+```bash
+tracer-health-check \
+  --state-file /var/lib/tracer/tracer-edge-worker.json \
+  --output /var/lib/tracer/tracer-health.json
+```
+
+The managed capsrv3 service uses this output as the single health snapshot
+shared by CheckMK-facing health logic and the read-only FastAPI health endpoint.
