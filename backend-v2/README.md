@@ -15,6 +15,7 @@ export TRACER_ES_EDGE_INDEX='tracer-edge-observations'
 export TRACER_ES_ROLLUP_INDEX='tracer-edges-1m'
 export TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE='10000'
 export TRACER_ASN_COMPOSITE_PAGE_SIZE='1000'
+export TRACER_ES_ASN_INDEX='ps_asns'   # optional; ASN -> holder name source
 ```
 
 ## Install and run
@@ -241,6 +242,21 @@ Everything site-, route- and trace-related is served from the 48 h
 `tracer-edge-observations` stream. Responses include `retention` /
 `site_resolution.retention` with `exceeds_retention` when the window starts
 before the retention horizon.
+
+### ASN holder names (`/api/v2/asn/labels`)
+
+Holder names come from the `ps_asns` index on the same Elasticsearch cluster
+(document ID = ASN, field `owner`), read with one batched `mget` (tens of
+milliseconds for 100 ASNs). RIPEstat `as-overview` is only a fallback, for
+public ASNs missing from `ps_asns` or when `ps_asns` cannot be read (the
+`tracer-api` role must grant `read` on `ps_asns`). The fallback is limited to 10
+lookups per request with a 2.5 s timeout each; IANA private, documentation and
+reserved ASNs are never sent to RIPEstat.
+
+Each label reports `source`: `ps_asns`, `ripestat`, or `unresolved`. Responses
+include `diagnostics` (cache hits, `ps_asns` found/error, RIPEstat
+attempted/resolved/deferred). Names are cached in-process for 24 h and failures
+for 15 min; ASNs deferred by the per-request limit are not cached.
 
 ### Endpoint/site discovery (`/api/v2/endpoints`)
 
