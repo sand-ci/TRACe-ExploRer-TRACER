@@ -15,7 +15,7 @@ Standalone proof-of-concept for measuring how raw traceroutes collapse into a ro
 
 ## Requirements
 
-Python 3.9+ and network access to the Elasticsearch 9.x cluster.
+Python 3.12+ and network access to the Elasticsearch 9.x cluster.
 
 Install in an isolated virtual environment:
 

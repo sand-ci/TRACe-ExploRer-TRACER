@@ -20,8 +20,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - python-version: "3.9"
-            os: ubuntu-24.04
           - python-version: "3.12"
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
@@ -29,8 +27,8 @@ jobs:
       run:
         working-directory: topology-analyzer
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
