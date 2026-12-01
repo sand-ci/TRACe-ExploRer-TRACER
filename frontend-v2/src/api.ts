@@ -23,6 +23,8 @@ export interface TopologyQuery {
   dest?: string;
   srcSite?: string;
   destSite?: string;
+  srcNetsite?: string;
+  destNetsite?: string;
 }
 
 export interface RouteQuery {
@@ -37,6 +39,8 @@ export interface RouteQuery {
   dest?: string;
   srcSite?: string;
   destSite?: string;
+  srcNetsite?: string;
+  destNetsite?: string;
   /** "observations" ranks by distinct traces; "route_id" is cursor order, not a ranking. */
   sort?: "route_id" | "observations";
   cursor?: string | null;
@@ -58,14 +62,25 @@ function familyParam(params: URLSearchParams, family: AddressFamily) {
   else if (family === "ipv6") params.set("ipv6", "true");
 }
 
-function endpointParams(
-  params: URLSearchParams,
-  query: { src?: string; dest?: string; srcSite?: string; destSite?: string },
-) {
-  if (query.srcSite) params.set("src_site", query.srcSite);
-  else if (query.src) params.set("src", query.src);
-  if (query.destSite) params.set("dest_site", query.destSite);
-  else if (query.dest) params.set("dest", query.dest);
+/** One selector per corridor side: a normalized site or a raw producer netsite. */
+export interface CorridorSides {
+  srcSite?: string;
+  destSite?: string;
+  srcNetsite?: string;
+  destNetsite?: string;
+}
+
+function sideParams(params: URLSearchParams, query: CorridorSides) {
+  if (query.srcNetsite) params.set("src_netsite", query.srcNetsite);
+  else if (query.srcSite) params.set("src_site", query.srcSite);
+  if (query.destNetsite) params.set("dest_netsite", query.destNetsite);
+  else if (query.destSite) params.set("dest_site", query.destSite);
+}
+
+function endpointParams(params: URLSearchParams, query: CorridorSides & { src?: string; dest?: string }) {
+  sideParams(params, query);
+  if (!query.srcNetsite && !query.srcSite && query.src) params.set("src", query.src);
+  if (!query.destNetsite && !query.destSite && query.dest) params.set("dest", query.dest);
 }
 
 async function getJson<T>(path: string, label: string): Promise<T> {
@@ -194,27 +209,22 @@ export interface CorridorsQuery {
   start: string;
   end: string;
   family: AddressFamily;
-  srcSite: string;
+  srcSite?: string;
+  srcNetsite?: string;
 }
 
 /** Measured destinations for one source site in the investigation window. */
 export async function fetchCorridors(query: CorridorsQuery): Promise<CorridorsResponse> {
-  const params = new URLSearchParams({
-    start: query.start,
-    end: query.end,
-    src_site: query.srcSite,
-    limit: "100",
-  });
+  const params = new URLSearchParams({ start: query.start, end: query.end, limit: "100" });
+  sideParams(params, { srcSite: query.srcSite, srcNetsite: query.srcNetsite });
   familyParam(params, query.family);
   return getJson<CorridorsResponse>(`/api/v2/corridors?${params.toString()}`, "Corridor discovery request");
 }
 
-export interface CorridorSummaryQuery {
+export interface CorridorSummaryQuery extends CorridorSides {
   start: string;
   end: string;
   family: AddressFamily;
-  srcSite: string;
-  destSite: string;
   routeLimit?: number;
   recentTraces?: number;
   buckets?: number;
@@ -226,12 +236,11 @@ export async function fetchCorridorSummary(
   const params = new URLSearchParams({
     start: query.start,
     end: query.end,
-    src_site: query.srcSite,
-    dest_site: query.destSite,
     route_limit: String(query.routeLimit ?? 10),
     recent_traces: String(query.recentTraces ?? 8),
     buckets: String(query.buckets ?? 24),
   });
+  sideParams(params, query);
   familyParam(params, query.family);
   return getJson<CorridorSummaryResponse>(
     `/api/v2/corridor/summary?${params.toString()}`,
@@ -246,21 +255,18 @@ export interface ComparePeriods {
   afterEnd: string;
 }
 
-export interface CorridorCompareQuery extends ComparePeriods {
+export interface CorridorCompareQuery extends ComparePeriods, CorridorSides {
   family: AddressFamily;
-  srcSite: string;
-  destSite: string;
 }
 
 export async function fetchCorridorCompare(query: CorridorCompareQuery): Promise<CorridorCompareResponse> {
   const params = new URLSearchParams({
-    src_site: query.srcSite,
-    dest_site: query.destSite,
     before_start: query.beforeStart,
     before_end: query.beforeEnd,
     after_start: query.afterStart,
     after_end: query.afterEnd,
   });
+  sideParams(params, query);
   familyParam(params, query.family);
   return getJson<CorridorCompareResponse>(
     `/api/v2/corridor/compare?${params.toString()}`,

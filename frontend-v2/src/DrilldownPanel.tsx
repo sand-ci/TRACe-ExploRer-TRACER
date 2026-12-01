@@ -18,6 +18,8 @@ interface DrilldownPanelProps {
   destinationFilter?: string;
   sourceSite?: string;
   destinationSite?: string;
+  sourceNetsite?: string;
+  destinationNetsite?: string;
   onRouteSelectionChange?: (route: RouteSummary | null) => void;
   onRouteDetailChange?: (detail: TraceDetailResponse | null) => void;
   onComparisonDetailChange?: (detail: TraceDetailResponse | null) => void;
@@ -67,6 +69,8 @@ export default function DrilldownPanel({
   destinationFilter,
   sourceSite,
   destinationSite,
+  sourceNetsite,
+  destinationNetsite,
   onRouteSelectionChange,
   onRouteDetailChange,
   onComparisonDetailChange,
@@ -116,10 +120,12 @@ export default function DrilldownPanel({
       start,
       end,
       ...routeRelationshipQuery(edge),
-      src: sourceSite ? undefined : sourceFilter || undefined,
-      dest: destinationSite ? undefined : destinationFilter || undefined,
+      src: sourceSite || sourceNetsite ? undefined : sourceFilter || undefined,
+      dest: destinationSite || destinationNetsite ? undefined : destinationFilter || undefined,
       srcSite: sourceSite || undefined,
       destSite: destinationSite || undefined,
+      srcNetsite: sourceSite ? undefined : sourceNetsite || undefined,
+      destNetsite: destinationSite ? undefined : destinationNetsite || undefined,
       sort: "observations",
       limit: 25,
     })
@@ -145,6 +151,8 @@ export default function DrilldownPanel({
     destinationFilter,
     sourceSite,
     destinationSite,
+    sourceNetsite,
+    destinationNetsite,
   ]);
 
   async function selectRoute(route: RouteSummary) {

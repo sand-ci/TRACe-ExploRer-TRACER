@@ -20,7 +20,7 @@ import { corridorRouteOverlay } from "./corridorOverlay";
 import DrilldownPanel from "./DrilldownPanel";
 import HealthDrawer from "./HealthDrawer";
 import HelpDrawer from "./HelpDrawer";
-import { provenance } from "./siteIdentity";
+import { netsiteParents, provenance } from "./siteIdentity";
 import type { SiteOption } from "./SitePicker";
 import TopologyGraph from "./TopologyGraph";
 import { type InvestigationState, readInvestigationState, writeInvestigationState } from "./urlState";
@@ -133,8 +133,19 @@ function asnsFromComparison(compare: CorridorCompareResponse | null): number[] {
 
 function siteContextLabel(side: SiteResolutionSide | null | undefined, fallback: string | null): string {
   if (!side) return fallback || "";
+  if (side.selector === "netsite") {
+    const parents = netsiteParents(side);
+    return `${side.netsite} (netsite${parents ? ` of ${parents}` : ""})`;
+  }
   const label = provenance(side.identity_source);
   return `${side.site_name ?? side.site_id} (${label.short})`;
+}
+
+/** The parent site to widen a netsite scope to, when exactly one is known. */
+function soleParent(side: SiteResolutionSide | null | undefined): string | null {
+  if (!side || side.selector !== "netsite") return null;
+  const parents = side.parent_site_ids ?? [];
+  return parents.length === 1 ? parents[0] : null;
 }
 
 export default function App() {
@@ -148,6 +159,8 @@ export default function App() {
   const [destinationFilter, setDestinationFilter] = useState(initial.state.dest);
   const [sourceSite, setSourceSite] = useState(initial.state.srcSite);
   const [destinationSite, setDestinationSite] = useState(initial.state.destSite);
+  const [sourceNetsite, setSourceNetsite] = useState(initial.state.srcNetsite);
+  const [destinationNetsite, setDestinationNetsite] = useState(initial.state.destNetsite);
   const [includeGaps, setIncludeGaps] = useState(initial.state.includeGaps);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
@@ -239,7 +252,7 @@ export default function App() {
   }, [family]);
 
   useEffect(() => {
-    if (!sourceSite) {
+    if (!sourceSite && !sourceNetsite) {
       setMeasured(null);
       setMeasuredError(null);
       return;
@@ -249,7 +262,13 @@ export default function App() {
     setMeasuredError(null);
     // Debounced: the window inputs change on every keystroke.
     const timer = window.setTimeout(() => {
-      fetchCorridors({ start, end, family, srcSite: sourceSite })
+      fetchCorridors({
+        start,
+        end,
+        family,
+        srcSite: sourceSite || undefined,
+        srcNetsite: sourceSite ? undefined : sourceNetsite || undefined,
+      })
         .then((response) => {
           if (!cancelled) setMeasured(response.corridors);
         })
@@ -266,7 +285,7 @@ export default function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [sourceSite, start, end, family]);
+  }, [sourceSite, sourceNetsite, start, end, family]);
 
   const siteOptions = useMemo(
     () => (directory?.sites ?? []).map(directoryOption),
@@ -343,9 +362,24 @@ export default function App() {
     clearCompareEvidence();
   }
 
-  function investigationState(compare: ComparePeriods | null): InvestigationState {
+  /** The selected corridor sides: a site, else a netsite, per side. */
+  function corridorSides() {
     const srcSite = sourceSite.trim();
     const destSite = destinationSite.trim();
+    const srcNetsite = srcSite ? "" : sourceNetsite.trim();
+    const destNetsite = destSite ? "" : destinationNetsite.trim();
+    return {
+      srcSite,
+      destSite,
+      srcNetsite,
+      destNetsite,
+      hasSource: Boolean(srcSite || srcNetsite),
+      hasDestination: Boolean(destSite || destNetsite),
+    };
+  }
+
+  function investigationState(compare: ComparePeriods | null): InvestigationState {
+    const sides = corridorSides();
     return {
       start,
       end,
@@ -353,10 +387,12 @@ export default function App() {
       view,
       family,
       includeGaps: view === "router" ? includeGaps : false,
-      srcSite,
-      destSite,
-      src: srcSite ? "" : sourceFilter.trim(),
-      dest: destSite ? "" : destinationFilter.trim(),
+      srcSite: sides.srcSite,
+      destSite: sides.destSite,
+      srcNetsite: sides.srcNetsite,
+      destNetsite: sides.destNetsite,
+      src: sides.hasSource ? "" : sourceFilter.trim(),
+      dest: sides.hasDestination ? "" : destinationFilter.trim(),
       compare,
     };
   }
@@ -378,8 +414,10 @@ export default function App() {
       const result = await fetchCorridorCompare({
         ...periods,
         family,
-        srcSite: corridorSummary.filters.src_site,
-        destSite: corridorSummary.filters.dest_site,
+        srcSite: corridorSummary.filters.src_site ?? undefined,
+        destSite: corridorSummary.filters.dest_site ?? undefined,
+        srcNetsite: corridorSummary.filters.src_netsite ?? undefined,
+        destNetsite: corridorSummary.filters.dest_netsite ?? undefined,
       });
       if (compareGeneration.current !== generation) return;
       setComparison(result);
@@ -510,17 +548,25 @@ export default function App() {
 
   function changeSourceSite(value: string) {
     setSourceSite(value);
-    if (value) setSourceFilter("");
+    if (value) {
+      setSourceFilter("");
+      setSourceNetsite("");
+    }
   }
 
   function changeDestinationSite(value: string) {
     setDestinationSite(value);
-    if (value) setDestinationFilter("");
+    if (value) {
+      setDestinationFilter("");
+      setDestinationNetsite("");
+    }
   }
 
   function swapSites() {
     setSourceSite(destinationSite);
     setDestinationSite(sourceSite);
+    setSourceNetsite(destinationNetsite);
+    setDestinationNetsite(sourceNetsite);
   }
 
   async function loadTopology(event?: FormEvent) {
@@ -537,25 +583,30 @@ export default function App() {
     const deepLinkedCompare = pendingCompare.current;
     pendingCompare.current = null;
 
-    const srcSite = sourceSite.trim();
-    const destSite = destinationSite.trim();
-    writeInvestigationState(investigationState(srcSite && destSite ? deepLinkedCompare : null));
+    const sides = corridorSides();
+    const isCorridor = sides.hasSource && sides.hasDestination;
+    writeInvestigationState(investigationState(isCorridor ? deepLinkedCompare : null));
 
     try {
+      const selectors = {
+        srcSite: sides.srcSite || undefined,
+        destSite: sides.destSite || undefined,
+        srcNetsite: sides.srcNetsite || undefined,
+        destNetsite: sides.destNetsite || undefined,
+      };
       const query = {
         start,
         end,
         coverage,
         family,
         includeGaps: view === "router" ? includeGaps : false,
-        src: srcSite ? undefined : sourceFilter.trim() || undefined,
-        dest: destSite ? undefined : destinationFilter.trim() || undefined,
-        srcSite: srcSite || undefined,
-        destSite: destSite || undefined,
+        src: sides.hasSource ? undefined : sourceFilter.trim() || undefined,
+        dest: sides.hasDestination ? undefined : destinationFilter.trim() || undefined,
+        ...selectors,
       };
       const corridorRequest =
-        srcSite && destSite
-          ? fetchCorridorSummary({ start, end, family, srcSite, destSite }).catch((err) => {
+        isCorridor
+          ? fetchCorridorSummary({ start, end, family, ...selectors }).catch((err) => {
               setCorridorError(err instanceof Error ? err.message : "Corridor summary request failed");
               return null;
             })
@@ -611,7 +662,9 @@ export default function App() {
     if (autoLoaded.current) return;
     autoLoaded.current = true;
     const { state } = initial;
-    if (state.srcSite || state.destSite || state.src || state.dest) void loadTopology();
+    if (state.srcSite || state.destSite || state.srcNetsite || state.destNetsite || state.src || state.dest) {
+      void loadTopology();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -665,6 +718,8 @@ export default function App() {
   );
   const graphData = comparisonGraph ?? data;
   const siteContext = data?.site_resolution ?? null;
+  // Parent sites for a netsite scope come from the loaded corridor or topology.
+  const netsiteScope = corridor?.site_resolution ?? siteContext;
 
   function renderWorkspaceRail() {
     return (
@@ -678,6 +733,12 @@ export default function App() {
         destinationFilter={destinationFilter}
         sourceSite={sourceSite}
         destinationSite={destinationSite}
+        sourceNetsite={sourceSite ? "" : sourceNetsite}
+        destinationNetsite={destinationSite ? "" : destinationNetsite}
+        sourceNetsiteParent={soleParent(netsiteScope?.source)}
+        destinationNetsiteParent={soleParent(netsiteScope?.destination)}
+        onSourceNetsiteChange={setSourceNetsite}
+        onDestinationNetsiteChange={setDestinationNetsite}
         siteOptions={siteOptions}
         destinationOptions={destinationOptions}
         directoryStatus={directoryStatus}
@@ -860,16 +921,19 @@ export default function App() {
               <span className="metric-label">Active path context</span>
               <strong>
                 {siteContext?.source
-                  ? siteContextLabel(siteContext.source, data.filters.src_site ?? null)
+                  ? siteContextLabel(siteContext.source, data.filters.src_site ?? data.filters.src_netsite ?? null)
                   : data.filters.src || "Any source"}{" "}
                 <span aria-hidden="true">→</span>{" "}
                 {siteContext?.destination
-                  ? siteContextLabel(siteContext.destination, data.filters.dest_site ?? null)
+                  ? siteContextLabel(
+                      siteContext.destination,
+                      data.filters.dest_site ?? data.filters.dest_netsite ?? null,
+                    )
                   : data.filters.dest || "Any destination"}
               </strong>
               <span>
                 {siteContext
-                  ? "Topology and drill-down use every endpoint resolved for the selected sites in this window."
+                  ? "Topology and drill-down use every endpoint resolved for the selected sites or netsites in this window."
                   : "Topology and route drill-down are constrained to traceroutes matching this context."}
               </span>
             </section>
@@ -948,6 +1012,8 @@ export default function App() {
                   destinationFilter={data.filters.dest ?? undefined}
                   sourceSite={data.filters.src_site ?? undefined}
                   destinationSite={data.filters.dest_site ?? undefined}
+                  sourceNetsite={data.filters.src_netsite ?? undefined}
+                  destinationNetsite={data.filters.dest_netsite ?? undefined}
                   onRouteSelectionChange={setSelectedRouteSummary}
                   onRouteDetailChange={setActiveRouteDetail}
                   onComparisonDetailChange={setComparisonRouteDetail}

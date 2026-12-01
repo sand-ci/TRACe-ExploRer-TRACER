@@ -2940,6 +2940,32 @@ select:focus-visible {
   color: #f8dc9a;
 }
 
+/* A corridor side scoped by the producer's raw netsite (ps-triage links). */
+.netsite-scope {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--tracer-border);
+  border-radius: 0.5rem;
+  background: rgba(7, 27, 66, 0.45);
+  color: var(--tracer-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.netsite-scope-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--tracer-text);
+}
+
+.netsite-scope-value code {
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
 .drilldown-ranking-note {
   margin: 0 0 0.6rem;
   color: var(--tracer-text-muted);
