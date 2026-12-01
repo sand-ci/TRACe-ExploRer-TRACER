@@ -47,6 +47,96 @@ def _wildcard_filter(q: str, fields: Dict[str, str]) -> Dict[str, Any]:
     }
 
 
+def _earlier(current: Optional[str], candidate: Optional[str]) -> Optional[str]:
+    if candidate is None:
+        return current
+    if current is None or candidate < current:
+        return candidate
+    return current
+
+
+def _later(current: Optional[str], candidate: Optional[str]) -> Optional[str]:
+    if candidate is None:
+        return current
+    if current is None or candidate > current:
+        return candidate
+    return current
+
+
+def _metadata_score(row: Dict[str, Any]) -> tuple[int, int, str]:
+    populated = sum(
+        1 for field in ("host", "site", "netsite", "rcsite")
+        if row.get(field)
+    )
+    return (
+        populated,
+        int(row.get("trace_count") or 0),
+        str(row.get("last_seen") or ""),
+    )
+
+
+def _collapse_profiles_by_ip(
+    profiles: List[Dict[str, Any]],
+    *,
+    direction: str,
+) -> List[Dict[str, Any]]:
+    grouped: Dict[str, Dict[str, Any]] = {}
+
+    for row in profiles:
+        ip = str(row["ip"])
+        current = grouped.get(ip)
+        metadata_present = any(
+            row.get(field) for field in ("host", "site", "netsite", "rcsite")
+        )
+
+        if current is None:
+            grouped[ip] = {
+                "direction": direction,
+                "ip": ip,
+                "host": row.get("host"),
+                "site": row.get("site"),
+                "netsite": row.get("netsite"),
+                "rcsite": row.get("rcsite"),
+                "trace_count": int(row.get("trace_count") or 0),
+                "first_seen": row.get("first_seen"),
+                "last_seen": row.get("last_seen"),
+                "metadata_variants": 1 if metadata_present else 0,
+                "historical_null_metadata": not metadata_present,
+                "_primary_score": _metadata_score(row),
+            }
+            continue
+
+        current["trace_count"] += int(row.get("trace_count") or 0)
+        current["first_seen"] = _earlier(current.get("first_seen"), row.get("first_seen"))
+        current["last_seen"] = _later(current.get("last_seen"), row.get("last_seen"))
+        if metadata_present:
+            current["metadata_variants"] += 1
+        else:
+            current["historical_null_metadata"] = True
+
+        score = _metadata_score(row)
+        if score > current["_primary_score"]:
+            current["_primary_score"] = score
+            for field in ("host", "site", "netsite", "rcsite"):
+                current[field] = row.get(field)
+
+    collapsed = []
+    for row in grouped.values():
+        row.pop("_primary_score", None)
+        collapsed.append(row)
+
+    collapsed.sort(
+        key=lambda row: (
+            -int(row["trace_count"]),
+            0 if any(row.get(field) for field in ("host", "site", "netsite", "rcsite")) else 1,
+            str(row.get("site") or ""),
+            str(row.get("host") or ""),
+            row["ip"],
+        )
+    )
+    return collapsed
+
+
 def query_endpoint_profiles(
     es,
     *,
@@ -146,12 +236,4 @@ def query_endpoint_profiles(
         if not buckets or after is None:
             break
 
-    profiles.sort(
-        key=lambda row: (
-            -int(row["trace_count"]),
-            str(row.get("site") or ""),
-            str(row.get("host") or ""),
-            row["ip"],
-        )
-    )
-    return profiles[:limit]
+    return _collapse_profiles_by_ip(profiles, direction=direction)[:limit]
