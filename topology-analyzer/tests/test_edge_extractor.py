@@ -1,6 +1,6 @@
 import unittest
 
-from tracer_topology.edge_extractor import iter_bulk_actions, iter_edge_observations
+from tracer_topology.edge_extractor import endpoint_metadata_supported, iter_bulk_actions, iter_edge_observations
 
 
 class EdgeExtractorTests(unittest.TestCase):
@@ -251,6 +251,74 @@ class EdgeExtractorTests(unittest.TestCase):
             "measurement_agent",
         ):
             self.assertNotIn(field, edge)
+
+    def test_endpoint_metadata_can_be_suppressed_when_mapping_is_not_ready(self):
+        record = {
+            "_id": "trace-metadata-gated",
+            "@timestamp": "2026-12-01T12:00:00Z",
+            "src": "192.0.2.10",
+            "dest": "192.0.2.99",
+            "src_host": "ps-src.example.org",
+            "dest_host": "ps-dest.example.org",
+            "hops": ["192.0.2.1"],
+            "ttls": [1],
+        }
+
+        edge = list(
+            iter_edge_observations(
+                record,
+                include_endpoint_metadata=False,
+            )
+        )[0]["_source"]
+
+        self.assertNotIn("src_host", edge)
+        self.assertNotIn("dest_host", edge)
+
+    def test_endpoint_metadata_support_checks_current_write_index_mapping(self):
+        required = {
+            "src_host": {},
+            "dest_host": {},
+            "src_site": {},
+            "dest_site": {},
+            "src_netsite": {},
+            "dest_netsite": {},
+            "src_rcsite": {},
+            "dest_rcsite": {},
+            "measurement_agent": {},
+        }
+
+        class FakeIndices:
+            def get_data_stream(self, name):
+                self.name = name
+                return {
+                    "data_streams": [
+                        {
+                            "name": name,
+                            "indices": [
+                                {"index_name": ".ds-tracer-edge-observations-000001"}
+                            ],
+                        }
+                    ]
+                }
+
+            def get_mapping(self, index):
+                return {
+                    index: {
+                        "mappings": {
+                            "properties": required,
+                        }
+                    }
+                }
+
+        class FakeElasticsearch:
+            indices = FakeIndices()
+
+        self.assertTrue(
+            endpoint_metadata_supported(
+                FakeElasticsearch(),
+                "tracer-edge-observations",
+            )
+        )
 
 
 if __name__ == "__main__":
