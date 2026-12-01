@@ -28,6 +28,7 @@ const OBSERVED = "#5b7dbe";
 const OBSERVED_DIMMED = "rgba(91, 125, 190, 0.07)";
 const GAP = "#7ea6d3";
 const GAP_DIMMED = "rgba(126, 166, 211, 0.08)";
+const GAP_ACTIVE = "rgba(126, 166, 211, 0.92)";
 const ACTIVE = "#00d6e8";
 const ACTIVE_DIM = "rgba(0, 214, 232, 0.34)";
 const COMPARISON = "rgba(91, 125, 190, 0.82)";
@@ -694,7 +695,7 @@ export default function TopologyGraph({
         const comparison = comparisonEdges.has(key);
         if (active) {
           plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
-          dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
+          dashColor = attributes.adjacency === "gap" ? GAP_ACTIVE : TRANSPARENT;
           size = Math.max(attributes.baseSize + 2.5, 4);
         } else if (comparison) {
           plainColor =
@@ -715,7 +716,7 @@ export default function TopologyGraph({
           attributes.adjacency === selectedEdge.adjacency;
         if (active) {
           plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
-          dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
+          dashColor = attributes.adjacency === "gap" ? GAP_ACTIVE : TRANSPARENT;
           size = Math.max(attributes.baseSize + 2.5, 4);
         } else {
           plainColor =
@@ -737,7 +738,7 @@ export default function TopologyGraph({
             : TRANSPARENT;
         if (active && (source === focusedNodeId || target === focusedNodeId)) {
           if (attributes.adjacency === "gap") {
-            dashColor = ACTIVE_DIM;
+            dashColor = GAP_ACTIVE;
           } else {
             plainColor = ACTIVE_DIM;
           }
@@ -757,7 +758,7 @@ export default function TopologyGraph({
             : OBSERVED_DIMMED;
         dashColor = active
           ? attributes.adjacency === "gap"
-            ? ACTIVE_DIM
+            ? GAP_ACTIVE
             : TRANSPARENT
           : attributes.adjacency === "gap"
             ? GAP_DIMMED
@@ -881,6 +882,8 @@ export default function TopologyGraph({
       data-directed-edges={isAsn ? "true" : "false"}
       data-source-marker="double-ring-circle"
       data-destination-marker="diamond-terminal"
+      data-selected-gap-style="dashed-blue-gray"
+      data-hovered-gap-style="dashed-blue-gray"
     >
       <div className="topology-toolbar">
         <div>
