@@ -117,3 +117,9 @@ credential loaded in the shell. The dedicated
 `deploy/capsrv3/health.env.example` is staged for the eventual coordinated
 systemd/CheckMK health-credential cutover; merging it does not change the live
 health service.
+
+
+For the API and worker only, the checked-in
+`deploy/capsrv3/bin/cutover-es-runtime-identity.sh` provides a reversible
+credential switch after privilege verification. It deliberately does not support
+health or transform-owner cutover.
