@@ -241,7 +241,7 @@ export default function DrilldownPanel({
   const maxRouteObservations = rankedRoutes[0]?.observations ?? 0;
 
   async function compareRoute(route: RouteSummary) {
-    if (loadingComparison || route.route_id === selectedRoute?.route_id) return;
+    if (!selectedRoute || loadingComparison || route.route_id === selectedRoute.route_id) return;
 
     if (comparisonRoute?.route_id === route.route_id) {
       setComparisonRoute(null);
@@ -401,7 +401,7 @@ export default function DrilldownPanel({
                   <button
                     className="secondary-button route-compare-button"
                     type="button"
-                    disabled={selected || loadingComparison}
+                    disabled={!selectedRoute || selected || loadingComparison}
                     aria-pressed={compared}
                     onClick={() => void compareRoute(route)}
                   >
