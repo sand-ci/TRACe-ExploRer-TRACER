@@ -2050,3 +2050,41 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Header workspace actions */
+.header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.header-actions .secondary-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .header-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-meta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .header-actions .secondary-button {
+    width: 100%;
+  }
+}
