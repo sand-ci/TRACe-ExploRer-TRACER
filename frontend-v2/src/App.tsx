@@ -84,6 +84,7 @@ export default function App() {
   function focusNode(nodeId: string) {
     setFocusedNode(nodeId);
     setSelectedEdge(null);
+    setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
     setActiveTraceDetail(null);
   }
@@ -362,8 +363,7 @@ export default function App() {
                 data={data}
                 focusedNodeId={focusedNode}
                 selectedEdge={selectedEdge}
-                routeSummary={selectedRouteSummary}
-              routeDetail={activeRouteDetail}
+                routeDetail={activeRouteDetail}
                 traceDetail={activeTraceDetail}
                 asnHolders={asnHolders}
                 onSelectNode={(node) => {
@@ -407,6 +407,7 @@ export default function App() {
               view={view}
               focusedNodeId={focusedNode}
               selectedEdge={selectedEdge}
+              routeSummary={selectedRouteSummary}
               routeDetail={activeRouteDetail}
               traceDetail={activeTraceDetail}
               asnHolders={asnHolders}
