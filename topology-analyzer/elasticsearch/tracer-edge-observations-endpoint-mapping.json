@@ -1,0 +1,31 @@
+{
+  "properties": {
+    "src_host": {
+      "type": "keyword"
+    },
+    "dest_host": {
+      "type": "keyword"
+    },
+    "src_site": {
+      "type": "keyword"
+    },
+    "dest_site": {
+      "type": "keyword"
+    },
+    "src_netsite": {
+      "type": "keyword"
+    },
+    "dest_netsite": {
+      "type": "keyword"
+    },
+    "src_rcsite": {
+      "type": "keyword"
+    },
+    "dest_rcsite": {
+      "type": "keyword"
+    },
+    "measurement_agent": {
+      "type": "keyword"
+    }
+  }
+}
