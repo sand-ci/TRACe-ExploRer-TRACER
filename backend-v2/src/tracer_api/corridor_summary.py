@@ -350,8 +350,8 @@ def build_corridor_summary(
     index: str,
     start: str,
     end: str,
-    src_site: str,
-    dest_site: str,
+    src_site: Optional[str] = None,
+    dest_site: Optional[str] = None,
     ipv6: Optional[bool] = None,
     route_limit: int = 10,
     recent_traces: int = 5,
@@ -359,6 +359,8 @@ def build_corridor_summary(
     trace_scan_limit: int = TRACE_SCAN_LIMIT,
     path_route_limit: int = PATH_ROUTE_LIMIT,
     now: Optional[datetime] = None,
+    src_netsite: Optional[str] = None,
+    dest_netsite: Optional[str] = None,
 ) -> Dict[str, Any]:
     if not 1 <= route_limit <= MAX_ROUTES:
         raise ValueError(f"route_limit must be between 1 and {MAX_ROUTES}")
@@ -369,10 +371,12 @@ def build_corridor_summary(
     now = now or datetime.now(timezone.utc)
 
     src_resolution = resolve_site(
-        es, index=index, start=start, end=end, site_id=src_site, direction="source", ipv6=ipv6
+        es, index=index, start=start, end=end, site_id=src_site, netsite=src_netsite,
+        direction="source", ipv6=ipv6,
     )
     dest_resolution = resolve_site(
-        es, index=index, start=start, end=end, site_id=dest_site, direction="destination", ipv6=ipv6
+        es, index=index, start=start, end=end, site_id=dest_site, netsite=dest_netsite,
+        direction="destination", ipv6=ipv6,
     )
     resolution = {
         "source": resolution_summary(src_resolution),

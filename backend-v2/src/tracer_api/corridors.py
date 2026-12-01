@@ -193,19 +193,23 @@ def query_corridors(
     dest_site: Optional[str] = None,
     ipv6: Optional[bool] = None,
     limit: int = 50,
+    src_netsite: Optional[str] = None,
+    dest_netsite: Optional[str] = None,
     scan_limit: int = CORRIDOR_SCAN_LIMIT,
 ) -> Dict[str, Any]:
     if limit < 1 or limit > 100:
         raise ValueError("limit must be between 1 and 100")
 
     resolutions: Dict[str, Optional[Dict[str, Any]]] = {"source": None, "destination": None}
-    if src_site:
+    if src_site or src_netsite:
         resolutions["source"] = resolve_site(
-            es, index=index, start=start, end=end, site_id=src_site, direction="source", ipv6=ipv6
+            es, index=index, start=start, end=end, site_id=src_site, netsite=src_netsite,
+            direction="source", ipv6=ipv6,
         )
-    if dest_site:
+    if dest_site or dest_netsite:
         resolutions["destination"] = resolve_site(
-            es, index=index, start=start, end=end, site_id=dest_site, direction="destination", ipv6=ipv6
+            es, index=index, start=start, end=end, site_id=dest_site, netsite=dest_netsite,
+            direction="destination", ipv6=ipv6,
         )
     public_resolution = {
         side: resolution_summary(value) if value is not None else None

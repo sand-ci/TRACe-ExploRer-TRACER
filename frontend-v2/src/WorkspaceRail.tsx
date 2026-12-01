@@ -11,6 +11,47 @@ import type {
 } from "./types";
 
 const coverageOptions = [90, 95, 99, 100];
+
+/**
+ * A side selected by the producer's raw netsite (how ps-triage names
+ * corridors). It is narrower than the normalized site that contains it.
+ */
+function NetsiteScope({
+  side,
+  netsite,
+  parent,
+  onWiden,
+  onClear,
+}: {
+  side: "Source" | "Destination";
+  netsite: string;
+  parent: string | null;
+  onWiden: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="netsite-scope" role="group" aria-label={`${side} netsite scope`}>
+      <span className="netsite-scope-value">
+        <span className="provenance-badge producer" title="Raw network-site label reported by the measurement producer">
+          Netsite
+        </span>
+        <code>{netsite}</code>
+        {parent && <small>within {parent}</small>}
+      </span>
+      <small>Only endpoints reporting this producer netsite, as named by ps-triage.</small>
+      <span className="rail-subheading-actions">
+        {parent && (
+          <button className="text-button" type="button" onClick={onWiden}>
+            Use whole site {parent}
+          </button>
+        )}
+        <button className="text-button" type="button" onClick={onClear}>
+          Clear netsite
+        </button>
+      </span>
+    </div>
+  );
+}
 const quickRanges = [
   { label: "15m", start: "now-15m" },
   { label: "1h", start: "now-1h" },
@@ -28,6 +69,12 @@ interface WorkspaceRailProps {
   destinationFilter: string;
   sourceSite: string;
   destinationSite: string;
+  /** Set only when the side is scoped by netsite instead of a site. */
+  sourceNetsite: string;
+  destinationNetsite: string;
+  /** Parent site to widen a netsite scope to, when exactly one is known. */
+  sourceNetsiteParent: string | null;
+  destinationNetsiteParent: string | null;
   siteOptions: SiteOption[];
   destinationOptions: SiteOption[];
   directoryStatus: string;
@@ -49,6 +96,8 @@ interface WorkspaceRailProps {
   onDestinationFilterChange: (value: string) => void;
   onSourceSiteChange: (value: string) => void;
   onDestinationSiteChange: (value: string) => void;
+  onSourceNetsiteChange: (value: string) => void;
+  onDestinationNetsiteChange: (value: string) => void;
   onSwapSites: () => void;
   onMeasuredDestinationsOnlyChange: (value: boolean) => void;
   onIncludeGapsChange: (value: boolean) => void;
@@ -94,6 +143,10 @@ export default function WorkspaceRail({
   destinationFilter,
   sourceSite,
   destinationSite,
+  sourceNetsite,
+  destinationNetsite,
+  sourceNetsiteParent,
+  destinationNetsiteParent,
   siteOptions,
   destinationOptions,
   directoryStatus,
@@ -115,6 +168,8 @@ export default function WorkspaceRail({
   onDestinationFilterChange,
   onSourceSiteChange,
   onDestinationSiteChange,
+  onSourceNetsiteChange,
+  onDestinationNetsiteChange,
   onSwapSites,
   onMeasuredDestinationsOnlyChange,
   onIncludeGapsChange,
@@ -174,7 +229,9 @@ export default function WorkspaceRail({
 
   const hasExploration = Boolean(focusedNode || selectedEdge);
   const hasPathFilters = Boolean(sourceFilter || destinationFilter);
-  const hasSites = Boolean(sourceSite || destinationSite);
+  const hasSourceSide = Boolean(sourceSite || sourceNetsite);
+  const hasDestinationSide = Boolean(destinationSite || destinationNetsite);
+  const hasSites = hasSourceSide || hasDestinationSide;
 
   function applyQuickRange(rangeStart: string) {
     onStartChange(rangeStart);
@@ -346,6 +403,8 @@ export default function WorkspaceRail({
                   onClick={() => {
                     onSourceSiteChange("");
                     onDestinationSiteChange("");
+                    onSourceNetsiteChange("");
+                    onDestinationNetsiteChange("");
                   }}
                 >
                   Clear
@@ -362,17 +421,35 @@ export default function WorkspaceRail({
             placeholder="Site, institution, host or IP"
             hint={directoryStatus}
           />
+          {sourceNetsite && (
+            <NetsiteScope
+              side="Source"
+              netsite={sourceNetsite}
+              parent={sourceNetsiteParent}
+              onWiden={() => sourceNetsiteParent && onSourceSiteChange(sourceNetsiteParent)}
+              onClear={() => onSourceNetsiteChange("")}
+            />
+          )}
 
           <SitePicker
             label="Destination site"
             value={destinationSite}
             options={measuredDestinationsOnly && destinationOptions.length > 0 ? destinationOptions : siteOptions}
             onChange={onDestinationSiteChange}
-            placeholder={sourceSite ? "Measured destinations first" : "Site, institution, host or IP"}
+            placeholder={hasSourceSide ? "Measured destinations first" : "Site, institution, host or IP"}
             hint={destinationStatus}
           />
+          {destinationNetsite && (
+            <NetsiteScope
+              side="Destination"
+              netsite={destinationNetsite}
+              parent={destinationNetsiteParent}
+              onWiden={() => destinationNetsiteParent && onDestinationSiteChange(destinationNetsiteParent)}
+              onClear={() => onDestinationNetsiteChange("")}
+            />
+          )}
 
-          {sourceSite && (
+          {hasSourceSide && (
             <label className="checkbox-control rail-inline-checkbox">
               <span className="checkbox-row">
                 <input
@@ -413,8 +490,8 @@ export default function WorkspaceRail({
               Source IP
               <input
                 value={sourceFilter}
-                placeholder={sourceSite ? "Using source site" : "Any source"}
-                disabled={Boolean(sourceSite)}
+                placeholder={hasSourceSide ? "Using source site" : "Any source"}
+                disabled={hasSourceSide}
                 onChange={(event) => onSourceFilterChange(event.target.value)}
               />
             </label>
@@ -423,8 +500,8 @@ export default function WorkspaceRail({
               Destination IP
               <input
                 value={destinationFilter}
-                placeholder={destinationSite ? "Using destination site" : "Any destination"}
-                disabled={Boolean(destinationSite)}
+                placeholder={hasDestinationSide ? "Using destination site" : "Any destination"}
+                disabled={hasDestinationSide}
                 onChange={(event) =>
                   onDestinationFilterChange(event.target.value)
                 }
@@ -436,7 +513,7 @@ export default function WorkspaceRail({
         <button className="rail-load-button" type="submit" disabled={loading}>
           {loading
             ? "Loading..."
-            : sourceSite && destinationSite
+            : hasSourceSide && hasDestinationSide
               ? "Load corridor"
               : "Load topology"}
         </button>

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 
 import CorridorTimeline, { asPathSeriesClass } from "./CorridorTimeline";
 import { asPathLabel, corridorRouteOverlay } from "./corridorOverlay";
-import { isFallbackIdentity, provenance } from "./siteIdentity";
+import { isFallbackIdentity, netsiteParents, provenance, requestedSide } from "./siteIdentity";
 import TraceEvidence from "./TraceEvidence";
 import type {
   CorridorRecentTrace,
@@ -41,6 +41,36 @@ function timestampLabel(value: string | null): string {
 
 function SiteHeading({ side, fallbackId }: { side: SiteResolutionSide | null; fallbackId: string }) {
   const label = provenance(side?.identity_source ?? null);
+  if (side?.selector === "netsite") {
+    const parents = netsiteParents(side);
+    return (
+      <span className="corridor-site">
+        <strong>{side.netsite ?? fallbackId}</strong>
+        <span
+          className="provenance-badge producer"
+          title="Selected by the producer's raw netsite label, as ps-triage names corridors"
+        >
+          Netsite
+        </span>
+        {parents && (
+          <small>
+            within {parents}{" "}
+            {side.site_id && (
+              <span className={`provenance-badge ${label.tone}`} title={label.description}>
+                {label.short}
+              </span>
+            )}
+          </small>
+        )}
+        {side.resolved && (
+          <small>
+            {side.endpoints.length} endpoint{side.endpoints.length === 1 ? "" : "s"} ·{" "}
+            {side.address_families.join(" + ") || "no address family"}
+          </small>
+        )}
+      </span>
+    );
+  }
   return (
     <span className="corridor-site">
       <strong>{side?.site_name ?? fallbackId}</strong>
@@ -57,14 +87,24 @@ function SiteHeading({ side, fallbackId }: { side: SiteResolutionSide | null; fa
   );
 }
 
+function sideName(
+  side: SiteResolutionSide | null,
+  summary: CorridorSummaryResponse,
+  direction: "source" | "destination",
+): string {
+  const netsite = direction === "source" ? summary.filters.src_netsite : summary.filters.dest_netsite;
+  if (netsite) return `netsite ${netsite}`;
+  return side?.site_id ?? requestedSide(summary.filters, direction);
+}
+
 function emptyMessage(summary: CorridorSummaryResponse): string | null {
   const src = summary.site_resolution.source;
   const dest = summary.site_resolution.destination;
   switch (summary.empty_reason) {
     case "source_site_unresolved":
-      return `No measured traceroute in this window has ${src?.site_id ?? summary.filters.src_site} as its source. Some sites only appear as destinations; try the reverse direction or another window.`;
+      return `No measured traceroute in this window has ${sideName(src, summary, "source")} as its source. Some sites only appear as destinations; try the reverse direction or another window.`;
     case "destination_site_unresolved":
-      return `No measured traceroute in this window has ${dest?.site_id ?? summary.filters.dest_site} as its destination.`;
+      return `No measured traceroute in this window has ${sideName(dest, summary, "destination")} as its destination.`;
     case "no_traces_in_window":
       return "Both sites were measured in this window, but not toward each other. Choose a destination from the measured list or widen the window.";
     default:
@@ -157,9 +197,9 @@ export default function CorridorPanel({
         <div>
           <p className="eyebrow">Site corridor</p>
           <h2 className="corridor-title">
-            <SiteHeading side={src} fallbackId={summary.filters.src_site} />
+            <SiteHeading side={src} fallbackId={requestedSide(summary.filters, "source")} />
             <span aria-hidden="true" className="corridor-arrow">→</span>
-            <SiteHeading side={dest} fallbackId={summary.filters.dest_site} />
+            <SiteHeading side={dest} fallbackId={requestedSide(summary.filters, "destination")} />
           </h2>
           <p className="corridor-window">
             {summary.window.start} → {summary.window.end}

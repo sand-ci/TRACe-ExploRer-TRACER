@@ -44,6 +44,8 @@ export interface TopologyResponse {
     dest: string | null;
     src_site?: string | null;
     dest_site?: string | null;
+    src_netsite?: string | null;
+    dest_netsite?: string | null;
     include_gaps: boolean;
   };
   site_resolution?: SiteResolution | null;
@@ -124,6 +126,8 @@ export interface RouteListResponse {
     to_asn?: number | null;
     src_site?: string | null;
     dest_site?: string | null;
+    src_netsite?: string | null;
+    dest_netsite?: string | null;
     sort?: "route_id" | "observations";
   };
   ordering?: string;
@@ -322,7 +326,13 @@ export interface ResolvedEndpoint {
 }
 
 export interface SiteResolutionSide {
-  site_id: string;
+  /** Normalized site; for a netsite selector, its parent site when unique, else null. */
+  site_id: string | null;
+  /** "netsite" when the side was selected by the producer's raw netsite label. */
+  selector?: "site" | "netsite";
+  netsite?: string | null;
+  netsites_matched?: string[];
+  parent_site_ids?: string[];
   direction: "source" | "destination";
   resolved: boolean;
   site_name: string | null;
@@ -457,6 +467,14 @@ export interface CorridorTimelineBucket {
   unclassified_as_path: number;
 }
 
+/** Each corridor side is selected by exactly one of a site or a netsite. */
+export interface CorridorSideFilters {
+  src_site: string | null;
+  dest_site: string | null;
+  src_netsite?: string | null;
+  dest_netsite?: string | null;
+}
+
 export type CorridorEmptyReason =
   | "source_site_unresolved"
   | "destination_site_unresolved"
@@ -464,7 +482,7 @@ export type CorridorEmptyReason =
 
 export interface CorridorSummaryResponse {
   window: { start: string; end: string };
-  filters: { src_site: string; dest_site: string; ipv6: boolean | null };
+  filters: CorridorSideFilters & { ipv6: boolean | null };
   site_resolution: SiteResolution;
   retention: RetentionStatus;
   empty_reason: CorridorEmptyReason | null;
@@ -593,9 +611,7 @@ export type CompareEmptyReason =
   | "no_traces_in_periods";
 
 export interface CorridorCompareResponse {
-  filters: {
-    src_site: string;
-    dest_site: string;
+  filters: CorridorSideFilters & {
     ipv6: boolean | null;
     before: { start: string; end: string };
     after: { start: string; end: string };

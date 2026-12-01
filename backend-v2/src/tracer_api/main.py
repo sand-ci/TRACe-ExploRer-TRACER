@@ -54,6 +54,28 @@ OBSERVATION_SOURCE = {
 }
 
 
+def _one_selector_per_side(**selectors: Optional[str]) -> None:
+    """A side is selected by at most one of endpoint IP, site or netsite."""
+    given = [name for name, value in selectors.items() if value]
+    if len(given) > 1:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{' and '.join(given)} are mutually exclusive; choose one selector per side",
+        )
+
+
+def _corridor_side(site: Optional[str], netsite: Optional[str], side: str) -> None:
+    """Corridor endpoints need exactly one of site or netsite per side."""
+    prefix = "src" if side == "source" else "dest"
+    if site and netsite:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{prefix}_site and {prefix}_netsite are mutually exclusive; choose one {side} selector",
+        )
+    if not (site or netsite):
+        raise HTTPException(status_code=422, detail=f"{prefix}_site or {prefix}_netsite is required")
+
+
 def _site_selection(
     *,
     start: str,
@@ -63,31 +85,37 @@ def _site_selection(
     dest: Optional[str],
     src_site: Optional[str],
     dest_site: Optional[str],
+    src_netsite: Optional[str] = None,
+    dest_netsite: Optional[str] = None,
 ):
-    """Resolve public site selectors to internal endpoint IP sets.
+    """Resolve public site and netsite selectors to internal endpoint IP sets.
 
     Returns ``(src_ips, dest_ips, resolution)``. Resolved IP sets are internal
     query arguments; the public response echoes the resolution instead.
     """
-    if src and src_site:
-        raise HTTPException(status_code=400, detail="src and src_site are mutually exclusive; choose one source selector")
-    if dest and dest_site:
-        raise HTTPException(status_code=400, detail="dest and dest_site are mutually exclusive; choose one destination selector")
+    _one_selector_per_side(src=src, src_site=src_site, src_netsite=src_netsite)
+    _one_selector_per_side(dest=dest, dest_site=dest_site, dest_netsite=dest_netsite)
 
     resolution = {"source": None, "destination": None}
     src_ips = dest_ips = None
-    if not (src_site or dest_site):
+    if not (src_site or dest_site or src_netsite or dest_netsite):
         return src_ips, dest_ips, None
 
     es = es_client()
     index = settings().es_index_edges
     try:
-        if src_site:
-            resolved = resolve_site(es, index=index, start=start, end=end, site_id=src_site, direction="source", ipv6=ipv6)
+        if src_site or src_netsite:
+            resolved = resolve_site(
+                es, index=index, start=start, end=end, site_id=src_site, netsite=src_netsite,
+                direction="source", ipv6=ipv6,
+            )
             src_ips = resolved["ips"]
             resolution["source"] = resolution_summary(resolved)
-        if dest_site:
-            resolved = resolve_site(es, index=index, start=start, end=end, site_id=dest_site, direction="destination", ipv6=ipv6)
+        if dest_site or dest_netsite:
+            resolved = resolve_site(
+                es, index=index, start=start, end=end, site_id=dest_site, netsite=dest_netsite,
+                direction="destination", ipv6=ipv6,
+            )
             dest_ips = resolved["ips"]
             resolution["destination"] = resolution_summary(resolved)
     except ValueError as exc:
@@ -204,9 +232,17 @@ def corridors(
     end: str = Query("now"),
     src_site: Optional[str] = Query(None, description="Exact normalized source site_id"),
     dest_site: Optional[str] = Query(None, description="Exact normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     ipv6: Optional[bool] = Query(None),
     limit: int = Query(50, ge=1, le=100),
 ):
+    _one_selector_per_side(src_site=src_site, src_netsite=src_netsite)
+    _one_selector_per_side(dest_site=dest_site, dest_netsite=dest_netsite)
     try:
         result = query_corridors(
             es_client(),
@@ -215,6 +251,8 @@ def corridors(
             end=end,
             src_site=src_site,
             dest_site=dest_site,
+            src_netsite=src_netsite,
+            dest_netsite=dest_netsite,
             ipv6=ipv6,
             limit=limit,
         )
@@ -237,6 +275,8 @@ def corridors(
         "filters": {
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "ipv6": ipv6,
             "limit": limit,
         },
@@ -259,8 +299,14 @@ def corridors(
 
 @app.get("/api/v2/corridor/summary")
 def corridor_summary(
-    src_site: str = Query(..., min_length=1, max_length=253, description="Normalized source site_id"),
-    dest_site: str = Query(..., min_length=1, max_length=253, description="Normalized destination site_id"),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     start: str = Query(..., description="Elasticsearch date math or ISO timestamp (within 48h retention)"),
     end: str = Query("now"),
     ipv6: Optional[bool] = Query(None),
@@ -268,6 +314,8 @@ def corridor_summary(
     recent_traces: int = Query(5, ge=0, le=20),
     buckets: int = Query(24, ge=1, le=96),
 ):
+    _corridor_side(src_site, src_netsite, "source")
+    _corridor_side(dest_site, dest_netsite, "destination")
     try:
         result = build_corridor_summary(
             es_client(),
@@ -276,6 +324,8 @@ def corridor_summary(
             end=end,
             src_site=src_site,
             dest_site=dest_site,
+            src_netsite=src_netsite,
+            dest_netsite=dest_netsite,
             ipv6=ipv6,
             route_limit=route_limit,
             recent_traces=recent_traces,
@@ -295,6 +345,8 @@ def corridor_summary(
         "filters": {
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "ipv6": ipv6,
             "route_limit": route_limit,
             "recent_traces": recent_traces,
@@ -302,6 +354,8 @@ def corridor_summary(
         },
         "semantics": {
             "corridor": "ordered source site -> destination site, resolved to endpoint IP sets for this window",
+            "netsite": "src_netsite/dest_netsite select only the endpoints whose raw netsite matches "
+            "(case-insensitive); the parent normalized site is reported in site_resolution",
             "route_variant": "canonical route: (src, dest, ordered (TTL, reply IP))",
             "route_ranking": "distinct-trace count across the whole scanned corridor result",
             "as_path": "consecutive distinct known reply ASNs of the representative trace; unknown ASNs are skipped and counted",
@@ -316,8 +370,14 @@ def corridor_summary(
 
 @app.get("/api/v2/corridor/compare")
 def corridor_compare(
-    src_site: str = Query(..., min_length=1, max_length=253, description="Normalized source site_id"),
-    dest_site: str = Query(..., min_length=1, max_length=253, description="Normalized destination site_id"),
+    src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
+    dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     before_start: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
     before_end: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
     after_start: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
@@ -331,12 +391,16 @@ def corridor_compare(
     ),
     common_host_pairs: bool = Query(True, description="Compare only host pairs measured in both periods"),
 ):
+    _corridor_side(src_site, src_netsite, "source")
+    _corridor_side(dest_site, dest_netsite, "destination")
     try:
         result = build_corridor_comparison(
             es_client(),
             index=settings().es_index_edges,
             src_site=src_site,
             dest_site=dest_site,
+            src_netsite=src_netsite,
+            dest_netsite=dest_netsite,
             before_start=before_start,
             before_end=before_end,
             after_start=after_start,
@@ -358,6 +422,8 @@ def corridor_compare(
         "filters": {
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "ipv6": ipv6,
             "before": {"start": before_start, "end": before_end},
             "after": {"start": after_start, "end": after_end},
@@ -440,18 +506,25 @@ def topology(
     dest: Optional[str] = Query(None, description="Advanced: exact destination endpoint IP"),
     src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
     dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     include_gaps: bool = Query(False),
     composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     src_ips, dest_ips, resolution = _site_selection(
-        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site,
+        src_netsite=src_netsite, dest_netsite=dest_netsite,
     )
     es = es_client()
     cfg = settings()
     effective_page_size = composite_page_size or cfg.topology_composite_page_size
 
     # Rollups intentionally omit per-source/destination identity and gaps.
-    use_observations = bool(src or dest or src_site or dest_site or include_gaps)
+    use_observations = bool(src or dest or src_site or dest_site or src_netsite or dest_netsite or include_gaps)
     source = "edge_observations" if use_observations else "rollup_1m"
 
     diagnostics = {}
@@ -503,6 +576,8 @@ def topology(
             "dest": dest,
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "include_gaps": include_gaps,
             "composite_page_size": effective_page_size,
         },
@@ -531,10 +606,17 @@ def topology_asn(
     dest: Optional[str] = Query(None, description="Advanced: exact destination endpoint IP"),
     src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
     dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     composite_page_size: Optional[int] = Query(None, ge=100, le=10000),
 ):
     src_ips, dest_ips, resolution = _site_selection(
-        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site,
+        src_netsite=src_netsite, dest_netsite=dest_netsite,
     )
     cfg = settings()
     effective_page_size = composite_page_size or cfg.asn_composite_page_size
@@ -575,6 +657,8 @@ def topology_asn(
             "dest": dest,
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "include_gaps": False,
             "composite_page_size": effective_page_size,
         },
@@ -645,6 +729,12 @@ def routes(
     to_asn: Optional[int] = Query(None, ge=1),
     src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
     dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     sort: str = Query(
         "route_id",
         pattern="^(route_id|observations)$",
@@ -677,14 +767,17 @@ def routes(
         effective_adjacency = "observed"
 
     src_ips, dest_ips, resolution = _site_selection(
-        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site,
+        src_netsite=src_netsite, dest_netsite=dest_netsite,
     )
     if sort == "observations" and not any(
-        value is not None for value in (from_ip, from_asn, src, dest, src_site, dest_site, route_id)
+        value is not None
+        for value in (from_ip, from_asn, src, dest, src_site, dest_site, src_netsite, dest_netsite, route_id)
     ):
         raise HTTPException(
             status_code=400,
-            detail="sort=observations requires a bounded selector: from_ip/to_ip, from_asn/to_asn, src, dest, src_site, dest_site, or route_id",
+            detail="sort=observations requires a bounded selector: from_ip/to_ip, from_asn/to_asn, src, dest, "
+            "src_site, dest_site, src_netsite, dest_netsite, or route_id",
         )
 
     ranking = None
@@ -738,6 +831,8 @@ def routes(
             "to_asn": to_asn,
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
             "sort": sort,
         },
         "ordering": (
@@ -769,6 +864,12 @@ def traces(
     ipv6: Optional[bool] = Query(None),
     src_site: Optional[str] = Query(None, max_length=253, description="Normalized source site_id"),
     dest_site: Optional[str] = Query(None, max_length=253, description="Normalized destination site_id"),
+    src_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw source netsite (case-insensitive); alternative to src_site"
+    ),
+    dest_netsite: Optional[str] = Query(
+        None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
+    ),
     limit: int = Query(50, ge=1, le=100),
     cursor: Optional[str] = Query(None),
 ):
@@ -778,13 +879,15 @@ def traces(
             detail="from_ip and to_ip must be supplied together",
         )
 
-    if not any([route_id, from_ip, src, dest, src_site, dest_site]):
+    if not any([route_id, from_ip, src, dest, src_site, dest_site, src_netsite, dest_netsite]):
         raise HTTPException(
             status_code=400,
-            detail="trace listing requires route_id, from_ip/to_ip, src, dest, src_site, or dest_site",
+            detail="trace listing requires route_id, from_ip/to_ip, src, dest, src_site, dest_site, "
+            "src_netsite, or dest_netsite",
         )
     src_ips, dest_ips, resolution = _site_selection(
-        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site
+        start=start, end=end, ipv6=ipv6, src=src, dest=dest, src_site=src_site, dest_site=dest_site,
+        src_netsite=src_netsite, dest_netsite=dest_netsite,
     )
 
     effective_adjacency = adjacency
@@ -834,6 +937,8 @@ def traces(
             "ipv6": ipv6,
             "src_site": src_site,
             "dest_site": dest_site,
+            "src_netsite": src_netsite,
+            "dest_netsite": dest_netsite,
         },
         "ordering": "source_trace_id order for cursor pagination; NOT chronological",
         "site_resolution": resolution,

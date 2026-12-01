@@ -5,8 +5,11 @@ import type { AddressFamily, TopologyView } from "./types";
  * Deep-linkable investigation state.
  *
  * Stable parameter names (also intended for ps-triage / triage_dashboard links):
- *   src_site, dest_site, start, end, family, view, coverage, gaps, src, dest,
+ *   src_site, dest_site, src_netsite, dest_netsite, start, end, family, view,
+ *   coverage, gaps, src, dest,
  *   before_start, before_end, after_start, after_end (corridor comparison)
+ *
+ * Each side takes one selector; precedence is site > netsite > IP.
  */
 export interface InvestigationState {
   start: string;
@@ -17,6 +20,9 @@ export interface InvestigationState {
   includeGaps: boolean;
   srcSite: string;
   destSite: string;
+  /** Raw producer netsite (ps-triage corridor names), used when no site is set. */
+  srcNetsite: string;
+  destNetsite: string;
   src: string;
   dest: string;
   /** Present only when all four comparison bounds are set. */
@@ -32,6 +38,8 @@ export const DEFAULT_STATE: InvestigationState = {
   includeGaps: false,
   srcSite: "",
   destSite: "",
+  srcNetsite: "",
+  destNetsite: "",
   src: "",
   dest: "",
 };
@@ -68,13 +76,16 @@ export function readInvestigationState(search: string): {
   state.includeGaps = params.get("gaps") === "1" && state.view === "router";
   state.srcSite = text(params, "src_site") ?? "";
   state.destSite = text(params, "dest_site") ?? "";
-  // A site and an IP on the same side are ambiguous; the site wins.
-  state.src = state.srcSite ? "" : text(params, "src") ?? "";
-  state.dest = state.destSite ? "" : text(params, "dest") ?? "";
+  // Several selectors on one side are ambiguous: site > netsite > IP.
+  state.srcNetsite = state.srcSite ? "" : text(params, "src_netsite") ?? "";
+  state.destNetsite = state.destSite ? "" : text(params, "dest_netsite") ?? "";
+  state.src = state.srcSite || state.srcNetsite ? "" : text(params, "src") ?? "";
+  state.dest = state.destSite || state.destNetsite ? "" : text(params, "dest") ?? "";
+  const corridor = Boolean((state.srcSite || state.srcNetsite) && (state.destSite || state.destNetsite));
 
   const bounds = ["before_start", "before_end", "after_start", "after_end"].map((name) => text(params, name));
   state.compare =
-    state.srcSite && state.destSite && bounds.every(Boolean)
+    corridor && bounds.every(Boolean)
       ? {
           beforeStart: bounds[0] as string,
           beforeEnd: bounds[1] as string,
@@ -83,28 +94,30 @@ export function readInvestigationState(search: string): {
         }
       : null;
 
-  return { state, hasCorridor: Boolean(state.srcSite && state.destSite) };
+  return { state, hasCorridor: corridor };
 }
 
 export function investigationSearch(state: InvestigationState, current: string): string {
   const params = new URLSearchParams(current);
   const managed = [
-    "src_site", "dest_site", "start", "end", "family", "view", "coverage", "gaps", "src", "dest",
-    "before_start", "before_end", "after_start", "after_end",
+    "src_site", "dest_site", "src_netsite", "dest_netsite", "start", "end", "family", "view", "coverage", "gaps",
+    "src", "dest", "before_start", "before_end", "after_start", "after_end",
   ];
   for (const name of managed) params.delete(name);
 
   if (state.srcSite) params.set("src_site", state.srcSite);
+  else if (state.srcNetsite) params.set("src_netsite", state.srcNetsite);
+  else if (state.src) params.set("src", state.src);
   if (state.destSite) params.set("dest_site", state.destSite);
-  if (!state.srcSite && state.src) params.set("src", state.src);
-  if (!state.destSite && state.dest) params.set("dest", state.dest);
+  else if (state.destNetsite) params.set("dest_netsite", state.destNetsite);
+  else if (state.dest) params.set("dest", state.dest);
   params.set("start", state.start);
   params.set("end", state.end);
   if (state.family !== DEFAULT_STATE.family) params.set("family", state.family);
   params.set("view", state.view);
   if (state.coverage !== DEFAULT_STATE.coverage) params.set("coverage", String(state.coverage));
   if (state.includeGaps && state.view === "router") params.set("gaps", "1");
-  if (state.compare && state.srcSite && state.destSite) {
+  if (state.compare && (state.srcSite || state.srcNetsite) && (state.destSite || state.destNetsite)) {
     params.set("before_start", state.compare.beforeStart);
     params.set("before_end", state.compare.beforeEnd);
     params.set("after_start", state.compare.afterStart);

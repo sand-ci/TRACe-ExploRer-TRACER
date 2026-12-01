@@ -36,6 +36,7 @@ GET /api/v2/health
 GET /api/v2/sites?q=Michigan                      (recent directory, default start=now-2h)
 GET /api/v2/corridors?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
 GET /api/v2/corridor/summary?start=now-24h&src_site=AGLT2&dest_site=BNL-ATLAS
+GET /api/v2/corridor/summary?start=now-24h&src_netsite=AGLT2_UM&dest_site=BNL-ATLAS
 GET /api/v2/corridor/compare?src_site=..&dest_site=..&before_start=..&before_end=..&after_start=..&after_end=..
 GET /api/v2/endpoints?start=now-1h&direction=source
 GET /api/v2/topology?start=now-24h&end=now&coverage=90[&src_site=..&dest_site=..]
@@ -158,6 +159,31 @@ data source: `rollup_1m`, `edge_observations` or `asn_observations`.)
 A site that resolves to no endpoints in the window returns an empty result with
 `resolved: false` instead of querying the topology.
 
+### Netsite selectors (ps-triage corridor names)
+
+Every site-aware endpoint (`/corridors`, `/corridor/summary`,
+`/corridor/compare`, `/topology`, `/topology/asn`, `/routes`, `/traces`) also
+accepts `src_netsite` / `dest_netsite`: the producer's raw network-site label,
+which is how ps-triage names corridors (for example `AGLT2_UM`,
+`CERN-PROD-LHCOPNE`). A netsite is narrower than a normalized site (AGLT2 has
+`AGLT2_UM` and `AGLT2_MSU`) and never widens to it:
+
+- the same resolver keeps exactly the endpoints whose merged-by-IP identity
+  carries that netsite, matched case-insensitively as ps-triage does;
+  historical metadata-less observations are recovered by IP as for sites;
+- `site_resolution` adds `selector` (`site` or `netsite`), `netsite`,
+  `netsites_matched` and `parent_site_ids`; each endpoint keeps its own
+  `site_id`;
+- `site_id`, `site_name`, `identity_source` and `cric` name the parent site only
+  when it is unique, and are `null` when producers reuse one netsite across
+  sites (seen live: `RO-NIPNE-LHCONE_1` spans `RO-02-NIPNE` and `RO-07-NIPNE`);
+- a side takes at most one of `src` / `src_site` / `src_netsite` (likewise for
+  `dest`), otherwise **HTTP 400**; corridor summary and compare need exactly one
+  of site or netsite per side (missing: **HTTP 422**).
+
+A normalized `site_id` is not accepted as a netsite (and vice versa); use the
+matching parameter.
+
 Resolution runs two bounded phases (candidate prefilter, then all profiles for
 the candidate IPs) and is cached for 60 s per window/site/direction/family.
 
@@ -179,8 +205,8 @@ site pair -> resolved endpoints -> host pairs -> ranked route variants
           -> AS-path groups -> timeline -> recent traces -> raw evidence
 ```
 
-Parameters: `src_site`, `dest_site`, `start` (required), `end`, `ipv6`,
-`route_limit` (1-25, default 10), `recent_traces` (0-20, default 5),
+Parameters: `src_site` or `src_netsite`, `dest_site` or `dest_netsite`,
+`start` (required), `end`, `ipv6`, `route_limit` (1-25, default 10), `recent_traces` (0-20, default 5),
 `buckets` (1-96, default 24).
 
 Cost after cached resolution: one newest-first scan of first-relationship
@@ -224,10 +250,11 @@ Semantics:
 Answers "did the route change between two periods, and was it an AS-path change
 or only routers inside the same networks?" for one site corridor.
 
-Parameters: `src_site`, `dest_site`, `before_start`, `before_end`,
-`after_start`, `after_end` (ISO-8601 or `now` / `now-<n>[smhd]`), `ipv6`,
+Parameters: `src_site` or `src_netsite`, `dest_site` or `dest_netsite`,
+`before_start`, `before_end`, `after_start`, `after_end` (ISO-8601 or `now` / `now-<n>[smhd]`), `ipv6`,
 `min_share` (default 0.05, range 0.01-0.5), `common_host_pairs` (default true).
-The period parameter names match the planned ps-triage deep-link contract.
+The period parameter names match the ps-triage deep-link contract
+(`docs/TRACER_DEEP_LINKS.md`).
 
 How it works:
 

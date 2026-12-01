@@ -1,4 +1,4 @@
-import type { IdentitySource } from "./types";
+import type { CorridorSideFilters, IdentitySource, SiteResolutionSide } from "./types";
 
 export interface ProvenanceLabel {
   short: string;
@@ -54,4 +54,19 @@ export function provenance(source: IdentitySource | null | undefined): Provenanc
 
 export function isFallbackIdentity(source: IdentitySource | null | undefined): boolean {
   return source === "host" || source === "ip" || !source;
+}
+
+/** Parent site(s) of a netsite-scoped side, for "within ..." text. */
+export function netsiteParents(side: SiteResolutionSide | null | undefined): string | null {
+  if (!side || side.selector !== "netsite") return null;
+  if (side.site_name) return side.site_name;
+  const parents = side.parent_site_ids ?? [];
+  return parents.length > 0 ? parents.join(", ") : null;
+}
+
+/** The selector value the user asked for on one corridor side (netsite or site). */
+export function requestedSide(filters: CorridorSideFilters, side: "source" | "destination"): string {
+  return side === "source"
+    ? filters.src_netsite || filters.src_site || ""
+    : filters.dest_netsite || filters.dest_site || "";
 }

@@ -1,0 +1,90 @@
+# Linking into TRACER (deep-link contract)
+
+This is the stable URL contract for tools that open TRACER on a corridor and
+time window, primarily ps-triage / `sand-ci/triage_dashboard`. TRACER records
+the same parameters in its own address bar, so any loaded investigation can be
+shared the same way.
+
+```text
+https://tracer.aglt2.org/?src_netsite=AGLT2_UM&dest_netsite=BNL-ATLAS-LHCOPNE&start=2026-12-01T06:00:00Z&end=2026-12-01T18:00:00Z&view=router
+```
+
+Production is `https://tracer.aglt2.org/`; the river-dev deployment is
+`https://tracer.atlas-ml.org/`. Links open and load immediately.
+
+## Parameters
+
+| Parameter | Meaning |
+| --- | --- |
+| `src_netsite`, `dest_netsite` | Producer's raw network-site label (`src_netsite`/`dest_netsite` in `ps_trace`), matched case-insensitively. **Use these from ps-triage**: they are how triage names corridors. |
+| `src_site`, `dest_site` | TRACER's normalized site ID (CRIC resource centre, e.g. `AGLT2`), as shown in TRACER's site picker. |
+| `start`, `end` | Window. ISO 8601 UTC (`2026-12-01T06:00:00Z`) or `now` / `now-<n>[smhd]` (`now-24h`). |
+| `before_start`, `before_end`, `after_start`, `after_end` | Optional. All four, with both sides set, open the before/after comparison and run it once the corridor loads. Same time formats. |
+| `view` | `router` (router-level topology, recommended for route questions) or `asn`. |
+| `family` | Optional `ipv4` or `ipv6` (default: both). ps-triage's routing detector is IPv6-only, so pass `family=ipv6` to match it. |
+| `coverage`, `gaps`, `src`, `dest` | Optional topology options and exact endpoint IPs (advanced). |
+
+Each side takes one selector. If a link gives several, `*_site` wins over
+`*_netsite`, which wins over the exact IP.
+
+## Netsite semantics
+
+A netsite is narrower than the normalized site that contains it: AGLT2 has the
+netsites `AGLT2_UM` and `AGLT2_MSU`, GRIF has four. TRACER resolves a netsite to
+exactly the endpoints that report it in the window (never the whole parent
+site), so the corridor TRACER shows is the corridor triage measured. The page
+shows the netsite with its parent site(s) and offers **Use whole site** to widen.
+
+- Matching is case-insensitive, like triage's site filters.
+- Producers occasionally reuse one netsite across two sites (seen:
+  `RO-NIPNE-LHCONE_1`); TRACER then includes all its endpoints and names no
+  single parent.
+- A netsite with no measured endpoint in the window opens an explained empty
+  corridor ("No measured traceroute in this window has netsite X as its
+  source").
+
+## Time windows and retention
+
+TRACER's site, route and trace evidence comes from an observation stream kept
+for **48 hours**. Windows that start earlier are flagged on the page and only
+their last 48 hours have evidence. Triage's 7-day baseline therefore cannot be
+mapped to a TRACER "before" period.
+
+Recommended recipe for a triage finding:
+
+1. `start` / `end`: the finding's analysis window, clamped to the last 47 hours
+   (an hour inside the retention, so a link is not flagged moments after it is made).
+2. If the finding has a change time, optionally add a comparison split at it:
+   `before_start = start`, `before_end = after_start = change time`,
+   `after_end = end`. Without a change time, link the corridor only.
+3. `src_netsite` / `dest_netsite` from the finding's corridor (`SRC -> DEST`).
+
+```python
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+
+TRACER_URL = "https://tracer.aglt2.org/"
+USABLE = timedelta(hours=47)  # inside the 48 h retention
+
+
+def tracer_link(src_netsite, dest_netsite, start, end, change=None, ipv6_only=True):
+    """start/end/change: timezone-aware datetimes from the finding."""
+    def iso(t):
+        return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    start = max(start, datetime.now(timezone.utc) - USABLE)
+    params = {"src_netsite": src_netsite, "dest_netsite": dest_netsite,
+              "start": iso(start), "end": iso(end), "view": "router"}
+    if ipv6_only:
+        params["family"] = "ipv6"
+    if change is not None and start < change < end:
+        params.update(before_start=iso(start), before_end=iso(change),
+                      after_start=iso(change), after_end=iso(end))
+    return f"{TRACER_URL}?{urlencode(params)}"
+```
+
+## API equivalents
+
+Every parameter above maps to the API (`/api/v2/corridor/summary`,
+`/corridor/compare`, `/topology`, `/routes`, `/traces`, `/corridors`); see
+`backend-v2/README.md`. The browser never needs the resolved IP lists.
