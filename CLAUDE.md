@@ -22,15 +22,12 @@ The visualization should explain evidence, not just render a large graph.
 
 ## Repository layout
 
-- `backend-v2/` — FastAPI API (`src/tracer_api/`). Since `390c4fb` the
-  packages declare `requires-python >=3.12` and CI tests only 3.12. capsrv3 is
-  moving to Python 3.12 using `deploy/capsrv3/PYTHON312_MIGRATION.md`. **Until
-  that migration has been executed** (check
-  `/opt/tracer/TRACe-ExploRer-TRACER/backend-v2/.venv/bin/python --version`),
-  production runs Python 3.9: keep code 3.9-compatible
-  (`from __future__ import annotations`, `typing.Optional`, no `match`, no
-  runtime `X | Y`) and do not run `deploy-master.sh`, which pulls first and
-  then fails at `pip install`. After the migration, update this note.
+- `backend-v2/` — FastAPI API (`src/tracer_api/`). Python **3.12**
+  (`requires-python >=3.12`; CI tests 3.12). capsrv3 runs Python 3.12.15 since
+  2026-12-01 (`deploy/capsrv3/PYTHON312_MIGRATION.md`). On capsrv3 each
+  package's `.venv` is a symlink to `.venv-py312`; never rename `.venv-py312`
+  (venv scripts hard-code their real path). The system `python3` stays 3.9 for
+  the OS and the CheckMK wrapper.
 - `frontend-v2/` — React 19 + TypeScript + Sigma.js 4 / Graphology (Node >= 20.19).
   State lives in `src/App.tsx`; API calls in `src/api.ts`; types in `src/types.ts`.
 - `topology-analyzer/` — edge-observation worker, analyzer, Elasticsearch
@@ -117,12 +114,12 @@ untracked local lockfile). It is deliberately not ignored; tracking it is a
 separate decision.
 
 ```bash
-# backend
-cd backend-v2 && python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
+# backend (Python 3.12; plain `python3` on capsrv3 is 3.9)
+cd backend-v2 && python3.12 -m venv .venv && .venv/bin/pip install -e '.[test]'
 .venv/bin/python -m unittest discover -s tests -v
 
 # topology analyzer
-cd topology-analyzer && python3 -m venv .venv && .venv/bin/pip install -e .
+cd topology-analyzer && python3.12 -m venv .venv && .venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests -v
 
 # frontend (all specs in tests/ use mocked API routes)

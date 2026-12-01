@@ -53,12 +53,16 @@ See `deploy/capsrv3/DEVOPS.md` for the normal branch/PR/deploy workflow.
 ```bash
 cd /opt/tracer/TRACe-ExploRer-TRACER
 
-sudo -u tracer python3 -m venv backend-v2/.venv
-sudo -u tracer backend-v2/.venv/bin/python -m pip install -U pip
+# Python 3.12 (dnf install python3.12 python3.12-pip). The system python3 stays 3.9.
+# Environments live in .venv-py312; .venv is a relative symlink to it, which is the
+# path every systemd unit, deploy-master.sh and the CheckMK check use. Never rename
+# .venv-py312: venv scripts hard-code their real directory.
+for v in backend-v2 topology-analyzer; do
+  sudo -u tracer python3.12 -m venv "$v/.venv-py312"
+  sudo -u tracer ln -s .venv-py312 "$v/.venv"
+  sudo -u tracer "$v/.venv/bin/python" -m pip install -U pip
+done
 sudo -u tracer backend-v2/.venv/bin/python -m pip install -e backend-v2
-
-sudo -u tracer python3 -m venv topology-analyzer/.venv
-sudo -u tracer topology-analyzer/.venv/bin/python -m pip install -U pip
 sudo -u tracer topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
 
 cd frontend-v2
