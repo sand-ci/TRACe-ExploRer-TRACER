@@ -1,13 +1,16 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
-import { fetchAsnLabels, fetchAsnTopology, fetchTopology } from "./api";
+import { fetchAsnLabels, fetchAsnTopology, fetchHealth, fetchTopology } from "./api";
 import ContextInspector from "./ContextInspector";
 import DrilldownPanel from "./DrilldownPanel";
+import HealthDrawer from "./HealthDrawer";
 import HelpDrawer from "./HelpDrawer";
 import TopologyGraph from "./TopologyGraph";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
+  HealthResponse,
+  HealthStatus,
   RouteSummary,
   SelectedTopologyEdge,
   TopologyEdge,
@@ -73,6 +76,44 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
+
+  async function refreshHealth() {
+    setHealthLoading(true);
+    setHealthError(null);
+    try {
+      setHealth(await fetchHealth());
+    } catch (err) {
+      setHealth(null);
+      setHealthError(
+        err instanceof Error ? err.message : "Health request failed",
+      );
+    } finally {
+      setHealthLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refreshHealth();
+    const interval = window.setInterval(() => {
+      void refreshHealth();
+    }, 300_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const effectiveHealthStatus: HealthStatus =
+    health?.status ?? "unknown";
+  const healthLabel =
+    effectiveHealthStatus === "ok"
+      ? "Healthy"
+      : effectiveHealthStatus === "warning"
+        ? "Warning"
+        : effectiveHealthStatus === "critical"
+          ? "Critical"
+          : "Unknown";
 
   function clearExploration() {
     setFocusedNode(null);
@@ -281,6 +322,32 @@ export default function App() {
           </div>
           <div className="header-actions" aria-label="Workspace actions">
             <button
+              className={`health-badge health-${effectiveHealthStatus}`}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={healthOpen}
+              title={
+                healthError
+                  ? `Health unavailable: ${healthError}`
+                  : health?.checked_at
+                    ? `System health checked ${health.checked_at}`
+                    : "Open system health"
+              }
+              onClick={() => setHealthOpen(true)}
+            >
+              <span className="health-badge-icon" aria-hidden="true">
+                {effectiveHealthStatus === "ok"
+                  ? "✓"
+                  : effectiveHealthStatus === "unknown"
+                    ? "–"
+                    : "!"}
+              </span>
+              <span>
+                <span className="health-badge-label">System health</span>
+                <strong>{healthLoading && !health ? "Checking…" : healthLabel}</strong>
+              </span>
+            </button>
+            <button
               className="secondary-button"
               type="button"
               disabled={!data}
@@ -426,6 +493,14 @@ export default function App() {
           </section>
         </>
       )}
+      <HealthDrawer
+        open={healthOpen}
+        health={health}
+        loading={healthLoading}
+        error={healthError}
+        onClose={() => setHealthOpen(false)}
+        onRefresh={() => void refreshHealth()}
+      />
       <HelpDrawer open={helpOpen} onClose={() => setHelpOpen(false)} />
     </main>
   );
