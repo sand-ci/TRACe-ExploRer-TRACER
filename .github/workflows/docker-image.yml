@@ -22,7 +22,7 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write  # commits the new image tag to deploy/river-dev
     steps:
       - uses: actions/checkout@v7
 
@@ -49,3 +49,25 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Pin deploy/river-dev to the immutable tag just pushed. FluxCD on the
+      # river cluster only applies git changes, so re-pushing :latest alone
+      # would never roll the pod. Commits made with GITHUB_TOKEN do not trigger
+      # workflows, and deploy/ is outside this workflow's paths anyway.
+      - name: Pin river-dev image tag
+        if: github.ref == 'refs/heads/master'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          tag=$(printf '%s\n' "$TAGS" | grep -o -m1 ':sha-[0-9a-f]*$' | cut -c2-)
+          test -n "$tag" || { echo "no sha- tag in: $TAGS"; exit 1; }
+          sed -i -E "s|^(\s*newTag:).*|\1 $tag|" deploy/river-dev/kustomization.yaml
+          git diff --quiet && { echo "already pinned to $tag"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "deploy: pin river-dev image to $tag" deploy/river-dev/kustomization.yaml
+          for i in 1 2 3; do
+            git pull --rebase origin master && git push origin HEAD:master && exit 0
+            sleep 5
+          done
+          exit 1

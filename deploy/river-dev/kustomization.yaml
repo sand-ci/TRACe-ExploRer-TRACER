@@ -6,3 +6,9 @@ resources:
   - ingress.yaml
   - service.yaml
   - tracer-sealed.yaml
+# Pinned image tag. The "TRACER Docker Image" workflow rewrites newTag to the
+# sha-<short> tag it just pushed and commits it to master, so Flux rolls out
+# every new build. Do not edit by hand except to roll back.
+images:
+  - name: ivukotic/tracer
+    newTag: latest

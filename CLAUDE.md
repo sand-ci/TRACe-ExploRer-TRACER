@@ -36,12 +36,14 @@ The visualization should explain evidence, not just render a large graph.
   ES role descriptors, deploy and cutover scripts, `DEVOPS.md`).
 - `deploy/systemd/` — historical `umansb` deployment notes; superseded by `deploy/capsrv3/`.
 - `deploy/river-dev/` — Kubernetes (kustomize) deployment on the UChicago
-  "river" cluster (`tracer.atlas-ml.org`), maintained by Ilija Vukotic. It runs
-  the `ivukotic/tracer:latest` image from the root `Dockerfile`, which
-  `.github/workflows/docker-image.yml` builds and pushes on every master push
-  touching `backend-v2/`, `frontend-v2/` or the Dockerfile — so **merging to
-  master publishes a new image for that deployment**. ES credentials come from a
-  SealedSecret (`TRACER_ES_API_KEY`). Not used by capsrv3.
+  "river" cluster (`tracer.atlas-ml.org`), maintained by Ilija Vukotic and
+  reconciled by FluxCD from this repository. It runs the `ivukotic/tracer` image
+  from the root `Dockerfile`, which `.github/workflows/docker-image.yml` builds
+  and pushes on every master push touching `backend-v2/`, `frontend-v2/` or the
+  Dockerfile. That workflow then commits the new `sha-<short>` tag to `newTag`
+  in `deploy/river-dev/kustomization.yaml` on master, so **merging to master
+  redeploys river-dev automatically** (roll back by editing `newTag`). ES
+  credentials come from a SealedSecret (`TRACER_ES_API_KEY`). Not used by capsrv3.
 
 ## Authoritative documents
 
