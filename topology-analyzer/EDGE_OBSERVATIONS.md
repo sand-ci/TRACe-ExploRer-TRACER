@@ -26,6 +26,26 @@ Documents use deterministic IDs and the bulk operation uses `create`, so rerunni
 
 Only `ttl_delta == 1` is labeled `adjacency=observed`. Skipped TTLs are `gap`; non-monotonic TTL relationships are `anomalous`.
 
+## Endpoint and site metadata
+
+The observation stream preserves endpoint identity metadata from the raw traceroute
+when present:
+
+```text
+src_host / dest_host
+src_site / dest_site
+src_netsite / dest_netsite
+src_rcsite / dest_rcsite
+measurement_agent   (raw MA)
+```
+
+These are preserved as independent keyword fields. The extractor intentionally
+does not yet collapse historical `site`, newer `netsite`, and CRIC/resource-centre
+identifiers into one canonical site ID. Site normalization belongs in the
+site-discovery/API layer where real production values can be compared.
+
+Empty values are omitted rather than indexed as meaningful identifiers.
+
 
 ## Measurement time and ingestion time
 
@@ -193,3 +213,40 @@ watermark_lag_seconds
 
 The first steady-state production baseline is recorded in [TRACER v2 one-hour production operational baseline](../docs/TRACER_V2_OPERATIONAL_BASELINE_2026-11-29.md).
 
+
+
+## Endpoint-metadata mapping migration
+
+The observation data stream uses `dynamic: strict`, so production must add the
+new endpoint fields to Elasticsearch **before** deploying an extractor that emits
+them.
+
+Apply both steps:
+
+```bash
+# 1. Future backing indices
+curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
+  -H 'Content-Type: application/json' \
+  -X PUT "$TRACER_ES_URL/_index_template/tracer-edge-observations" \
+  --data-binary @elasticsearch/tracer-edge-observations-template.json
+
+# 2. Existing backing indices / current write index
+curl -u "$TRACER_ES_USER:$TRACER_ES_PASSWORD" \
+  -H 'Content-Type: application/json' \
+  -X PUT "$TRACER_ES_URL/tracer-edge-observations/_mapping" \
+  --data-binary @elasticsearch/tracer-edge-observations-endpoint-mapping.json
+```
+
+The mapping update only adds new keyword fields; it does not rewrite existing
+documents. Existing observations therefore remain valid but have no endpoint
+metadata unless they were created after this extractor change or were explicitly
+backfilled.
+
+The extractor checks the current data-stream write index mapping at runtime.
+Until all endpoint fields are present, it continues writing the existing
+IP/topology-only document shape and reports
+`endpoint_metadata_enabled: false`. Once the live mapping is present, the same
+worker automatically begins preserving endpoint metadata and reports
+`endpoint_metadata_enabled: true`. This prevents a normal deployment from
+breaking the strict-mapped production stream if code is updated before the
+mapping migration is applied.

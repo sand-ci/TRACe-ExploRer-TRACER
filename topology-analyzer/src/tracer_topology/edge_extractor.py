@@ -26,6 +26,37 @@ def _as_float(value: Any) -> Optional[float]:
         return None
 
 
+ENDPOINT_METADATA_FIELDS = (
+    "src_host",
+    "dest_host",
+    "src_site",
+    "dest_site",
+    "src_netsite",
+    "dest_netsite",
+    "src_rcsite",
+    "dest_rcsite",
+)
+
+
+def _endpoint_metadata(record: Dict[str, Any]) -> Dict[str, str]:
+    metadata: Dict[str, str] = {}
+    for field in ENDPOINT_METADATA_FIELDS:
+        value = record.get(field)
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            metadata[field] = text
+
+    measurement_agent = record.get("MA")
+    if measurement_agent is not None:
+        text = str(measurement_agent).strip()
+        if text:
+            metadata["measurement_agent"] = text
+
+    return metadata
+
+
 def _is_ipv6(src: str, record: Dict[str, Any]) -> bool:
     explicit = record.get("ipv6")
     if explicit is not None:
@@ -63,6 +94,8 @@ def _record_skip(
 def iter_edge_observations(
     record: Dict[str, Any],
     stats: Optional[Dict[str, Any]] = None,
+    *,
+    include_endpoint_metadata: bool = True,
 ) -> Iterator[Dict[str, Any]]:
     _increment(stats, "records_seen")
 
@@ -133,6 +166,8 @@ def iter_edge_observations(
         "destination_reached": bool(record.get("destination_reached")),
         "ipv6": _is_ipv6(src, record),
     }
+    if include_endpoint_metadata:
+        common.update(_endpoint_metadata(record))
 
     pairs = [(src, 0, None, hops[0], ttls[0], 0)]
     for idx in range(1, length):
@@ -181,15 +216,45 @@ def iter_bulk_actions(
     records: Iterable[Dict[str, Any]],
     target: str,
     stats: Optional[Dict[str, Any]] = None,
+    *,
+    include_endpoint_metadata: bool = True,
 ) -> Iterator[Dict[str, Any]]:
     for record in records:
-        for edge in iter_edge_observations(record, stats=stats):
+        for edge in iter_edge_observations(
+            record,
+            stats=stats,
+            include_endpoint_metadata=include_endpoint_metadata,
+        ):
             yield {
                 "_op_type": "create",
                 "_index": target,
                 "_id": edge["_id"],
                 "_source": edge["_source"],
             }
+
+
+def endpoint_metadata_supported(es: Elasticsearch, target: str) -> bool:
+    """Whether the current data-stream write index maps all endpoint fields."""
+    try:
+        response = es.indices.get_data_stream(name=target)
+        streams = response.get("data_streams") or []
+        if len(streams) != 1:
+            return False
+        indices = streams[0].get("indices") or []
+        if not indices:
+            return False
+        write_index = str(indices[-1]["index_name"])
+        mappings = es.indices.get_mapping(index=write_index)
+        properties = (
+            mappings.get(write_index, {})
+            .get("mappings", {})
+            .get("properties", {})
+        )
+    except Exception:
+        return False
+
+    required = set(ENDPOINT_METADATA_FIELDS) | {"measurement_agent"}
+    return required.issubset(properties)
 
 
 def write_edge_observations(
@@ -203,7 +268,9 @@ def write_edge_observations(
     duplicates = 0
     errors = 0
     error_samples = []
+    include_endpoint_metadata = endpoint_metadata_supported(es, target)
     extraction_stats: Dict[str, Any] = {
+        "endpoint_metadata_enabled": include_endpoint_metadata,
         "records_seen": 0,
         "records_accepted": 0,
         "records_skipped": 0,
@@ -214,7 +281,12 @@ def write_edge_observations(
 
     for ok, item in streaming_bulk(
         es,
-        iter_bulk_actions(records, target, stats=extraction_stats),
+        iter_bulk_actions(
+            records,
+            target,
+            stats=extraction_stats,
+            include_endpoint_metadata=include_endpoint_metadata,
+        ),
         chunk_size=chunk_size,
         raise_on_error=False,
         raise_on_exception=False,
