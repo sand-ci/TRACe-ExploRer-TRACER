@@ -3,9 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
+import { layerBorder } from "@sigma/node-border";
 import Sigma, { DEFAULT_STYLES } from "sigma";
 import type { SigmaOptions } from "sigma/types";
-import { extremityArrow, layerDashed, layerPlain } from "sigma/rendering";
+import {
+  extremityArrow,
+  layerDashed,
+  layerFill,
+  layerPlain,
+  sdfCircle,
+  sdfDiamond,
+} from "sigma/rendering";
 
 import type {
   SelectedTopologyEdge,
@@ -38,6 +46,11 @@ interface RendererNodeAttributes {
   label: string;
   observations: number;
   role: NodeRole;
+  shape: "circle" | "diamond";
+  borderColor: string;
+  outerBorderSize: number;
+  innerBorderColor: string;
+  innerBorderSize: number;
   labelClass: "key" | "normal";
 }
 
@@ -55,6 +68,33 @@ interface RendererEdgeAttributes {
 }
 
 const rendererPrimitives = {
+  nodes: {
+    shapes: [sdfCircle(), sdfDiamond({ cornerRadius: 0.08 })],
+    variables: {
+      borderColor: { type: "color", default: TRANSPARENT },
+      outerBorderSize: { type: "number", default: 0 },
+      innerBorderColor: { type: "color", default: TRANSPARENT },
+      innerBorderSize: { type: "number", default: 0 },
+    },
+    layers: [
+      layerBorder({
+        borders: [
+          {
+            size: { attribute: "outerBorderSize" },
+            color: { attribute: "borderColor" },
+            mode: "pixels",
+          },
+          {
+            size: { attribute: "innerBorderSize" },
+            color: { attribute: "innerBorderColor" },
+            mode: "pixels",
+          },
+          { size: 0, color: { attribute: "color" }, fill: true },
+        ],
+      }),
+      layerFill(),
+    ],
+  },
   edges: {
     extremities: [extremityArrow()],
     variables: {
@@ -161,6 +201,35 @@ function roleSize(role: NodeRole, baseSize: number): number {
   return baseSize;
 }
 
+function roleShape(role: NodeRole): "circle" | "diamond" {
+  return role === "destination" ? "diamond" : "circle";
+}
+
+function roleBorder(role: NodeRole) {
+  if (role === "source") {
+    return {
+      borderColor: SOURCE,
+      outerBorderSize: 2.2,
+      innerBorderColor: "#071b42",
+      innerBorderSize: 1.1,
+    };
+  }
+  if (role === "destination") {
+    return {
+      borderColor: DESTINATION,
+      outerBorderSize: 2.4,
+      innerBorderColor: "#071b42",
+      innerBorderSize: 0.8,
+    };
+  }
+  return {
+    borderColor: TRANSPARENT,
+    outerBorderSize: 0,
+    innerBorderColor: TRANSPARENT,
+    innerBorderSize: 0,
+  };
+}
+
 function buildGraph(
   data: TopologyResponse,
 ): Graph<RendererNodeAttributes, RendererEdgeAttributes> {
@@ -201,6 +270,7 @@ function buildGraph(
       isAsn,
     );
     const baseColor = roleColor(role);
+    const roleBorderAttributes = roleBorder(role);
 
     graph.addNode(node.id, {
       x: Math.cos(angle) * radius,
@@ -212,6 +282,8 @@ function buildGraph(
       label: node.id,
       observations: node.observations,
       role,
+      shape: roleShape(role),
+      ...roleBorderAttributes,
       labelClass: keyAsnIds.has(node.id) ? "key" : "normal",
     });
   });
@@ -340,6 +412,7 @@ export default function TopologyGraph({
           {
             color: { attribute: "color" },
             size: { attribute: "size" },
+            shape: { attribute: "shape" },
             label: { attribute: "label" },
             labelVisibility: "hidden",
           },
@@ -808,6 +881,8 @@ export default function TopologyGraph({
       data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
       data-asn-label-count={isAsn ? Object.keys(asnHolders).length : 0}
       data-directed-edges={isAsn ? "true" : "false"}
+      data-source-marker="double-ring-circle"
+      data-destination-marker="diamond-terminal"
     >
       <div className="topology-toolbar">
         <div>
