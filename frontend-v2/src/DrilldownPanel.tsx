@@ -254,10 +254,12 @@ export default function DrilldownPanel({
       return;
     }
 
+    const generation = requestGeneration.current;
     setLoadingComparison(true);
     setError(null);
     try {
       const detail = await fetchTraceDetail(route.representative_trace_id);
+      if (requestGeneration.current !== generation) return;
       setComparisonRoute(route);
       onComparisonDetailChange?.(detail);
     } catch (err) {
@@ -267,7 +269,9 @@ export default function DrilldownPanel({
           : "Comparison route detail request failed",
       );
     } finally {
-      setLoadingComparison(false);
+      if (requestGeneration.current === generation) {
+        setLoadingComparison(false);
+      }
     }
   }
 
