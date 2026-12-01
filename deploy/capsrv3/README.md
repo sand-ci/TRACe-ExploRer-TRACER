@@ -312,3 +312,37 @@ bash deploy/capsrv3/bin/verify-es-identity.sh transform-owner
 Each invocation must report `has_all_requested: true`. The helper only queries
 Elasticsearch authorization; it does not modify roles, users, API keys, indices,
 transforms, or service configuration.
+
+
+### Reversible API/worker credential cutover
+
+After a candidate identity passes `verify-es-identity.sh`, use the guarded helper
+to replace exactly one runtime credential:
+
+```bash
+# Example candidate files are root-owned 0600 files prepared outside the repo.
+bash deploy/capsrv3/bin/cutover-es-runtime-identity.sh \
+  api /root/tracer-api.env.candidate
+
+bash deploy/capsrv3/bin/cutover-es-runtime-identity.sh \
+  worker /root/tracer-worker.env.candidate
+```
+
+The helper:
+
+- verifies the candidate identity before touching the live env;
+- creates a timestamped backup of the current env;
+- for API, restarts FastAPI and validates status/router/ASN topology;
+- for worker, stops the timer, waits for any running one-shot to finish,
+  refuses cutover if the checkpoint has `in_progress`, runs one controlled
+  worker invocation, verifies the checkpoint, then restores the timer;
+- automatically restores the previous env on any failure.
+
+The helper intentionally refuses `health` and `transform-owner`. Those require
+their coordinated procedures and must not be treated as ordinary runtime env
+swaps.
+
+After a successful cutover, retain the timestamped backup until the component has
+remained healthy through at least one normal monitoring/worker interval. Then
+remove obsolete candidate/backup secret files according to local credential
+handling policy.
