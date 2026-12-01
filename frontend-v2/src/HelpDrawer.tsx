@@ -83,6 +83,28 @@ export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
           </section>
 
           <section>
+            <h3>Did the route change?</h3>
+            <p>
+              <strong>Compare periods</strong> compares two time periods of the corridor,
+              using only host pairs measured in both so a new or missing test host is
+              not mistaken for a route change. Pick a preset, edit the periods, or click
+              a timeline column to split the window there.
+            </p>
+            <p>
+              The verdict separates an <strong>AS-path change</strong> (different networks
+              crossed) from a <strong>router-level change</strong> inside the same networks.
+              An item is gained or lost when it carries at least 5% of one period&apos;s
+              traces and under 1% of the other&apos;s; smaller moves of 5 points or more
+              are shown as shifted.
+            </p>
+            <p>
+              The graph then shows every relationship from either period: green was seen
+              only after, magenta only before, blue shifted share, grey unchanged. Gaps
+              stay dashed. Each gained or lost item links to an authoritative raw trace.
+            </p>
+          </section>
+
+          <section>
             <h3>Topology semantics</h3>
             <dl className="help-semantics">
               <div>
