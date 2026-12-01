@@ -1,10 +1,12 @@
+import type { ComparePeriods } from "./api";
 import type { AddressFamily, TopologyView } from "./types";
 
 /**
  * Deep-linkable investigation state.
  *
  * Stable parameter names (also intended for ps-triage / triage_dashboard links):
- *   src_site, dest_site, start, end, family, view, coverage, gaps, src, dest
+ *   src_site, dest_site, start, end, family, view, coverage, gaps, src, dest,
+ *   before_start, before_end, after_start, after_end (corridor comparison)
  */
 export interface InvestigationState {
   start: string;
@@ -17,6 +19,8 @@ export interface InvestigationState {
   destSite: string;
   src: string;
   dest: string;
+  /** Present only when all four comparison bounds are set. */
+  compare?: ComparePeriods | null;
 }
 
 export const DEFAULT_STATE: InvestigationState = {
@@ -68,12 +72,26 @@ export function readInvestigationState(search: string): {
   state.src = state.srcSite ? "" : text(params, "src") ?? "";
   state.dest = state.destSite ? "" : text(params, "dest") ?? "";
 
+  const bounds = ["before_start", "before_end", "after_start", "after_end"].map((name) => text(params, name));
+  state.compare =
+    state.srcSite && state.destSite && bounds.every(Boolean)
+      ? {
+          beforeStart: bounds[0] as string,
+          beforeEnd: bounds[1] as string,
+          afterStart: bounds[2] as string,
+          afterEnd: bounds[3] as string,
+        }
+      : null;
+
   return { state, hasCorridor: Boolean(state.srcSite && state.destSite) };
 }
 
 export function investigationSearch(state: InvestigationState, current: string): string {
   const params = new URLSearchParams(current);
-  const managed = ["src_site", "dest_site", "start", "end", "family", "view", "coverage", "gaps", "src", "dest"];
+  const managed = [
+    "src_site", "dest_site", "start", "end", "family", "view", "coverage", "gaps", "src", "dest",
+    "before_start", "before_end", "after_start", "after_end",
+  ];
   for (const name of managed) params.delete(name);
 
   if (state.srcSite) params.set("src_site", state.srcSite);
@@ -86,6 +104,12 @@ export function investigationSearch(state: InvestigationState, current: string):
   params.set("view", state.view);
   if (state.coverage !== DEFAULT_STATE.coverage) params.set("coverage", String(state.coverage));
   if (state.includeGaps && state.view === "router") params.set("gaps", "1");
+  if (state.compare && state.srcSite && state.destSite) {
+    params.set("before_start", state.compare.beforeStart);
+    params.set("before_end", state.compare.beforeEnd);
+    params.set("after_start", state.compare.afterStart);
+    params.set("after_end", state.compare.afterEnd);
+  }
 
   const result = params.toString();
   return result ? `?${result}` : "";

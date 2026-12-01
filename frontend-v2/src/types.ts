@@ -5,6 +5,8 @@ export type TopologyAdjacency = "observed" | "gap" | "anomalous";
 export interface TopologyNode {
   id: string;
   observations: number;
+  /** Set only on a before/after comparison graph. */
+  change?: CompareStatus;
 }
 
 export interface TopologyEdge {
@@ -12,6 +14,8 @@ export interface TopologyEdge {
   target: string;
   observations: number;
   adjacency?: TopologyAdjacency;
+  /** Set only on a before/after comparison graph. */
+  change?: CompareStatus;
   rtt_to_ms: {
     min: number | null;
     max: number | null;
@@ -500,4 +504,118 @@ export interface CorridorSummaryResponse {
     as_path_keys: string[];
     buckets: CorridorTimelineBucket[];
   } | null;
+}
+
+// ---- Before/after corridor comparison ---------------------------------------
+
+export type CompareStatus = "gained" | "lost" | "shifted" | "shared" | "minor";
+export type CompareVerdictKind =
+  | "as_path_change"
+  | "router_change"
+  | "share_shift"
+  | "stable"
+  | "insufficient_data";
+
+export interface CompareSide {
+  traces: number;
+  share: number;
+  median_source_rtt_ms?: number | null;
+}
+
+export interface CompareEvidence {
+  trace_id: string;
+  timestamp: string | null;
+  period: "before" | "after";
+}
+
+export interface CompareItemBase {
+  id: string;
+  before: CompareSide;
+  after: CompareSide;
+  share_delta: number;
+  status: CompareStatus;
+  evidence?: CompareEvidence[];
+}
+
+export interface CompareRouter extends CompareItemBase {
+  ip: string;
+  asn: number | null;
+}
+
+export interface CompareRelationship extends CompareItemBase {
+  from_ip: string;
+  to_ip: string;
+  adjacency: "observed" | "gap";
+}
+
+export interface CompareAsn extends CompareItemBase {
+  asn: number;
+}
+
+export interface CompareTransition extends CompareItemBase {
+  from_asn: number;
+  to_asn: number;
+}
+
+export interface ComparePairRow {
+  src_ip: string;
+  src_host: string | null;
+  dest_ip: string;
+  dest_host: string | null;
+  address_family: string;
+  traces: number;
+}
+
+export interface ComparePeriod {
+  start: string;
+  end: string;
+  host_pairs_measured: number;
+  traces_measured: number;
+  traces_compared: number;
+  compared_fraction: number | null;
+  excluded_host_pairs: ComparePairRow[];
+  host_pairs_compared?: ComparePairRow[];
+  traces?: number;
+  destination_reached_traces?: number;
+  destination_reached_fraction?: number | null;
+}
+
+export interface CompareCaveat {
+  code: string;
+  message: string;
+  period?: "before" | "after";
+}
+
+export type CompareEmptyReason =
+  | "source_site_unresolved"
+  | "destination_site_unresolved"
+  | "no_common_host_pairs"
+  | "no_traces_in_periods";
+
+export interface CorridorCompareResponse {
+  filters: {
+    src_site: string;
+    dest_site: string;
+    ipv6: boolean | null;
+    before: { start: string; end: string };
+    after: { start: string; end: string };
+  };
+  parameters: { min_share: number; absent_share: number; common_host_pairs: boolean };
+  site_resolution: SiteResolution;
+  periods_overlap: boolean;
+  retention: { before: RetentionStatus; after: RetentionStatus };
+  empty_reason: CompareEmptyReason | null;
+  periods: { before?: ComparePeriod; after?: ComparePeriod };
+  verdict: {
+    kind: CompareVerdictKind;
+    as_level_changes?: number;
+    router_level_changes?: number;
+    shifted_items?: number;
+    caveats: CompareCaveat[];
+  };
+  asns: CompareAsn[];
+  as_transitions: CompareTransition[];
+  routers: CompareRouter[];
+  relationships: CompareRelationship[];
+  gaps: CompareRelationship[];
 }
