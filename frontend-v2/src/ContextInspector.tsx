@@ -15,6 +15,7 @@ interface ContextInspectorProps {
   routeDetail?: TraceDetailResponse | null;
   traceDetail?: TraceDetailResponse | null;
   asnHolders?: Record<string, string>;
+  onSelectRelationship?: (edge: SelectedTopologyEdge) => void;
   onClear: () => void;
 }
 
@@ -41,6 +42,7 @@ export default function ContextInspector({
   routeDetail = null,
   traceDetail = null,
   asnHolders = {},
+  onSelectRelationship,
   onClear,
 }: ContextInspectorProps) {
   const [compactOpen, setCompactOpen] = useState(false);
@@ -57,6 +59,36 @@ export default function ContextInspector({
           (edge.adjacency ?? "observed") === selectedEdge.adjacency,
       ) ?? null
     : null;
+
+  const incidentEdges = focusedNodeId
+    ? data.edges
+        .filter(
+          (edge) =>
+            edge.source === focusedNodeId || edge.target === focusedNodeId,
+        )
+        .sort(
+          (a, b) =>
+            b.observations - a.observations ||
+            a.source.localeCompare(b.source) ||
+            a.target.localeCompare(b.target),
+        )
+    : [];
+
+  const uniqueNeighbors = focusedNodeId
+    ? new Set(
+        incidentEdges.map((edge) =>
+          edge.source === focusedNodeId ? edge.target : edge.source,
+        ),
+      ).size
+    : 0;
+
+  const incomingEdges = focusedNodeId
+    ? incidentEdges.filter((edge) => edge.target === focusedNodeId).length
+    : 0;
+
+  const outgoingEdges = focusedNodeId
+    ? incidentEdges.filter((edge) => edge.source === focusedNodeId).length
+    : 0;
 
   const hasSelection = Boolean(
     focusedNode || selectedEdge || routeDetail || traceDetail,
@@ -246,19 +278,75 @@ export default function ContextInspector({
               <strong className="context-holder">{asnHolders[focusedNode.id]}</strong>
             )}
           </div>
-          <dl className="context-facts">
+
+          <dl className="context-facts overview-facts">
             <div>
               <dt>Observations</dt>
               <dd>{focusedNode.observations.toLocaleString()}</dd>
             </div>
             <div>
-              <dt>Visible context</dt>
-              <dd>One-hop neighborhood</dd>
+              <dt>Neighbors</dt>
+              <dd>{uniqueNeighbors.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>Incoming</dt>
+              <dd>{incomingEdges.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>Outgoing</dt>
+              <dd>{outgoingEdges.toLocaleString()}</dd>
             </div>
           </dl>
+
+          <section className="context-neighborhood" aria-label="Connected relationships">
+            <div className="context-neighborhood-heading">
+              <h3>Top connected relationships</h3>
+              <span>{incidentEdges.length.toLocaleString()} visible</span>
+            </div>
+            <div className="context-neighborhood-list">
+              {incidentEdges.slice(0, 6).map((edge) => {
+                const adjacency = edge.adjacency ?? "observed";
+                const neighbor =
+                  edge.source === focusedNode.id ? edge.target : edge.source;
+                const direction =
+                  edge.source === focusedNode.id ? "outgoing" : "incoming";
+                return (
+                  <button
+                    key={`${edge.source}|${edge.target}|${adjacency}`}
+                    className="context-neighbor-item"
+                    type="button"
+                    onClick={() =>
+                      onSelectRelationship?.({
+                        source: edge.source,
+                        target: edge.target,
+                        observations: edge.observations,
+                        adjacency,
+                        kind: view,
+                      })
+                    }
+                  >
+                    <span className="context-neighbor-identity">
+                      <code>{neighbor}</code>
+                      {view === "asn" && asnHolders[neighbor] && (
+                        <small>{asnHolders[neighbor]}</small>
+                      )}
+                    </span>
+                    <span className="context-neighbor-meta">
+                      <span className={`adjacency-badge ${adjacency}`}>
+                        {adjacency}
+                      </span>
+                      <span>{direction}</span>
+                      <strong>{edge.observations.toLocaleString()}</strong>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <p className="context-help">
-            Select a relationship touching this node to inspect the routes and
-            traceroutes that support it.
+            Choose a connected relationship to open its route and traceroute evidence
+            directly below the topology graph.
           </p>
         </div>
       ) : (
