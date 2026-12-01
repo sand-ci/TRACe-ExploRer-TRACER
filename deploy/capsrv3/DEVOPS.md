@@ -97,3 +97,15 @@ All future production evidence should be collected from `capsrv3`. Historical `u
 - AGLT2 nftables access for public TCP/80 and TCP/443 is managed by Ansible/SVN revision r1831.
 - The CheckMK local health check for TRACER v2 is managed by Ansible/SVN revision r1832 and is discovered on the AGLT2 OMD site.
 - SSH/Ansible management uses the private/internal host path; do not assume the public FQDN accepts SSH.
+
+
+## Elasticsearch least privilege
+
+Production Elasticsearch identities are intentionally split by component. Role
+descriptors and the staged cutover procedure live in
+[`elasticsearch-roles/`](elasticsearch-roles/README.md).
+
+Do not replace a working production credential merely because a role descriptor
+has been merged. Create and verify the new identities first, then cut over the
+worker and API independently. The health credential requires a coordinated
+systemd + AGLT2 CheckMK change because both currently inherit the worker env.
