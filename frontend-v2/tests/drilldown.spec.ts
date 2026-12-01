@@ -575,7 +575,19 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   await page.getByRole("button", { name: /192\.0\.2\.3.*300/ }).click();
   await expect(graph).toHaveAttribute("data-focused-node", "192.0.2.3");
 
-  await page.locator(".relationship-item").first().click();
+  const inspector = page.getByRole("complementary", {
+    name: "Selection inspector",
+  });
+  await expect(inspector.getByText("Neighbors")).toBeVisible();
+  await expect(inspector.getByText("Incoming")).toBeVisible();
+  await expect(inspector.getByText("Outgoing")).toBeVisible();
+  const connected = inspector.getByRole("region", {
+    name: "Connected relationships",
+  });
+  await expect(connected.getByText("192.0.2.2", { exact: true })).toBeVisible();
+  await expect(connected.getByText("192.0.2.4", { exact: true })).toBeVisible();
+
+  await connected.getByRole("button").first().click();
   await expect(graph).toHaveAttribute(
     "data-selected-edge",
     "192.0.2.1->192.0.2.2:observed",
