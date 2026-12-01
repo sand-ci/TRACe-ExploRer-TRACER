@@ -1,0 +1,6 @@
+bases:
+  - ns.yaml
+  # - deployment.yaml
+  # - ingress.yaml
+  # - service.yaml
+  # - tracer-sealed.yaml
