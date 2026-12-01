@@ -2,24 +2,5 @@
   "cluster": [
     "monitor_transform"
   ],
-  "indices": [
-    {
-      "names": [
-        "tracer-edge-observations*"
-      ],
-      "privileges": [
-        "read",
-        "view_index_metadata"
-      ]
-    },
-    {
-      "names": [
-        "tracer-edges-1m*"
-      ],
-      "privileges": [
-        "read",
-        "view_index_metadata"
-      ]
-    }
-  ]
+  "indices": []
 }
