@@ -10,6 +10,7 @@ from elasticsearch import NotFoundError
 from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
 from .config import Settings
 from .elastic import build_client
+from .endpoints import query_endpoint_profiles
 from .frontend_static import mount_frontend_from_env
 from .health_snapshot import load_health_snapshot
 from .routes import query_route_summaries
@@ -68,6 +69,59 @@ def health():
         Path(cfg.health_snapshot_path),
         max_age_seconds=cfg.health_snapshot_max_age_seconds,
     )
+
+
+@app.get("/api/v2/endpoints")
+def endpoints(
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    end: str = Query("now"),
+    direction: str = Query(..., pattern="^(source|destination)$"),
+    ipv6: Optional[bool] = Query(None),
+    q: Optional[str] = Query(None, min_length=1, max_length=200),
+    limit: int = Query(50, ge=1, le=100),
+):
+    try:
+        profiles = query_endpoint_profiles(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            direction=direction,
+            ipv6=ipv6,
+            q=q,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for endpoint discovery",
+        ) from exc
+
+    return {
+        "window": {"start": start, "end": end},
+        "source": {
+            "name": "edge_observations",
+            "retention": "48h",
+            "historical_completeness": "bounded_by_retention",
+        },
+        "filters": {
+            "direction": direction,
+            "ipv6": ipv6,
+            "q": q,
+            "limit": limit,
+        },
+        "semantics": {
+            "canonical_site_id": None,
+            "site_fields_preserved_separately": True,
+            "trace_count": "approximate distinct source_trace_id cardinality",
+        },
+        "summary": {
+            "returned_profiles": len(profiles),
+        },
+        "profiles": profiles,
+    }
 
 
 @app.get("/api/v2/topology")
