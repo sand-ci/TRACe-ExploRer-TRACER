@@ -3,38 +3,38 @@ set -euo pipefail
 
 REPO=/opt/tracer/TRACe-ExploRer-TRACER
 BRANCH=${TRACER_DEPLOY_BRANCH:-master}
+SERVICE_USER=tracer
+
+if [[ ${EUID} -ne 0 ]]; then
+  echo "deploy-master.sh must run as root; it drops privileges to $SERVICE_USER for repository work" >&2
+  exit 2
+fi
+
+as_tracer() {
+  sudo -u "$SERVICE_USER" -H -- "$@"
+}
 
 cd "$REPO"
 
-echo "==> Fetching $BRANCH"
-git fetch origin
-git checkout "$BRANCH"
-git pull --ff-only origin "$BRANCH"
+echo "==> Fetching $BRANCH as $SERVICE_USER"
+as_tracer git fetch origin
+as_tracer git checkout "$BRANCH"
+as_tracer git pull --ff-only origin "$BRANCH"
 
-echo "==> Installing backend"
-backend-v2/.venv/bin/python -m pip install -e 'backend-v2[test]'
+echo "==> Installing backend as $SERVICE_USER"
+as_tracer backend-v2/.venv/bin/python -m pip install -e 'backend-v2[test]'
 
-echo "==> Running backend unit tests"
-(
-  cd backend-v2
-  .venv/bin/python -m unittest discover -s tests -v
-)
+echo "==> Running backend unit tests as $SERVICE_USER"
+as_tracer bash -c 'cd backend-v2 && .venv/bin/python -m unittest discover -s tests -v'
 
-echo "==> Installing topology analyzer"
-topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
+echo "==> Installing topology analyzer as $SERVICE_USER"
+as_tracer topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
 
-echo "==> Running topology-analyzer unit tests"
-(
-  cd topology-analyzer
-  .venv/bin/python -m unittest discover -s tests -v
-)
+echo "==> Running topology-analyzer unit tests as $SERVICE_USER"
+as_tracer bash -c 'cd topology-analyzer && .venv/bin/python -m unittest discover -s tests -v'
 
-echo "==> Building frontend"
-(
-  cd frontend-v2
-  npm install
-  npm run build
-)
+echo "==> Building frontend as $SERVICE_USER"
+as_tracer bash -c 'cd frontend-v2 && npm install && npm run build'
 
 echo "==> Installing managed health-check unit"
 install -m 0644 deploy/capsrv3/systemd/tracer-health-check.service /etc/systemd/system/
@@ -67,4 +67,4 @@ systemctl start tracer-health-check.service || true
 curl -fsS http://127.0.0.1:8000/api/v2/health | python3 -m json.tool
 
 echo "==> Deployment complete at commit"
-git rev-parse HEAD
+as_tracer git rev-parse HEAD
