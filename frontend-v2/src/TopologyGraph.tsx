@@ -378,6 +378,7 @@ export default function TopologyGraph({
     null,
   );
   const previousPositionsRef = useRef<Map<string, NodePosition>>(new Map());
+  const previousDataRef = useRef<TopologyResponse | null>(null);
   const onSelectNodeRef = useRef(onSelectNode);
   const onSelectEdgeRef = useRef(onSelectEdge);
   const onTelemetryRef = useRef(onTelemetry);
@@ -416,7 +417,13 @@ export default function TopologyGraph({
 
     setTelemetry(null);
     const graphBuildStarted = performance.now();
-    const build = buildGraph(data, previousPositionsRef.current);
+    const canReusePositions =
+      previousDataRef.current !== null && previousDataRef.current !== data;
+    const build = buildGraph(
+      data,
+      canReusePositions ? previousPositionsRef.current : new Map(),
+    );
+    previousDataRef.current = data;
     const graph = build.graph;
     const graphBuildMs = performance.now() - graphBuildStarted;
     graphRef.current = graph;
