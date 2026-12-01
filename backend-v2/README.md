@@ -31,12 +31,90 @@ uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000
 
 ```text
 GET /api/v2/status
+GET /api/v2/sites?start=now-1h&q=Michigan
+GET /api/v2/corridors?start=now-1h&src_site=MWT2&dest_site=BNL-ATLAS
 GET /api/v2/endpoints?start=now-1h&direction=source
 GET /api/v2/topology?start=now-24h&end=now&coverage=90
 GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
 GET /api/v2/traces?start=now-1h&end=now&route_id=<canonical-route-id>
 GET /api/v2/traces/<trace-id>
 ```
+
+### Normalized site directory
+
+`/api/v2/sites` groups measured endpoint profiles into operator-facing site
+identities. It uses the same bundled CRIC perfSONAR host -> resource-centre data
+model as `sand-ci/triage_dashboard`.
+
+Identity precedence is explicit:
+
+```text
+CRIC host -> resource centre
+raw rcsite
+raw netsite
+raw site
+host/FQDN
+IP
+```
+
+Every result includes `identity_source`, so a fallback is never presented as if
+it were an authoritative CRIC/resource-centre match.
+
+A site row includes:
+
+```text
+site_id
+site_name
+identity_source / identity_sources_seen
+CRIC institute / description / country when available
+source/destination trace counts
+source/destination endpoint counts
+hosts
+IPs
+netsites
+raw sites / rcsites
+IPv4/IPv6 availability
+first/last seen
+identity conflict count
+```
+
+Search `q` matches normalized IDs/names plus host, IP, netsite, raw site,
+resource-centre, institution, and country values.
+
+### Ordered site corridors
+
+`/api/v2/corridors` discovers measured ordered site pairs:
+
+```text
+source site_id -> destination site_id
+```
+
+Use exact `site_id` values returned by `/api/v2/sites`:
+
+```text
+GET /api/v2/corridors?start=now-1h&src_site=MWT2&dest_site=BNL-ATLAS
+```
+
+Each corridor reports:
+
+```text
+normalized source/destination identity
+approximate distinct trace count
+distinct host-pair count
+sample host pairs
+IPv4/IPv6 availability
+first/last seen
+```
+
+The aggregation scans at most 5,000 endpoint-pair profiles per request and reports
+`scan_truncated` in diagnostics.
+
+During the endpoint-metadata rollout, observations written before metadata was
+enabled contain only IP identities. Those historical records may appear as
+IP-fallback corridors and exact site filters cannot recover their missing site
+metadata. This is temporary under the 48-hour observation retention and is
+reported through identity provenance rather than silently assigning old IP-only
+records to a site.
 
 ### Endpoint/site discovery
 

@@ -9,11 +9,13 @@ from elasticsearch import NotFoundError
 
 from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
 from .config import Settings
+from .corridors import query_corridors
 from .elastic import build_client
 from .endpoints import query_endpoint_profiles
 from .frontend_static import mount_frontend_from_env
 from .health_snapshot import load_health_snapshot
 from .routes import query_route_summaries
+from .sites import query_sites
 from .topology import build_nodes, query_asn_edges, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
 from .traces import query_trace_summaries
@@ -69,6 +71,121 @@ def health():
         Path(cfg.health_snapshot_path),
         max_age_seconds=cfg.health_snapshot_max_age_seconds,
     )
+
+
+@app.get("/api/v2/sites")
+def sites(
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    end: str = Query("now"),
+    ipv6: Optional[bool] = Query(None),
+    q: Optional[str] = Query(None, min_length=1, max_length=200),
+    limit: int = Query(50, ge=1, le=100),
+):
+    try:
+        result = query_sites(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            ipv6=ipv6,
+            q=q,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for site discovery",
+        ) from exc
+
+    return {
+        "window": {"start": start, "end": end},
+        "source": {
+            "name": "edge_observations",
+            "retention": "48h",
+            "historical_completeness": "bounded_by_retention",
+            "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot",
+        },
+        "filters": {
+            "ipv6": ipv6,
+            "q": q,
+            "limit": limit,
+        },
+        "semantics": {
+            "site_id_precedence": [
+                "cric_host",
+                "raw_rcsite",
+                "raw_netsite",
+                "raw_site",
+                "host",
+                "ip",
+            ],
+            "identity_provenance_exposed": True,
+        },
+        "summary": {
+            "returned_sites": len(result["sites"]),
+        },
+        "diagnostics": result["diagnostics"],
+        "cric_source": result["cric_source"],
+        "sites": result["sites"],
+    }
+
+
+@app.get("/api/v2/corridors")
+def corridors(
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp"),
+    end: str = Query("now"),
+    src_site: Optional[str] = Query(None, description="Exact normalized source site_id"),
+    dest_site: Optional[str] = Query(None, description="Exact normalized destination site_id"),
+    ipv6: Optional[bool] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+):
+    try:
+        result = query_corridors(
+            es_client(),
+            index=settings().es_index_edges,
+            start=start,
+            end=end,
+            src_site=src_site,
+            dest_site=dest_site,
+            ipv6=ipv6,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for corridor discovery",
+        ) from exc
+
+    return {
+        "window": {"start": start, "end": end},
+        "source": {
+            "name": "edge_observations",
+            "retention": "48h",
+            "historical_completeness": "bounded_by_retention",
+            "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot",
+        },
+        "filters": {
+            "src_site": src_site,
+            "dest_site": dest_site,
+            "ipv6": ipv6,
+            "limit": limit,
+        },
+        "semantics": {
+            "corridor": "ordered normalized source site_id -> destination site_id",
+            "site_filters": "exact normalized site_id values returned by /api/v2/sites",
+            "trace_count": "sum of approximate distinct source_trace_id cardinality across endpoint-profile buckets",
+            "host_pair_count": "distinct source/destination host-or-IP pairs in scanned endpoint profiles",
+        },
+        "summary": {
+            "returned_corridors": len(result["corridors"]),
+        },
+        "diagnostics": result["diagnostics"],
+        "corridors": result["corridors"],
+    }
 
 
 @app.get("/api/v2/endpoints")

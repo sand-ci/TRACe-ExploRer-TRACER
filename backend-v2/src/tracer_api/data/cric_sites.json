@@ -1,0 +1,820 @@
+{
+"source": {
+"rcsite": "https://wlcg-cric.cern.ch/api/core/rcsite/query/?json",
+"services": "https://wlcg-cric.cern.ch/api/core/service/query/?json"
+},
+"hosts": {
+"alice14.spbu.ru": "RU-SPbSU",
+"argus-l1.net2.mghpcc.org": "NET2",
+"argus-t1.net2.mghpcc.org": "NET2",
+"atrogr007.nipne.ro": "RO-02-NIPNE",
+"atrogr009.nipne.ro": "RO-02-NIPNE",
+"ccperfsonar1.in2p3.fr": "IN2P3-CC",
+"ccperfsonar2.in2p3.fr": "IN2P3-CC",
+"cmsps1.rc.ufl.edu": "UFlorida-HPC",
+"cmsrm-perfsonar1.roma1.infn.it": "INFN-ROMA1-CMS",
+"cta-ps01-bw.scd.rl.ac.uk": "RAL-LCG2",
+"cta-ps01-lt.scd.rl.ac.uk": "RAL-LCG2",
+"dc2-grid-ps-00.brunel.ac.uk": "UKI-LT2-Brunel",
+"dclxdlperfsonar1.gsi.de": "GSI-LCG2",
+"dclxdlperfsonar2.gsi.de": "GSI-LCG2",
+"dice-io-37-00.acrc.bris.ac.uk": "UKI-SOUTHGRID-BRIS-HEP",
+"echolot1.zeuthen.desy.de": "DESY-ZN",
+"echolot2.zeuthen.desy.de": "DESY-ZN",
+"epgperf.ph.bham.ac.uk": "UKI-SOUTHGRID-BHAM-HEP",
+"grid-perf1.physik.rwth-aachen.de": "RWTH-Aachen",
+"grid-perf2.physik.rwth-aachen.de": "RWTH-Aachen",
+"grid-perfsonar.hpc.susx.ac.uk": "UKI-SOUTHGRID-SUSX",
+"grid-perfsonar2.hpc.susx.ac.uk": "UKI-SOUTHGRID-SUSX",
+"gridpp-ps-band.ecdf.ed.ac.uk": "UKI-SCOTGRID-ECDF",
+"gridpp-ps-lat.ecdf.ed.ac.uk": "UKI-SCOTGRID-ECDF",
+"hcc-ps01.unl.edu": "Nebraska",
+"hcc-ps02.unl.edu": "Nebraska",
+"hcc-shor-ps-bw.unl.edu": "Nebraska",
+"hcc-shor-ps-lt.unl.edu": "Nebraska",
+"hep-ps-bw-bp.pp.rl.ac.uk": "UKI-SOUTHGRID-RALPP",
+"hep-ps-lt-bp.pp.rl.ac.uk": "UKI-SOUTHGRID-RALPP",
+"heplnx129.pp.rl.ac.uk": "UKI-SOUTHGRID-RALPP",
+"heplnx130.pp.rl.ac.uk": "UKI-SOUTHGRID-RALPP",
+"hepsonar1.ph.liv.ac.uk": "UKI-NORTHGRID-LIV-HEP",
+"hepsonar2.ph.liv.ac.uk": "UKI-NORTHGRID-LIV-HEP",
+"ibisco-perfsonar01.na.infn.it": "INFN-NAPOLI-ATLAS",
+"ibisco-perfsonar02.na.infn.it": "INFN-NAPOLI-ATLAS",
+"ifaeperfsonar-bandwidth.pic.es": "ifae",
+"ifaeperfsonar-bandwitdth.pic.es": "ifae",
+"ifaeperfsonar-latency.pic.es": "ifae",
+"ingrid-ps01.cism.ucl.ac.be": "BelGrid-UCL",
+"ingrid-ps02.cism.ucl.ac.be": "BelGrid-UCL",
+"iperf-research-1.accre.vanderbilt.edu": "Vanderbilt",
+"iperf-research-2.accre.vanderbilt.edu": "Vanderbilt",
+"iut2-net09.iu.edu": "MWT2",
+"iut2-net10.iu.edu": "MWT2",
+"iut2-net11.iu.edu": "MWT2",
+"iut2-net12.iu.edu": "MWT2",
+"iut2-net13.iu.edu": "MWT2",
+"iut2-net14.iu.edu": "MWT2",
+"iut2-net15.iu.edu": "MWT2",
+"iut2-net16.iu.edu": "MWT2",
+"lapp-ps01.in2p3.fr": "IN2P3-LAPP",
+"lapp-ps02.in2p3.fr": "IN2P3-LAPP",
+"lcg-bw.sfu.computecanada.ca": "CA-SFU-T2",
+"lcg-lat.sfu.computecanada.ca": "CA-SFU-T2",
+"lcg-perf-bdw.atlas.sharcnet.ca": "CA-WATERLOO-T2",
+"lcg-perf-lat.atlas.sharcnet.ca": "CA-WATERLOO-T2",
+"lcgnetmon.phy.bris.ac.uk": "UKI-SOUTHGRID-BRIS-HEP",
+"lcgnetmon02.phy.bris.ac.uk": "UKI-SOUTHGRID-BRIS-HEP",
+"lcgpbw.phy.bris.ac.uk": "UKI-SOUTHGRID-BRIS-HEP",
+"lcgperf.shef.ac.uk": "UKI-NORTHGRID-SHEF-HEP",
+"lcgperfradar.dnp.fmph.uniba.sk": "FMPhI-UNIBA",
+"lcgperfsonar.dnp.fmph.uniba.sk": "FMPhI-UNIBA",
+"lcgplat.phy.bris.ac.uk": "UKI-SOUTHGRID-BRIS-HEP",
+"lcgps01.gridpp.rl.ac.uk": "RAL-LCG2",
+"lcgps02.gridpp.rl.ac.uk": "RAL-LCG2",
+"lhc-bandwidth.twgrid.org": "Taiwan-LCG2",
+"lhc-latency.twgrid.org": "Taiwan-LCG2",
+"lhcmon.bnl.gov": "BNL-ATLAS",
+"lhcperfmon.bnl.gov": "BNL-ATLAS",
+"llrpsonar1.in2p3.fr": "GRIF",
+"llrpsonar2.in2p3.fr": "GRIF",
+"lpnhe-psb.in2p3.fr": "GRIF",
+"lpnhe-psl.in2p3.fr": "GRIF",
+"lt2ps00-bw.grid.hep.ph.ic.ac.uk": "UKI-LT2-IC-HEP",
+"lt2ps00-lat.grid.hep.ph.ic.ac.uk": "UKI-LT2-IC-HEP",
+"marperf01.in2p3.fr": "IN2P3-CPPM",
+"marperf02.in2p3.fr": "IN2P3-CPPM",
+"pc138.physics.uoi.gr": "GR-07-UOI-HEPLAB",
+"perfbw.ciemat.es": "CIEMAT-LCG2",
+"perflat.ciemat.es": "CIEMAT-LCG2",
+"perfmon.dur.scotgrid.ac.uk": "UKI-SCOTGRID-DURHAM",
+"perfson1.ppgrid1.rhul.ac.uk": "UKI-LT2-RHUL",
+"perfson1.zeuthen.desy.de": "DESY-ZN",
+"perfson2.zeuthen.desy.de": "DESY-ZN",
+"perfson3.ppgrid1.rhul.ac.uk": "UKI-LT2-RHUL",
+"perfsonar-01-v2001.ultralight.org": "CIT_CMS_T2",
+"perfsonar-02-v2001.ultralight.org": "CIT_CMS_T2",
+"perfsonar-1.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-1.t2.ucsd.edu": "UCSDT2",
+"perfsonar-2.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-2.t2.ucsd.edu": "UCSDT2",
+"perfsonar-3.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-4.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-5.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-6.grid.vbc.ac.at": "Hephy-Vienna",
+"perfsonar-alice.sut.ac.th": "T2-TH-SUT",
+"perfsonar-b.ct.infn.it": "INFN-CATANIA",
+"perfsonar-bandwidth.esc.qmul.ac.uk": "UKI-LT2-QMUL",
+"perfsonar-bandwidth.grid.pub.ro": "RO-03-UPB",
+"perfsonar-bandwidth.grid.surfsara.nl": "SARA-MATRIX",
+"perfsonar-bandwidth.zeuthen.desy.de": "DESY-ZN",
+"perfsonar-bw.hepgrid.uerj.br": "UERJ",
+"perfsonar-bw.sprace.org.br": "SPRACE",
+"perfsonar-bwctl.accre.vanderbilt.edu": "Vanderbilt",
+"perfsonar-cms-2.sc.chula.ac.th": "T3-TH-CHULA",
+"perfsonar-cms1.itns.purdue.edu": "Purdue",
+"perfsonar-cms2.itns.purdue.edu": "Purdue",
+"perfsonar-de-kit.gridka.de": "FZK-LCG2",
+"perfsonar-grid.uaic.ro": "RO-16-UAIC",
+"perfsonar-l.ct.infn.it": "INFN-CATANIA",
+"perfsonar-latency.esc.qmul.ac.uk": "UKI-LT2-QMUL",
+"perfsonar-latency.grid.pub.ro": "RO-03-UPB",
+"perfsonar-latency.grid.surfsara.nl": "SARA-MATRIX",
+"perfsonar-latency.zeuthen.desy.de": "DESY-ZN",
+"perfsonar-lt.hepgrid.uerj.br": "UERJ",
+"perfsonar-lt.sprace.org.br": "SPRACE",
+"perfsonar-ow.cnaf.infn.it": "INFN-T1",
+"perfsonar-owamp.accre.vanderbilt.edu": "Vanderbilt",
+"perfsonar-ps-03.desy.de": "DESY-HH",
+"perfsonar-ps-04.desy.de": "DESY-HH",
+"perfsonar-ps.cnaf.infn.it": "INFN-T1",
+"perfsonar-ps.ndgf.org": "NDGF-T1",
+"perfsonar-ps2.ndgf.org": "NDGF-T1",
+"perfsonar-test1.kek.jp": "JP-KEK-CRC-02",
+"perfsonar-test2.kek.jp": "JP-KEK-CRC-02",
+"perfsonar-test3.kek.jp": "JP-KEK-CRC-02",
+"perfsonar.cscs.ch": "CSCS-LCG2",
+"perfsonar.dur.scotgrid.ac.uk": "UKI-SCOTGRID-DURHAM",
+"perfsonar.grid.pub.ro": "RO-03-UPB",
+"perfsonar.ihep.ac.cn": "BEIJING-LCG2",
+"perfsonar.nersc.gov": "NERSC-PDSF",
+"perfsonar.roma1.infn.it": "INFN-ROMA1",
+"perfsonar.tier2-kol.res.in": "IN-DAE-VECC-02",
+"perfsonar.ultralight.org": "CIT_CMS_T2",
+"perfsonar.unl.edu": "Nebraska",
+"perfsonar01-iep-grid.saske.sk": "IEPSAS-Kosice",
+"perfsonar01.cmsaf.mit.edu": "MIT_CMS",
+"perfsonar01.datagrid.cea.fr": "GRIF",
+"perfsonar01.ft.uam.es": "UAM-LCG2",
+"perfsonar01.grid.cyfronet.pl": "CYFRONET-LCG2",
+"perfsonar01.hep.wisc.edu": "GLOW",
+"perfsonar01.hephy.oeaw.ac.at": "Hephy-Vienna",
+"perfsonar02-iep-grid.saske.sk": "IEPSAS-Kosice",
+"perfsonar02.cmsaf.mit.edu": "MIT_CMS",
+"perfsonar02.datagrid.cea.fr": "GRIF",
+"perfsonar02.ft.uam.es": "UAM-LCG2",
+"perfsonar02.hep.wisc.edu": "GLOW",
+"perfsonar02.hephy.oeaw.ac.at": "Hephy-Vienna",
+"perfsonar1.cc.kek.jp": "JP-KEK-CRC-02",
+"perfsonar1.hep.kbfi.ee": "T2_Estonia",
+"perfsonar1.icepp.jp": "TOKYO-LCG2",
+"perfsonar1.ihepa.ufl.edu": "UFlorida-HPC",
+"perfsonar1.mi.infn.it": "INFN-MILANO-ATLASC",
+"perfsonar1.nipne.ro": "RO-07-NIPNE",
+"perfsonar1.pi.infn.it": "INFN-PISA",
+"perfsonar1.rc.ufl.edu": "UFlorida-HPC",
+"perfsonar1.recas.ba.infn.it": "INFN-BARI",
+"perfsonar1.roma1.infn.it": "INFN-ROMA1",
+"perfsonar2-de-kit.gridka.de": "FZK-LCG2",
+"perfsonar2-grid.uaic.ro": "RO-16-UAIC",
+"perfsonar2.cc.kek.jp": "JP-KEK-CRC-02",
+"perfsonar2.hep.kbfi.ee": "T2_Estonia",
+"perfsonar2.icepp.jp": "TOKYO-LCG2",
+"perfsonar2.ihep.ac.cn": "BEIJING-LCG2",
+"perfsonar2.mi.infn.it": "INFN-MILANO-ATLASC",
+"perfsonar2.nipne.ro": "RO-07-NIPNE",
+"perfsonar2.pi.infn.it": "INFN-PISA",
+"perfsonar2.rc.ufl.edu": "UFlorida-HPC",
+"perfsonar2.recas.ba.infn.it": "INFN-BARI",
+"perfsonar2.roma1.infn.it": "INFN-ROMA1",
+"perfsonar2.ultralight.org": "CIT_CMS_T2",
+"perfsonar3.cc.kek.jp": "JP-KEK-CRC-02",
+"perfsonar3.rc.ufl.edu": "UFlorida-HPC",
+"picperfsonar-bandwidth.pic.es": "pic",
+"picperfsonar-latency.pic.es": "pic",
+"ps-01.lnl.infn.it": "INFN-LNL-2",
+"ps-02.lnl.infn.it": "INFN-LNL-2",
+"ps-bandwidth.hepnetcanada.ca": "CA-VICTORIA-WESTGRID-T2",
+"ps-bandwidth.lhcmon.triumf.ca": "TRIUMF-LCG2",
+"ps-bw.tier2.hep.manchester.ac.uk": "UKI-NORTHGRID-MAN-HEP",
+"ps-development.bnl.gov": "BNL-ATLAS",
+"ps-gsdc01.sdfarm.kr": "KR-KISTI-GSDC-01",
+"ps-gsdc02.sdfarm.kr": "KR-KISTI-GSDC-01",
+"ps-latency.hepnetcanada.ca": "CA-VICTORIA-WESTGRID-T2",
+"ps-latency.lhcmon.triumf.ca": "TRIUMF-LCG2",
+"ps.ncp.edu.pk": "NCP-LCG2",
+"ps.tier2.hep.manchester.ac.uk": "UKI-NORTHGRID-MAN-HEP",
+"ps.truba.gov.tr": "TR-03-METU",
+"ps001.gla.scotgrid.ac.uk": "UKI-SCOTGRID-GLASGOW",
+"ps002.gla.scotgrid.ac.uk": "UKI-SCOTGRID-GLASGOW",
+"ps01-l.farm.particle.cz": "praguelcg2",
+"ps01.bfg.uni-freiburg.de": "UNI-FREIBURG",
+"ps01.cat.cbpf.br": "CBPF",
+"ps01.iihe.ac.be": "BEgrid-ULB-VUB",
+"ps02-b.farm.particle.cz": "praguelcg2",
+"ps02.bfg.uni-freiburg.de": "UNI-FREIBURG",
+"ps02.cat.cbpf.br": "CBPF",
+"ps02.iihe.ac.be": "BEgrid-ULB-VUB",
+"ps1.indiacms.res.in": "INDIACMS-TIFR",
+"ps1.kipt.kharkov.ua": "Kharkov-KIPT-LCG2",
+"ps2.indiacms.res.in": "INDIACMS-TIFR",
+"ps2.kipt.kharkov.ua": "Kharkov-KIPT-LCG2",
+"ps2.truba.gov.tr": "TR-03-METU",
+"psaanl.yerphi-cluster.grid.am": "AM-04-YERPHI",
+"psb-ifae.pic.es": "ifae",
+"psb.hpc.utfsm.cl": "EELA-UTFSM",
+"psb01-gva-100g.cern.ch": "CERN-PROD",
+"psb01-gva.cern.ch": "CERN-PROD",
+"psb01.pic.es": "pic",
+"psb02-gva.cern.ch": "CERN-PROD",
+"psbud01.kfki.hu": "BUDAPEST",
+"psbud02.kfki.hu": "BUDAPEST",
+"psfrascati01.lnf.infn.it": "INFN-FRASCATI",
+"psfrascati02.lnf.infn.it": "INFN-FRASCATI",
+"pship01.csc.fi": "FI_HIP_T2",
+"pship02.csc.fi": "FI_HIP_T2",
+"psifca01.ifca.es": "IFCA-LCG2",
+"psifca02.ifca.es": "IFCA-LCG2",
+"psific01.ific.uv.es": "IFIC-LCG2",
+"psific02.ific.uv.es": "IFIC-LCG2",
+"psl-ifae.pic.es": "ifae",
+"psl.hpc.utfsm.cl": "EELA-UTFSM",
+"psl01-gva.cern.ch": "CERN-PROD",
+"psl01.pic.es": "pic",
+"psl02-gva.cern.ch": "CERN-PROD",
+"psmsu01.aglt2.org": "AGLT2",
+"psmsu02.aglt2.org": "AGLT2",
+"psnr-farm04.slac.stanford.edu": "WT2",
+"psnr-farm10.slac.stanford.edu": "WT2",
+"psonar-bwctl.brazos.tamu.edu": "TAMU_BRAZOS",
+"psonar-owamp.brazos.tamu.edu": "TAMU_BRAZOS",
+"psonar.cis.gov.pl": "NCBJ-CIS",
+"psonar1.lal.in2p3.fr": "GRIF",
+"psonar2.lal.in2p3.fr": "GRIF",
+"psonar3.fnal.gov": "USCMS-FNAL-WC1",
+"psonar4.fnal.gov": "USCMS-FNAL-WC1",
+"psonartest1.fnal.gov": "USCMS-FNAL-WC1",
+"psonartest2.fnal.gov": "USCMS-FNAL-WC1",
+"psum01.aglt2.org": "AGLT2",
+"psum02.aglt2.org": "AGLT2",
+"psuta01.atlas-swt2.org": "SWT2_CPB",
+"psuta02.atlas-swt2.org": "SWT2_CPB",
+"pygrid-sonar1.lancs.ac.uk": "UKI-NORTHGRID-LANCS-HEP",
+"pygrid-sonar2.lancs.ac.uk": "UKI-NORTHGRID-LANCS-HEP",
+"sampaps01.if.usp.br": "SAMPA",
+"sampaps02.if.usp.br": "SAMPA",
+"sbgperfps1.in2p3.fr": "IN2P3-IRES",
+"sbgperfps2.in2p3.fr": "IN2P3-IRES",
+"sonar1.itim-cj.ro": "RO-14-ITIM",
+"sonar2.itim-cj.ro": "RO-14-ITIM",
+"switch.tier2-kol.res.in": "IN-DAE-VECC-02",
+"t1-pfsn1.jinr-t1.ru": "JINR-T1",
+"t1-pfsn2.jinr-t1.ru": "JINR-T1",
+"t1-ps01-bw.gridpp.rl.ac.uk": "RAL-LCG2",
+"t1-ps01-lt.gridpp.rl.ac.uk": "RAL-LCG2",
+"t2-pfsn1.jinr.ru": "JINR-LCG2",
+"t2-pfsn2.jinr.ru": "JINR-LCG2",
+"t2ps-bandwidth2.physics.ox.ac.uk": "UKI-SOUTHGRID-OX-HEP",
+"t2ps-latency2.physics.ox.ac.uk": "UKI-SOUTHGRID-OX-HEP",
+"tau.ijs.si": "SiGNET",
+"tech-ps.hep.technion.ac.il": "TECHNION-HEP",
+"test01.swt2.uta.edu": "SWT2_CPB",
+"uct2-net1.mwt2.org": "MWT2",
+"uct2-net2.mwt2.org": "MWT2"
+},
+"sites": {
+"AGLT2": {
+"institute": "Michigan",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"AM-04-YERPHI": {
+"institute": "",
+"description": "YERPHI site",
+"country": "Armenia"
+},
+"BEIJING-LCG2": {
+"institute": "IHEP (Institute of High Energy Physics)",
+"description": "IHEP WLCG Grid",
+"country": "China"
+},
+"BEgrid-ULB-VUB": {
+"institute": "IIHE - Interuniversity Institute for High Energies (ULB-VUB)",
+"description": "Brussels CMS Tier2",
+"country": "Belgium"
+},
+"BNL-ATLAS": {
+"institute": "Brookhaven National Laboratory",
+"description": "This site is the ATLAS Tier 1 Facility at Brookhaven National Laboratory.",
+"country": "United States"
+},
+"BUDAPEST": {
+"institute": "Wigner RCP",
+"description": "Wigner RCP T2",
+"country": "Hungary"
+},
+"BelGrid-UCL": {
+"institute": "UCL, Louvaine-la-Neuve",
+"description": "UCLouvain Tier-2",
+"country": "Belgium"
+},
+"CA-SFU-T2": {
+"institute": "Simon Fraser University",
+"description": "Compute Canada Simon Frasier University General Purpose Cluster",
+"country": "Canada"
+},
+"CA-VICTORIA-WESTGRID-T2": {
+"institute": "University of Victoria",
+"description": "University of Victoria",
+"country": "Canada"
+},
+"CA-WATERLOO-T2": {
+"institute": "",
+"description": "ATLAS T2 site at University of Waterloo",
+"country": "Canada"
+},
+"CBPF": {
+"institute": "CBPF",
+"description": "COHEP - CBPF",
+"country": "Brazil"
+},
+"CERN-PROD": {
+"institute": "CERN",
+"description": "CERN",
+"country": "Switzerland"
+},
+"CIEMAT-LCG2": {
+"institute": "CIEMAT, Madrid",
+"description": "CIEMAT HEP Group Grid Site",
+"country": "Spain"
+},
+"CIT_CMS_T2": {
+"institute": "Caltech",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"CSCS-LCG2": {
+"institute": "CSCS / ETH Zurich",
+"description": "Tier2 within WLCG, serving the swiss HEP community (CHIPP)",
+"country": "Switzerland"
+},
+"CYFRONET-LCG2": {
+"institute": "ACK CYFRONET AGH",
+"description": "Cyfronet grid site",
+"country": "Poland"
+},
+"DESY-HH": {
+"institute": "DESY",
+"description": "DESY",
+"country": "Germany"
+},
+"DESY-ZN": {
+"institute": "DESY",
+"description": "DESY, Zeuthen Grid Site",
+"country": "Germany"
+},
+"EELA-UTFSM": {
+"institute": "Universidad Tecnica Federico Santa Maria",
+"description": "Tier-2 ATLAS Collaboration, UTFSM, Chile",
+"country": "Chile"
+},
+"FI_HIP_T2": {
+"institute": "Helsinki Institute of Physics, Espoo",
+"description": "T2_FI_HIP",
+"country": "Finland"
+},
+"FMPhI-UNIBA": {
+"institute": "Comenius University",
+"description": "FMPhI-UNIBA grid site",
+"country": "Slovakia"
+},
+"FZK-LCG2": {
+"institute": "KIT (Karlsruhe Institute of Technology)",
+"description": "Tier 1",
+"country": "Germany"
+},
+"GLOW": {
+"institute": "University of Wisconsin-Madison",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"GR-07-UOI-HEPLAB": {
+"institute": "University of Ioannina",
+"description": "This is the UOI HEP laboratory GRID site (aka T2_GR_Ioannina for the CMS VO)",
+"country": "Greece"
+},
+"GRIF": {
+"institute": "GRIF",
+"description": "Grille de Recherche Ile de France",
+"country": "France"
+},
+"GSI-LCG2": {
+"institute": "GSI, Darmstadt",
+"description": "GSI ALICE Tier2 Centre, ESCAPE storage site and EGI FedCloud compute cloud",
+"country": "Germany"
+},
+"Hephy-Vienna": {
+"institute": "HEPHY Vienna",
+"description": "Austrian Tier-2 for LHC - Institute for High Energy Physics",
+"country": "Austria"
+},
+"IEPSAS-Kosice": {
+"institute": "Institute of Experimental Physics, SAS, Kosice",
+"description": "IEPSAS-Kosice",
+"country": "Slovakia"
+},
+"IFCA-LCG2": {
+"institute": "IFCA, Santander",
+"description": "IFCA at the Spanish National Research Council",
+"country": "Spain"
+},
+"IFIC-LCG2": {
+"institute": "IFIC, Valencia",
+"description": "IFIC (Instituto de Fisica Corpuscular)",
+"country": "Spain"
+},
+"IN-DAE-VECC-02": {
+"institute": "VECC, Kolkata",
+"description": "A Tier-II Site of ALICE",
+"country": "India"
+},
+"IN2P3-CC": {
+"institute": "IN2P3",
+"description": "CC IN2P3",
+"country": "France"
+},
+"IN2P3-CPPM": {
+"institute": "CPPM, Marseille",
+"description": "Centre de Physique des Particules de Marseille",
+"country": "France"
+},
+"IN2P3-IRES": {
+"institute": "IPHC, Strasbourg",
+"description": "Grid and Cloud Computing site at IPHC (IN2P3-IRES)",
+"country": "France"
+},
+"IN2P3-LAPP": {
+"institute": "LAPP, Annecy",
+"description": "LAPP Tier2",
+"country": "France"
+},
+"INDIACMS-TIFR": {
+"institute": "Tata Institute of Fundamental Research",
+"description": "T2_IN_TIFR",
+"country": "India"
+},
+"INFN-BARI": {
+"institute": "INFN Bari",
+"description": "INFN BARI Site",
+"country": "Italy"
+},
+"INFN-CATANIA": {
+"institute": "INFN Catania",
+"description": "INFN Catania site",
+"country": "Italy"
+},
+"INFN-FRASCATI": {
+"institute": "INFN Frascati",
+"description": "Tier-2",
+"country": "Italy"
+},
+"INFN-LNL-2": {
+"institute": "INFN Legnaro",
+"description": "Legnaro-Padova Tier-2 site for CMS and ALICE",
+"country": "Italy"
+},
+"INFN-MILANO-ATLASC": {
+"institute": "INFN Milano",
+"description": "ATLAS Tier2 site with HTCondor batch system and StoRM storage manager",
+"country": "Italy"
+},
+"INFN-NAPOLI-ATLAS": {
+"institute": "INFN Napoli",
+"description": "Atlas Tier2 site",
+"country": "Italy"
+},
+"INFN-PISA": {
+"institute": "INFN Pisa",
+"description": "Pisa Computing Center",
+"country": "Italy"
+},
+"INFN-ROMA1": {
+"institute": "INFN Roma",
+"description": "Roma 1 atlas Tier 2",
+"country": "Italy"
+},
+"INFN-ROMA1-CMS": {
+"institute": "INFN Roma",
+"description": "Rome CMS Tier2",
+"country": "Italy"
+},
+"INFN-T1": {
+"institute": "INFN CNAF, Bologna",
+"description": "INFN-T1 Site",
+"country": "Italy"
+},
+"JINR-LCG2": {
+"institute": "JINR",
+"description": "Tier2 JINR Russia",
+"country": "Russian Federation"
+},
+"JINR-T1": {
+"institute": "JINR Dubna",
+"description": "Tier1 in Russia for CMS",
+"country": "Russian Federation"
+},
+"JP-KEK-CRC-02": {
+"institute": "KEK",
+"description": "Japanese accelerator science research laboratory mainly for particle physics experiments",
+"country": "Japan"
+},
+"KR-KISTI-GSDC-01": {
+"institute": "KISTI-GSDC",
+"description": "GSDC ALICE Tier1",
+"country": "Korea, Republic of"
+},
+"Kharkov-KIPT-LCG2": {
+"institute": "KhIPT (Kharkov)",
+"description": "CMS Tier-2 Site at Kharkov-KIPT",
+"country": "Ukraine"
+},
+"MIT_CMS": {
+"institute": "MIT (Massachusetts Institute of Technology)",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"MWT2": {
+"institute": "University of Chicago",
+"description": "Placeholder for MWT2",
+"country": "United States"
+},
+"NCBJ-CIS": {
+"institute": "",
+"description": "Swierk Computing Centre: infrastructure and services for power engineering. Project co-financed by the European Regional Development Fund under the Operational Programme Innovative Economy.",
+"country": "Poland"
+},
+"NCP-LCG2": {
+"institute": "National Centre For Physics, Islamabad",
+"description": "CMS Tier 2",
+"country": "Pakistan"
+},
+"NDGF-T1": {
+"institute": "",
+"description": "The Distributed Nordic Tier-1",
+"country": "Sweden"
+},
+"NERSC-PDSF": {
+"institute": "",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"NET2": {
+"institute": "",
+"description": "Placeholder for NET2",
+"country": "United States"
+},
+"Nebraska": {
+"institute": "University of Nebraska",
+"description": "Nebraska CMS T2 Resource.",
+"country": "United States"
+},
+"Purdue": {
+"institute": "Purdue University",
+"description": "CMS tier 2 facility at Purdue University, West Lafayette, IN.",
+"country": "United States"
+},
+"RAL-LCG2": {
+"institute": "Rutherford Appleton Laboratory",
+"description": "Rutherford Appleton Laboratory - Tier1",
+"country": "United Kingdom"
+},
+"RO-02-NIPNE": {
+"institute": "IFIN HH",
+"description": "",
+"country": "Romania"
+},
+"RO-03-UPB": {
+"institute": "",
+"description": "Politehnica University of Bucharest Tier-2 Site",
+"country": "Romania"
+},
+"RO-07-NIPNE": {
+"institute": "IFIN HH",
+"description": "update",
+"country": "Romania"
+},
+"RO-14-ITIM": {
+"institute": "ITIM",
+"description": "NIRDIMT - Cluj Napoca Grid Site",
+"country": "Romania"
+},
+"RO-16-UAIC": {
+"institute": "UAIC",
+"description": "site for WLCG",
+"country": "Romania"
+},
+"RU-SPbSU": {
+"institute": "Saint Petersburg State University",
+"description": "SPbSU Grid site",
+"country": "Russian Federation"
+},
+"RWTH-Aachen": {
+"institute": "RWTH Aachen University",
+"description": "RWTH Aachen University, Germany",
+"country": "Germany"
+},
+"SAMPA": {
+"institute": "SAMPA",
+"description": "GRupo de Ions PEsados Relativisticos - GRIPER",
+"country": "Brazil"
+},
+"SARA-MATRIX": {
+"institute": "SARA",
+"description": "SARA-MATRIX (GinA)",
+"country": "Netherlands"
+},
+"SPRACE": {
+"institute": "SPRACE, Sao Paulo",
+"description": "SPRACE Resources",
+"country": "Brazil"
+},
+"SWT2_CPB": {
+"institute": "University of Texas, Arlington",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"SiGNET": {
+"institute": "Jozef Stefan Institute",
+"description": "SiGNET Site",
+"country": "Slovenia"
+},
+"T2-TH-SUT": {
+"institute": "Suranaree University of Technology",
+"description": "",
+"country": "Thailand"
+},
+"T2_Estonia": {
+"institute": "NICPB (National Institute of Chemical Physics & Biophysics)",
+"description": "Estonia T2",
+"country": "Estonia"
+},
+"T3-TH-CHULA": {
+"institute": "",
+"description": "todo",
+"country": "Thailand"
+},
+"TAMU_BRAZOS": {
+"institute": "",
+"description": "The 300+ node Brazos cluster, a shared stakeholder resource for Texas A&M and OSG researchers.",
+"country": "United States"
+},
+"TECHNION-HEP": {
+"institute": " Technion Israel Institute of Technology, Haifa",
+"description": "High Energy Physics, Technion",
+"country": "Israel"
+},
+"TOKYO-LCG2": {
+"institute": "ICEPP, University of Tokyo",
+"description": "TOKYO-LCG2",
+"country": "Japan"
+},
+"TR-03-METU": {
+"institute": "Middle East Technical University",
+"description": "Tier-2 Center for CMS",
+"country": "Turkey"
+},
+"TRIUMF-LCG2": {
+"institute": "TRIUMF",
+"description": "ATLAS Canada Tier-1 centre",
+"country": "Canada"
+},
+"Taiwan-LCG2": {
+"institute": "ASGC",
+"description": "ASGC Tier-1 Center",
+"country": "Taiwan"
+},
+"UAM-LCG2": {
+"institute": "UAM, Madrid",
+"description": "T2 site at UAM",
+"country": "Spain"
+},
+"UCSDT2": {
+"institute": "University of California, San Diego",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"UERJ": {
+"institute": "UERJ",
+"description": "UERJ Resource Group.",
+"country": "Brazil"
+},
+"UFlorida-HPC": {
+"institute": "University of Florida",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"UKI-LT2-Brunel": {
+"institute": "Brunel University",
+"description": "Brunel University, CEDPS",
+"country": "United Kingdom"
+},
+"UKI-LT2-IC-HEP": {
+"institute": "Imperial College London",
+"description": "Blackett Lab, Physics Department, Imperial College London",
+"country": "United Kingdom"
+},
+"UKI-LT2-QMUL": {
+"institute": "Queen Mary, University of London",
+"description": "QMUL, GridPP/LT2, London UK",
+"country": "United Kingdom"
+},
+"UKI-LT2-RHUL": {
+"institute": "Royal Holloway, University of London",
+"description": "Royal Holloway College, GridPP/LT2, London UK",
+"country": "United Kingdom"
+},
+"UKI-NORTHGRID-LANCS-HEP": {
+"institute": "Lancaster University",
+"description": "Lancaster University GridPP Site",
+"country": "United Kingdom"
+},
+"UKI-NORTHGRID-LIV-HEP": {
+"institute": "University of Liverpool",
+"description": "Liverpool University Tier2 GridPP Site",
+"country": "United Kingdom"
+},
+"UKI-NORTHGRID-MAN-HEP": {
+"institute": "University of Manchester",
+"description": "Manchester HEP Tier-2 service",
+"country": "United Kingdom"
+},
+"UKI-NORTHGRID-SHEF-HEP": {
+"institute": "University of Sheffield",
+"description": "UKI-NORTHGRID-SHEF-HEP",
+"country": "United Kingdom"
+},
+"UKI-SCOTGRID-DURHAM": {
+"institute": "University of Durham",
+"description": "Institute for Particle Physics Phenomenology",
+"country": "United Kingdom"
+},
+"UKI-SCOTGRID-ECDF": {
+"institute": "Edinburgh",
+"description": "gLite-enabled interface to central Edinburgh University cluster.",
+"country": "United Kingdom"
+},
+"UKI-SCOTGRID-GLASGOW": {
+"institute": "University of Glasgow",
+"description": "todo",
+"country": "United Kingdom"
+},
+"UKI-SOUTHGRID-BHAM-HEP": {
+"institute": "University of Birmingham",
+"description": "University of Birmingham, Physics Dept",
+"country": "United Kingdom"
+},
+"UKI-SOUTHGRID-BRIS-HEP": {
+"institute": "University of Bristol",
+"description": "University of Bristol Physics GridPP",
+"country": "United Kingdom"
+},
+"UKI-SOUTHGRID-OX-HEP": {
+"institute": "University of Oxford",
+"description": "Tier 2 at Oxford Particle Physics Department",
+"country": "United Kingdom"
+},
+"UKI-SOUTHGRID-RALPP": {
+"institute": "Rutherford Appleton Laboratory",
+"description": "Tier 2 at STFC RAL Particle Physics Department",
+"country": "United Kingdom"
+},
+"UKI-SOUTHGRID-SUSX": {
+"institute": "University of Sussex",
+"description": "University of Sussex",
+"country": "United Kingdom"
+},
+"UNI-FREIBURG": {
+"institute": "University of Freiburg",
+"description": "atlas tier2",
+"country": "Germany"
+},
+"USCMS-FNAL-WC1": {
+"institute": "Fermilab",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"Vanderbilt": {
+"institute": "",
+"description": "(No resource group description)",
+"country": "United States"
+},
+"WT2": {
+"institute": "",
+"description": "SLAC National Accelerator Laboraotry",
+"country": "United States"
+},
+"ifae": {
+"institute": "IFAE, Barcelona",
+"description": "IFAE Atlas Federated Tier-2 resources in Barcelona",
+"country": "Spain"
+},
+"pic": {
+"institute": "PIC",
+"description": "Tier-1 Spanish site",
+"country": "Spain"
+},
+"praguelcg2": {
+"institute": "Institute of Physics ASCR (FZU)",
+"description": "Institute of Physics of the Czech Academy of Sciences",
+"country": "Czechia"
+}
+}
+}
