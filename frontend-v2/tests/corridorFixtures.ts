@@ -1,0 +1,321 @@
+/* Shared mocked-API fixtures for corridor Playwright specs. */
+import type { Page } from "@playwright/test";
+
+// Producer spelling (uncompressed) vs canonical node IDs (compressed).
+export const SRC_V6 = "2001:48a8:68f7:1:0:0:0:3";
+export const SRC_V6_CANON = "2001:48a8:68f7:1::3";
+export const DEST_V6 = "2620:0:210:1:0:0:0:17";
+export const DEST_V6_CANON = "2620:0:210:1::17";
+
+export const WINDOW = { start: "now-24h", end: "now" };
+export const MAJOR = "route-major";
+export const MINOR = "route-minor";
+export const GAP = "route-gap";
+
+export function site(site_id: string, site_name: string, identity_source: string, hosts: string[], traces: number) {
+  return {
+    site_id,
+    site_name,
+    identity_source,
+    identity_sources_seen: [identity_source],
+    cric: null,
+    source_trace_count: traces,
+    destination_trace_count: traces,
+    trace_count: traces * 2,
+    source_endpoints: hosts.length,
+    destination_endpoints: hosts.length,
+    hosts,
+    ips: [],
+    netsites: [],
+    raw_sites: [],
+    raw_rcsites: [],
+    countries: identity_source === "cric_host" ? ["United States"] : [],
+    institutes: [],
+    address_families: ["ipv6"],
+    identity_conflicts: 0,
+    first_seen: null,
+    last_seen: null,
+  };
+}
+
+export const DIRECTORY = {
+  window: { start: "now-2h", end: "now" },
+  diagnostics: { scan_truncated: false, matched_sites: 4, limit_truncated: false },
+  cache: { hit: true, age_seconds: 3, ttl_seconds: 120 },
+  sites: [
+    site("AGLT2", "Michigan, United States", "cric_host", ["psum01.aglt2.org", "psmsu01.aglt2.org"], 4800),
+    site("BNL-ATLAS", "Brookhaven National Laboratory, United States", "cric_host", ["lhcmon.bnl.gov"], 0),
+    site("CERN-PROD", "CERN, Switzerland", "cric_host", ["psb02-gva.cern.ch"], 6700),
+    site("psonar9.fnal.gov", "psonar9.fnal.gov", "host", ["psonar9.fnal.gov"], 1980),
+  ],
+};
+
+export function side(siteId: string, name: string, direction: "source" | "destination", ip: string, canonical: string, host: string, identity = "cric_host") {
+  return {
+    site_id: siteId,
+    direction,
+    resolved: true,
+    site_name: name,
+    identity_source: identity,
+    identity_sources_seen: [identity],
+    cric: null,
+    hosts: [host],
+    ips: [ip],
+    ips_canonical: [canonical],
+    address_families: ["ipv6"],
+    endpoints: [
+      {
+        ip,
+        ip_canonical: canonical,
+        host,
+        address_family: "ipv6",
+        site_id: siteId,
+        identity_source: identity,
+        cric_rcsite: identity === "cric_host" ? siteId : null,
+        override: null,
+        raw: { site: null, netsite: null, rcsite: identity === "cric_host" ? siteId : null },
+        trace_count: 11,
+        first_seen: null,
+        last_seen: null,
+        historical_null_metadata: true,
+        metadata_variants: 1,
+      },
+    ],
+    diagnostics: { scan_truncated: false },
+  };
+}
+
+export const RESOLUTION = {
+  source: side("AGLT2", "Michigan, United States", "source", SRC_V6, SRC_V6_CANON, "psmsu01.aglt2.org"),
+  destination: side("BNL-ATLAS", "Brookhaven National Laboratory, United States", "destination", DEST_V6, DEST_V6_CANON, "lhcmon.bnl.gov"),
+  retention: { retention_hours: 48, window_parsed: true, exceeds_retention: false, message: "inside" },
+};
+
+export function rel(from_ip: string, from_ttl: number, to_ip: string, to_ttl: number) {
+  const delta = to_ttl - from_ttl;
+  return {
+    from_ip,
+    to_ip,
+    from_ttl,
+    to_ttl,
+    ttl_delta: delta,
+    adjacency: delta === 1 ? "observed" : delta > 1 ? "gap" : "anomalous",
+    missing_hops: Math.max(0, delta - 1),
+  };
+}
+
+export function route(rank: number, route_id: string, traces: number, share: number, hops: [number, string, number | null][], as_path: number[], reached: boolean) {
+  const relationships = hops.map((hop, index) =>
+    index === 0 ? rel(SRC_V6_CANON, 0, hop[1], hop[0]) : rel(hops[index - 1][1], hops[index - 1][0], hop[1], hop[0]),
+  );
+  const gaps = relationships.filter((r) => r.adjacency === "gap");
+  return {
+    rank,
+    route_id,
+    legacy_route_sha1: `legacy-${route_id}`,
+    src: SRC_V6,
+    src_canonical: SRC_V6_CANON,
+    src_host: "psmsu01.aglt2.org",
+    dest: DEST_V6,
+    dest_canonical: DEST_V6_CANON,
+    dest_host: "lhcmon.bnl.gov",
+    address_family: "ipv6",
+    traces,
+    share,
+    destination_reached_traces: reached ? traces : 0,
+    first_seen: "2026-12-01T10:00:00Z",
+    last_seen: "2026-12-01T11:50:00Z",
+    as_path,
+    as_path_key: as_path.map((asn) => `AS${asn}`).join(" "),
+    unknown_asn_replies: hops.filter((hop) => hop[2] === null).length,
+    representative_trace_id: `trace-${route_id}`,
+    representative_destination_reached: reached,
+    path: {
+      hops: hops.map(([ttl, ip, asn]) => ({ ttl, ip, asn, source_rtt_ms: ttl * 2.5 })),
+      relationships,
+      path_reconstruction: "complete",
+      gap_relationships: gaps.length,
+      missing_hops: gaps.reduce((total, r) => total + r.missing_hops, 0),
+      anomalous_relationships: 0,
+    },
+    recent_traces: [
+      { trace_id: `trace-${route_id}`, timestamp: "2026-12-01T11:50:00Z", src: SRC_V6, dest: DEST_V6, ipv6: true, destination_reached: reached },
+    ],
+  };
+}
+
+export function summary(overrides: Record<string, unknown> = {}) {
+  return {
+    window: WINDOW,
+    filters: { src_site: "AGLT2", dest_site: "BNL-ATLAS", ipv6: null },
+    site_resolution: RESOLUTION,
+    retention: RESOLUTION.retention,
+    empty_reason: null,
+    summary: {
+      traces: 11,
+      host_pairs: 1,
+      route_variants: 3,
+      as_path_variants: 2,
+      destination_reached_traces: 9,
+      destination_reached_fraction: 0.818182,
+      first_seen: "2026-12-01T10:00:00Z",
+      last_seen: "2026-12-01T11:50:00Z",
+    },
+    ranking: {
+      basis: "distinct_traces",
+      complete: true,
+      traces_scanned: 11,
+      scan_limit: 20000,
+      scan_truncated: false,
+      oldest_scanned: "2026-12-01T10:00:00Z",
+      routes_returned: 3,
+    },
+    as_path_grouping: { routes_with_paths: 3, path_route_limit: 1000, traces_grouped: 11, traces_ungrouped: 0, coverage: 1 },
+    host_pairs: [
+      {
+        src_ip: SRC_V6, src_host: "psmsu01.aglt2.org", dest_ip: DEST_V6, dest_host: "lhcmon.bnl.gov",
+        address_family: "ipv6", traces: 11, destination_reached_traces: 9, route_variants: 3,
+        first_seen: "2026-12-01T10:00:00Z", last_seen: "2026-12-01T11:50:00Z",
+      },
+    ],
+    routes: [
+      route(1, MAJOR, 6, 0.545455, [[1, "2001:db8::1", 229], [2, "2001:db8:1::1", 293], [3, DEST_V6_CANON, 293]], [229, 293], true),
+      route(2, MINOR, 3, 0.272727, [[1, "2001:db8::1", 229], [2, "2001:db8:1::2", 293], [3, DEST_V6_CANON, 293]], [229, 293], true),
+      route(3, GAP, 2, 0.181818, [[1, "2001:db8::1", 229], [4, "2001:db8:9::9", 36375]], [229, 36375], false),
+    ],
+    as_path_groups: [
+      { rank: 1, as_path_key: "AS229 AS293", as_path: [229, 293], traces: 9, share: 0.818182, destination_reached_traces: 9, route_variants: 2, route_ids: [MAJOR, MINOR], router_level_variation: true, first_seen: null, last_seen: null },
+      { rank: 2, as_path_key: "AS229 AS36375", as_path: [229, 36375], traces: 2, share: 0.181818, destination_reached_traces: 0, route_variants: 1, route_ids: [GAP], router_level_variation: false, first_seen: null, last_seen: null },
+    ],
+    timeline: {
+      basis: "requested_window",
+      bucket_seconds: 1800,
+      route_ids: [MAJOR, MINOR, GAP],
+      as_path_keys: ["AS229 AS293", "AS229 AS36375"],
+      buckets: [
+        { start: "2026-12-01T10:00:00Z", end: "2026-12-01T10:30:00Z", traces: 2, destination_reached_traces: 0, routes: { [GAP]: 2 }, other_routes: 0, as_paths: { "AS229 AS36375": 2 }, other_as_paths: 0, unclassified_as_path: 0 },
+        { start: "2026-12-01T10:30:00Z", end: "2026-12-01T11:00:00Z", traces: 3, destination_reached_traces: 3, routes: { [MINOR]: 3 }, other_routes: 0, as_paths: { "AS229 AS293": 3 }, other_as_paths: 0, unclassified_as_path: 0 },
+        { start: "2026-12-01T11:00:00Z", end: "2026-12-01T11:30:00Z", traces: 0, destination_reached_traces: 0, routes: {}, other_routes: 0, as_paths: {}, other_as_paths: 0, unclassified_as_path: 0 },
+        { start: "2026-12-01T11:30:00Z", end: "2026-12-01T12:00:00Z", traces: 6, destination_reached_traces: 6, routes: { [MAJOR]: 6 }, other_routes: 0, as_paths: { "AS229 AS293": 6 }, other_as_paths: 0, unclassified_as_path: 0 },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+export function topology(view: "router" | "asn") {
+  if (view === "asn") {
+    return {
+      window: WINDOW,
+      resolution: "asn_observations",
+      coverage_requested: 90,
+      coverage_actual: 100,
+      filters: { ipv6: null, src: null, dest: null, src_site: "AGLT2", dest_site: "BNL-ATLAS", include_gaps: false },
+      site_resolution: RESOLUTION,
+      summary: { total_observations: 20, returned_observations: 20, total_edges: 2, returned_edges: 2, returned_nodes: 3 },
+      nodes: [{ id: "AS229", observations: 20 }, { id: "AS293", observations: 18 }, { id: "AS36375", observations: 2 }],
+      edges: [
+        { source: "AS229", target: "AS293", observations: 18, adjacency: "observed", rtt_to_ms: { min: null, max: null } },
+        { source: "AS229", target: "AS36375", observations: 2, adjacency: "observed", rtt_to_ms: { min: null, max: null } },
+      ],
+    };
+  }
+  const edges = [
+    [SRC_V6_CANON, "2001:db8::1", 11],
+    ["2001:db8::1", "2001:db8:1::1", 6],
+    ["2001:db8::1", "2001:db8:1::2", 3],
+    ["2001:db8:1::1", DEST_V6_CANON, 6],
+    ["2001:db8:1::2", DEST_V6_CANON, 3],
+  ] as const;
+  const nodes = new Map<string, number>();
+  for (const [a, b, n] of edges) {
+    nodes.set(a, (nodes.get(a) ?? 0) + n);
+    nodes.set(b, (nodes.get(b) ?? 0) + n);
+  }
+  return {
+    window: WINDOW,
+    resolution: "edge_observations",
+    coverage_requested: 100,
+    coverage_actual: 100,
+    filters: { ipv6: null, src: null, dest: null, src_site: "AGLT2", dest_site: "BNL-ATLAS", include_gaps: false },
+    site_resolution: RESOLUTION,
+    summary: { total_observations: 29, returned_observations: 29, total_edges: 5, returned_edges: 5, returned_nodes: nodes.size },
+    nodes: [...nodes].map(([id, observations]) => ({ id, observations })),
+    edges: edges.map(([source, target, observations]) => ({ source, target, observations, rtt_to_ms: { min: 1, max: 9 } })),
+  };
+}
+
+export const RAW_GAP_TRACE = {
+  trace_id: `trace-${GAP}`,
+  timestamp: "2026-12-01T11:50:00Z",
+  route_id: GAP,
+  legacy_route_sha1: `legacy-${GAP}`,
+  src: SRC_V6,
+  dest: DEST_V6,
+  ipv6: true,
+  destination_reached: false,
+  source: { name: "raw_ps_trace", index_pattern: "ps_trace-*", authoritative: true },
+  hops: [
+    { ttl: 1, ip: "2001:db8::1", asn: 229, rtt_ms: 2.5 },
+    { ttl: 4, ip: "2001:db8:9::9", asn: 36375, rtt_ms: 10 },
+  ],
+  relationships: [rel(SRC_V6, 0, "2001:db8::1", 1), rel("2001:db8::1", 1, "2001:db8:9::9", 4)],
+};
+
+export interface Captured {
+  summary: URL[];
+  topology: URL[];
+  corridors: URL[];
+}
+
+export async function mockApi(page: Page, summaryBody: Record<string, unknown> = summary()): Promise<Captured> {
+  const captured: Captured = { summary: [], topology: [], corridors: [] };
+  await page.route("**/api/v2/health", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "ok", reported_status: "ok", checked_at: null, age_seconds: 1, stale: false, checks: [], message: "ok" }) }),
+  );
+  await page.route("**/api/v2/sites?**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(DIRECTORY) }),
+  );
+  await page.route("**/api/v2/corridors?**", (route) => {
+    captured.corridors.push(new URL(route.request().url()));
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: WINDOW,
+        diagnostics: { scan_truncated: false },
+        site_resolution: { source: RESOLUTION.source, destination: null },
+        corridors: [
+          { source: { site_id: "AGLT2", site_name: "Michigan, United States", identity_source: "cric_host", cric: null }, destination: { site_id: "BNL-ATLAS", site_name: "Brookhaven National Laboratory, United States", identity_source: "cric_host", cric: null }, trace_count: 2208, host_pair_count: 8, address_families: ["ipv6"], first_seen: null, last_seen: null },
+          { source: { site_id: "AGLT2", site_name: "Michigan, United States", identity_source: "cric_host", cric: null }, destination: { site_id: "CERN-PROD", site_name: "CERN, Switzerland", identity_source: "cric_host", cric: null }, trace_count: 900, host_pair_count: 4, address_families: ["ipv4", "ipv6"], first_seen: null, last_seen: null },
+        ],
+      }),
+    });
+  });
+  await page.route("**/api/v2/corridor/summary?**", (route) => {
+    captured.summary.push(new URL(route.request().url()));
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(summaryBody) });
+  });
+  await page.route(/\/api\/v2\/topology(\/asn)?\?/, (route) => {
+    const url = new URL(route.request().url());
+    captured.topology.push(url);
+    const view = url.pathname.endsWith("/asn") ? "asn" : "router";
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(topology(view)) });
+  });
+  await page.route("**/api/v2/asn/labels?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        source: { name: "RIPEstat", endpoint: "as-overview", semantics: "registered ASN holder name", cache_ttl_seconds: 86400 },
+        labels: [
+          { asn: 229, holder: "MERIT-AS-14" },
+          { asn: 293, holder: "ESNET" },
+          { asn: 36375, holder: "UMICH-AS-5" },
+        ],
+      }),
+    }),
+  );
+  await page.route(`**/api/v2/traces/trace-${GAP}`, (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(RAW_GAP_TRACE) }),
+  );
+  return captured;
+}
