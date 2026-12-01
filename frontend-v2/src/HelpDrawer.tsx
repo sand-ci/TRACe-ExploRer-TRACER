@@ -80,6 +80,12 @@ export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
               Site, route and trace evidence comes from the 48-hour observation stream.
               The page address records the corridor and window, so it can be shared.
             </p>
+            <p>
+              Links from ps-triage may select a <strong>netsite</strong> (for example
+              AGLT2_UM): the producer&apos;s network-site label, narrower than the site
+              that contains it. Only endpoints reporting that netsite are used;
+              <strong> Use whole site</strong> widens to the parent site.
+            </p>
           </section>
 
           <section>

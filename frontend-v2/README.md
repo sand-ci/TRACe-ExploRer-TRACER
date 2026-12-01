@@ -402,6 +402,18 @@ starting before the 48 h observation retention are flagged.
 Exact endpoint IPs remain available under **Advanced: endpoint IPs**. A site and an IP
 cannot be combined on the same side.
 
+### Netsite scope (ps-triage links)
+
+ps-triage names corridors by the producers' raw netsite (for example `AGLT2_UM`),
+which is narrower than TRACER's normalized site (`AGLT2`). A link with
+`src_netsite` / `dest_netsite` loads exactly those endpoints: the corridor header
+shows the netsite with a **Netsite** badge and "within" its parent site(s), the
+active-path banner reads "AGLT2_UM (netsite of ...)", and every request (topology,
+corridor summary, comparison, edge drill-down, measured destinations) carries the
+netsite rather than the site. Under the site picker, a **Source/Destination netsite
+scope** box offers **Use whole site AGLT2** (only when the netsite has a single parent
+site) and **Clear netsite**; choosing a site in the picker also replaces the netsite.
+
 ### Before/after comparison
 
 **Compare periods** in the corridor header answers "did the route change?" using
@@ -441,10 +453,14 @@ The loaded investigation is recorded in the address bar (without adding history
 entries) and links with these parameters load automatically:
 
 ```text
-src_site, dest_site, start, end, family (all|ipv4|ipv6), view (asn|router),
-coverage (90|95|99|100), gaps (1), src, dest,
-before_start, before_end, after_start, after_end
+src_site, dest_site, src_netsite, dest_netsite, start, end,
+family (all|ipv4|ipv6), view (asn|router), coverage (90|95|99|100), gaps (1),
+src, dest, before_start, before_end, after_start, after_end
 ```
+
+Each side takes one selector; if a link gives several, site wins over netsite and
+netsite over IP. The full contract for external tools is in
+`docs/TRACER_DEEP_LINKS.md`.
 
 Example: `/?src_site=AGLT2&dest_site=BNL-ATLAS&start=now-24h&view=router`.
 

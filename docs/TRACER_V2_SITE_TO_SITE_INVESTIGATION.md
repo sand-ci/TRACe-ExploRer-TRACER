@@ -19,7 +19,7 @@ corridor workflow and before/after comparison implemented (see "Implementation s
 | Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
 | Before/after period comparison | API done (`/corridor/compare`: common host pairs, router/relationship/gap/ASN/AS-transition shares with hysteresis, AS-path vs router-only verdict, raw evidence) and frontend done (Compare periods: presets, timeline split, verdict, change tables, diff graph, raw evidence, `before_*`/`after_*` deep links) |
 | Frontend site pickers, measured-destination narrowing, corridor panel (AS paths, timeline, ranked variants, recent and raw traces), provenance labels, deep links | done (frontend corridor workflow) |
-| triage_dashboard deep links | URL contract ready (`src_site`, `dest_site`, `start`, `end`, ...); integration not started |
+| triage_dashboard deep links | TRACER side done: netsite selectors (`src_netsite`/`dest_netsite`, exact scope, case-insensitive) on every site-aware endpoint and in the UI; contract in `docs/TRACER_DEEP_LINKS.md`. "Open in TRACER" links in triage_dashboard not started |
 
 Live observations from the first API validation (2026-12-01, 24 h windows):
 
@@ -292,16 +292,20 @@ TRACER should not duplicate the performance-anomaly detector.
 Instead, define stable URL/API parameters so triage can deep-link into TRACER:
 
 ```text
-src_site
-dest_site
+src_site | src_netsite
+dest_site | dest_netsite
 start
 end
 before_start
 before_end
 after_start
 after_end
-host_pair (optional)
 ```
+
+ps-triage names corridors by raw netsite, so its links use `src_netsite` /
+`dest_netsite`. The implemented contract, including retention limits, is in
+`docs/TRACER_DEEP_LINKS.md`. (Host pairs remain reachable through the exact
+endpoint `src` / `dest` parameters.)
 
 A triage finding such as "Site A -> Site B rerouted at 14:30 UTC" should be able
 to open TRACER directly on that corridor and comparison window.

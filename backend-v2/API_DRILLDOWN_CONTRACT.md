@@ -245,8 +245,9 @@ ranking.traces_scanned, ranking.routes_found, ranking.scan_limit
 selector (relationship, ASN transition, `src`/`dest`, `src_site`/`dest_site`, or
 `route_id`). Every response echoes `ordering` to make the semantics explicit.
 
-`src_site`/`dest_site` are accepted by `/routes` and `/traces`; see the backend
-README for site resolution and the `site_resolution` response field.
+`src_site`/`dest_site` and the narrower `src_netsite`/`dest_netsite` are
+accepted by `/routes` and `/traces`; see the backend README for site and netsite
+resolution and the `site_resolution` response field.
 
 ## 4. Trace listing
 
