@@ -1,7 +1,7 @@
 # TRACER v2 Site-to-Site Investigation
 
-Status: primary product workflow — API foundation implemented (see
-"Implementation status"); frontend workflow pending.
+Status: primary product workflow — API foundation deployed (#162); first
+frontend corridor workflow implemented (see "Implementation status").
 
 ## Implementation status
 
@@ -18,8 +18,8 @@ Status: primary product workflow — API foundation implemented (see
 | Distinct-trace route ranking | done (`/routes?sort=observations`, corridor summary) |
 | Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
 | Before/after period comparison | not started |
-| Frontend site pickers, corridor view, deep links | not started (next) |
-| triage_dashboard deep links | not started |
+| Frontend site pickers, measured-destination narrowing, corridor panel (AS paths, timeline, ranked variants, recent and raw traces), provenance labels, deep links | done (frontend corridor workflow) |
+| triage_dashboard deep links | URL contract ready (`src_site`, `dest_site`, `start`, `end`, ...); integration not started |
 
 Live observations from the first API validation (2026-12-01, 24 h windows):
 

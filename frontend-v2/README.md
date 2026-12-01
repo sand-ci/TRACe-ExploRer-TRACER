@@ -163,7 +163,7 @@ selected trace
     -> GET /api/v2/traces/{trace_id}
 ```
 
-Route requests use the current topology window plus the selected edge's `source`, `target`, and adjacency semantics. After selecting a primary route, one alternate loaded route can be compared using its representative trace; comparison-only segments use muted blue while the primary selected route remains cyan. Selecting an authoritative raw trace clears the comparison overlay. Route pages request 25 summaries at a time. Trace pages request 50 summaries at a time. Both list stages use only the opaque continuation cursors returned by the API.
+Route requests use the current topology window plus the selected edge's `source`, `target`, and adjacency semantics, and request `sort=observations`: the API ranks routes by distinct-trace count across the whole bounded result, so `#1` is genuinely the most-observed route. If the API reports `ranking.complete=false` (scan limit reached), the drawer says the ranking is incomplete. After selecting a primary route, one alternate route can be compared using its representative trace; comparison-only segments use muted blue while the primary selected route remains cyan. Selecting an authoritative raw trace clears the comparison overlay. The top 25 ranked routes are shown; trace pages request 50 summaries at a time using the API's opaque continuation cursor.
 
 The raw-trace inspector preserves TRACER semantics:
 
@@ -365,6 +365,59 @@ Pointer hover is intentionally transient and never replaces persistent selection
 Essential values remain available through the textual context inspector after selection; hover is an acceleration aid, not the only access path.
 
 
+## Site-to-site corridor workflow
+
+The rail's **Site corridor** section is the primary entry point:
+
+1. **Source site / Destination site** pickers search the recent site directory
+   (`GET /api/v2/sites`, last 2 h, cached server-side) by site ID, institution,
+   host, IP, netsite or country. Any site ID can also be typed: selected sites are
+   resolved by the API against the chosen investigation window, so a site absent from
+   the recent directory is still investigable.
+2. After a source is chosen, the destination list is narrowed to destinations measured
+   from it in the window (`GET /api/v2/corridors?src_site=...`), with trace and host-pair
+   counts. "Only destinations measured from the source" can be turned off.
+3. **Load corridor** requests `GET /api/v2/corridor/summary` and the site-filtered
+   topology (`src_site`/`dest_site`) in parallel.
+
+The corridor panel leads with **AS paths** (traces grouped by networks crossed;
+"N router-level variants on this AS path" marks variation inside the same networks),
+then a timeline of when each AS path was observed, then **router-level route variants**
+ranked by distinct traces (labelled incomplete when the scan cap was hit). Selecting a
+variant highlights its representative path on the topology and lists its recent traces;
+selecting a trace loads the authoritative raw trace. Host pairs and how each site was
+resolved (CRIC, reviewed override, producer metadata, or host/IP fallback) are available
+in collapsible sections.
+
+Identity provenance is always labelled. Host-name-only and IP-only sites are flagged as
+fallbacks because they may be one endpoint of a larger institution. Empty results
+explain themselves (for example a site that never sources traceroutes), and windows
+starting before the 48 h observation retention are flagged.
+
+Exact endpoint IPs remain available under **Advanced: endpoint IPs**. A site and an IP
+cannot be combined on the same side.
+
+### Deep links
+
+The loaded investigation is recorded in the address bar (without adding history
+entries) and links with these parameters load automatically:
+
+```text
+src_site, dest_site, start, end, family (all|ipv4|ipv6), view (asn|router),
+coverage (90|95|99|100), gaps (1), src, dest
+```
+
+Example: `/?src_site=AGLT2&dest_site=BNL-ATLAS&start=now-24h&view=router`.
+
+### Timeline colours
+
+AS-path series use blue, magenta and yellow (`--as-path-1..3`) plus a neutral
+"Other". The trio was validated against the panel surface (`#0a214b`) with the dataviz
+palette validator (worst all-pairs CVD dE 14.6, normal-vision dE 22.0, contrast >= 3:1).
+Orange and aqua are deliberately unused: TRACER reserves them for destination and
+active-path emphasis. The timeline has a legend, per-column hover/focus tooltips, and a
+table view.
+
 ## Source and destination markers
 
 When a router topology query includes source/destination context, the renderer uses
@@ -372,6 +425,11 @@ non-color shape cues in addition to the canonical palette:
 
 - **source** — cyan circular node with concentric ring treatment;
 - **destination** — orange diamond/terminal node with a contrasting inner border.
+
+For site filters every resolved endpoint of the site is marked. Endpoint addresses keep
+the producer's spelling (for example uncompressed IPv6) while topology node IDs are
+canonical, so markers and route/trace overlays compare canonical IPs (`src/ip.ts`,
+matching Python's `ipaddress` compressed form).
 
 The semantic renderer fixture exercises both roles, and the renderer smoke suite records
 the expected marker grammar alongside the visual screenshot evidence. Selection and
