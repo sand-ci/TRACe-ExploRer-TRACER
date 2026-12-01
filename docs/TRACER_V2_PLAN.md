@@ -7,7 +7,7 @@ This document is the authoritative high-level plan for TRACER v2. It records the
 
 ## 1. Goal
 
-TRACER v2 will visualize traceroute topology over useful time ranges without loading raw Elasticsearch traceroute documents into the browser.
+TRACER v2 will support site-to-site routing investigation over useful time ranges without loading raw Elasticsearch traceroute documents into the browser. Router/IP topology remains the evidence layer, but the primary user workflow should start from recognizable sites, hosts, and ordered site corridors rather than requiring literal endpoint IP addresses.
 
 The primary design shift is:
 
@@ -34,7 +34,7 @@ Important v1 limitations identified during the v2 investigation:
 - The historical RTT transformation subtracts adjacent cumulative RTT values. That quantity may be useful diagnostically, but it is not a measured per-link latency and can be negative.
 - The legacy `route-sha1` hashes only the hop-IP sequence after special handling of the destination. It does not encode source, destination, TTL positions, ASN, RTT, or missing-hop positions.
 
-TRACER v2 therefore treats topology as the primary interactive representation and raw traces/routes as drill-down data.
+TRACER v2 therefore treats topology as the primary interactive evidence representation and raw traces/routes as drill-down data. The primary investigation object is now an ordered site corridor (source site -> destination site), with host pairs, route variants, router topology, and raw traceroutes beneath it.
 
 ## 3. Performance evidence
 
@@ -308,12 +308,16 @@ Implemented today:
 
 Remaining:
 
+- implement the site-to-site investigation workflow in [TRACER v2 Site-to-Site Investigation](TRACER_V2_SITE_TO_SITE_INVESTIGATION.md)
+- retain and expose endpoint metadata (site, host/FQDN, resource-centre/institution labels) through the derived pipeline and API
+- add site/corridor discovery and site-aware filtering
+- add route-change timeline and before/after comparison for a selected corridor
+- support deep links from ps-triage/triage_dashboard into a TRACER corridor and time window
 - investigate remaining Elasticsearch cold-query outliers if they remain operationally significant
 - 3-day and 7-day rollup benchmarks as retention fills
 - optional coarser summary layers only if those later measurements demonstrate a need
-- split development credentials into least-privilege production Elasticsearch identities
+- complete the least-privilege production Elasticsearch identity cutover
 - compare representative v1/v2 workflows before final legacy-retirement decisions
-- decide whether richer router-to-ASN/site grouping is worth a backend contract extension
 
 ### Architecture decision gate after storage validation
 
@@ -958,7 +962,11 @@ tracer-edges-*:
 
 Conclusion: all requested development privileges are present, including observation-stream `manage` and `delete`. The PR #63 production migration is no longer blocked and has been completed successfully.
 
-The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, steady-state storage/load baselines, route/trace drill-down backend, frontend browser validation, nginx/TLS public service, CheckMK integration, and worker cutover to `capsrv3` are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds are implemented by `tracer-health-check`, persisted as a read-only health snapshot, and surfaced in both CheckMK and the frontend operations drawer. Remaining production hardening is primarily least-privilege Elasticsearch identity separation, longer-retention benchmark follow-up, and representative v1/v2 workflow comparison before final legacy-retirement decisions.
+The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, steady-state storage/load baselines, route/trace drill-down backend, frontend browser validation, nginx/TLS public service, CheckMK integration, and worker cutover to `capsrv3` are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds are implemented by `tracer-health-check`, persisted as a read-only health snapshot, and surfaced in both CheckMK and the frontend operations drawer.
+
+The current product gap is no longer primarily renderer capability. The v2 UI still presents endpoint identity mostly as IP addresses, which is insufficient for the dominant operational workflows. The next primary functional milestone is site-to-site investigation: recognizable site/FQDN metadata, corridor selection, host-pair context, and route-change comparison over time. The design intentionally aligns with concepts already implemented in `sand-ci/triage_dashboard`, including CRIC-backed site names, ordered site corridors, host-pair drill-down, and before/after path comparison.
+
+Remaining production hardening is primarily least-privilege Elasticsearch identity separation, longer-retention benchmark follow-up, site-to-site functionality, and representative v1/v2 workflow comparison before final legacy-retirement decisions.
 
 The updated validation sequence is:
 
@@ -1191,11 +1199,26 @@ Completed:
 - synthetic renderer acceptance profiles and live-renderer benchmark tooling
 - production browser validation for router and ASN drill-down flows
 
-Remaining:
+Remaining — primary functional phase:
+
+- make site identity first-class using source/destination site, host/FQDN, IP, CRIC resource-centre, institution, and country metadata
+- add site/endpoint autocomplete and discovery so users do not need to know endpoint IP addresses
+- make an ordered site corridor the primary investigation object
+- expose measured host pairs underneath each corridor
+- add site-filtered topology, route, trace, and raw-trace workflows
+- add a corridor route-state timeline over the selected time range
+- add before/after route comparison with shared/gained/lost routers, ASNs, and observed relationships
+- distinguish AS-path changes from router-only changes inside the same AS sequence
+- preserve per-period route shares and source-to-hop RTT context
+- support stable deep-link parameters for ps-triage / triage_dashboard findings
+- add end-to-end browser tests for concrete site-to-site troubleshooting scenarios
+
+Secondary:
 
 - collect additional real renderer benchmark evidence on representative desktop hardware if needed for future performance SLOs
-- decide whether richer ASN/site grouping and navigation justify a backend topology-contract extension
 - continue accessibility/interaction hardening as real user feedback identifies gaps
+
+Detailed design: [TRACER v2 Site-to-Site Investigation](TRACER_V2_SITE_TO_SITE_INVESTIGATION.md).
 
 ### Milestone E: production migration
 
@@ -1235,8 +1258,9 @@ The following should be decided from measurements rather than assumption:
 3. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
 4. What is the best ASN topology representation when a traceroute contains TTL gaps?
 5. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-6. What exact Elasticsearch privileges should be assigned to the decided `tracer-worker`, transform-owner, and read-only `tracer-api` production identities?
-7. What late-arrival window is appropriate for continuously extracted traceroutes?
+6. What is the durable normalized site identifier for TRACER when raw records contain historical `src_site`/`dest_site`, newer `src_netsite`/`dest_netsite`, CRIC resource-centre names, and multiple perfSONAR hosts?
+7. Should a compact corridor/time summary index be added after measuring site-filtered observation queries, or are the existing edge observations sufficient?
+8. What late-arrival window is appropriate for continuously extracted traceroutes?
 
 ## 21. Design principles
 
