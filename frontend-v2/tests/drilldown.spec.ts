@@ -685,7 +685,10 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
 
   const drilldown = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
   await expect(drilldown).toBeVisible();
-  await drilldown.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.4/ }).click();
+  const primaryRouteRow = drilldown.locator(".route-variant-row").filter({
+    hasText: "route-explore",
+  });
+  await primaryRouteRow.locator(".route-variant-item").click();
 
   await expect(inspector.getByRole("heading", { name: "Selected route" })).toBeVisible();
   await expect(inspector.getByText("Trace observations", { exact: true })).toBeVisible();
