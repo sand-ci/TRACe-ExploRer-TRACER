@@ -123,3 +123,10 @@ For the API and worker only, the checked-in
 `deploy/capsrv3/bin/cutover-es-runtime-identity.sh` provides a reversible
 credential switch after privilege verification. It deliberately does not support
 health or transform-owner cutover.
+
+
+The transform-owner authorization handoff uses
+`deploy/capsrv3/bin/handoff-es-transform-owner.sh`. It is intentionally separate
+from runtime env cutover because Elasticsearch stores the updater's authorization
+inside the transform configuration. Always dry-run first, then use `--apply`
+only with a verified candidate identity.
