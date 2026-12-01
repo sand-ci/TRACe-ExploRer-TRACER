@@ -1,0 +1,2 @@
+# Unsealed Kubernetes secrets (commit only the SealedSecret output of kubeseal)
+secret.yaml

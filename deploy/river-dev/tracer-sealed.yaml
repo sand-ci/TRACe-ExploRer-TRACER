@@ -1,0 +1,18 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  creationTimestamp: null
+  name: tracer-env
+  namespace: tracer
+spec:
+  encryptedData:
+    TRACER_ES_API_KEY: AgA1ezv7xkua/+yDiFcEV+Y0+fJR9oMukjborabPGrVzZ0G4YQuXKNrF7OVuHKVJWrcH6AMlVAzMTuVUjzUBEmntTQvJFszTGWSno+0AQqep+EzU/GbJ1gDtcyyMAdA3m0VYT5hLnDRFnvR3h9dhKpA1QS+v3bu38lv/T+kEasBUpi3Qd1ZNrEwejBD3xo1cLznohoZLe8cnPgPp0Cj1MNLPMvdId9TIF//bIJhNgombt+sWXa+J+mzwrVJ3CMJ+yiIRktvrkHvk7+nkdTLWpZ/Ra+KbFhgQ5IBtI7d6KBn3Tb2weHFNYOCFNlpqWeViz1SJNngYXB0nHqxbpnbvso7EYq21kkvWAi7dfNg+3RaaW7pGYVaIYgatrZBsyf5ko/xG0OwvtEUiTknc0EaMqWevZiQLf12VtI2erEXEfGZUaIIDw+lFDuHn0fcnW8+wIl8vmdb8xlbgFTpf21G966xEaUo4NdTMSCcIhiST8QoM1MYKMBKxC8eHGWhK5Vjl8rYOqX/mcA1wCe7D1iVBWfxouChCtIvAPe/VedrGiXraZgNNIYk8UuxvINbP4E1C2nxWHzaTyBvK+3x3SQY6A+NNu5/jkkhIHI0WPYl1CaALCreDdqu8ERju3JOi/pUcZYMsuQKUr17JBtgK9K1ueRzAuw138FdQ5m1xRB0xNWwGZFBRMHxivFuuDg2SGd/6HvFLboE/xSwqRB6zTaXMEIXwSJqoAKAWBnQtTGjbbz3VO/jdkicN9VJ0fi5qv7ZK+VToDZCgV2Gfjcu40pI=
+  template:
+    metadata:
+      creationTimestamp: null
+      labels:
+        app: tracer
+      name: tracer-env
+      namespace: tracer
+    type: Opaque

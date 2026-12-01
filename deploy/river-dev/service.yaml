@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracer
+  namespace: tracer
+  labels:
+    app: tracer
+spec:
+  type: ClusterIP
+  selector:
+    app: tracer
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http

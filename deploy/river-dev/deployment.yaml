@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracer
+  namespace: tracer
+  labels:
+    app: tracer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tracer
+  template:
+    metadata:
+      labels:
+        app: tracer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: tracer
+          image: ivukotic/tracer:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: TRACER_ES_URL
+              value: https://atlas-kibana.mwt2.org:9200
+            - name: TRACER_ES_INDEX
+              value: ps_trace-*
+            - name: TRACER_ES_EDGE_INDEX
+              value: tracer-edge-observations
+            - name: TRACER_ES_ROLLUP_INDEX
+              value: tracer-edges-1m
+            - name: TRACER_ES_VERIFY_CERTS
+              value: "true"
+            - name: TRACER_TOPOLOGY_COMPOSITE_PAGE_SIZE
+              value: "10000"
+            - name: TRACER_ASN_COMPOSITE_PAGE_SIZE
+              value: "1000"
+            # Built frontend-v2/dist baked into the image.
+            - name: TRACER_FRONTEND_DIST
+              value: /app/frontend-v2/dist
+            - name: TRACER_HEALTH_SNAPSHOT
+              value: /var/lib/tracer/tracer-health.json
+            - name: TRACER_HEALTH_MAX_AGE_SECONDS
+              value: "660"
+          # ES credentials: TRACER_ES_USER / TRACER_ES_PASSWORD or TRACER_ES_API_KEY.
+          envFrom:
+            - secretRef:
+                name: tracer-env
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tracer-state
+              mountPath: /var/lib/tracer
+      volumes:
+        - name: tracer-state
+          emptyDir: {}
