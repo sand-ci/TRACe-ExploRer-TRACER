@@ -596,6 +596,15 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   const drilldown = page.locator('.drilldown-panel[aria-label="Topology drill-down"]');
   await expect(drilldown).toBeVisible();
   await drilldown.getByRole("button", { name: /192\.0\.2\.10.*192\.0\.2\.4/ }).click();
+
+  await expect(inspector.getByRole("heading", { name: "Selected route" })).toBeVisible();
+  await expect(inspector.getByText("Trace observations", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("42", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("Address family", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("IPv4", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("Representative trace", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("trace-explore", { exact: true })).toBeVisible();
+
   await expect(graph).toHaveAttribute("data-route-overlay", "route-explore");
   await expect(
     graph.getByText("Selected route highlighted using its representative raw trace."),

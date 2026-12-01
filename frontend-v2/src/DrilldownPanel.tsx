@@ -14,6 +14,7 @@ interface DrilldownPanelProps {
   end: string;
   sourceFilter?: string;
   destinationFilter?: string;
+  onRouteSelectionChange?: (route: RouteSummary | null) => void;
   onRouteDetailChange?: (detail: TraceDetailResponse | null) => void;
   onTraceDetailChange?: (detail: TraceDetailResponse | null) => void;
   onClose: () => void;
@@ -59,6 +60,7 @@ export default function DrilldownPanel({
   end,
   sourceFilter,
   destinationFilter,
+  onRouteSelectionChange,
   onRouteDetailChange,
   onTraceDetailChange,
   onClose,
@@ -85,6 +87,7 @@ export default function DrilldownPanel({
     setRoutes([]);
     setRouteCursor(null);
     setSelectedRoute(null);
+    onRouteSelectionChange?.(null);
     setTraces([]);
     setTraceCursor(null);
     setSelectedTrace(null);
@@ -154,6 +157,7 @@ export default function DrilldownPanel({
   async function selectRoute(route: RouteSummary) {
     const generation = ++requestGeneration.current;
     setSelectedRoute(route);
+    onRouteSelectionChange?.(route);
     setTraces([]);
     setTraceCursor(null);
     setSelectedTrace(null);
