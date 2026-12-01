@@ -75,6 +75,114 @@ class EndpointProfileQueryTests(unittest.TestCase):
         self.assertEqual(fields["netsite"], "src_netsite")
         self.assertEqual(fields["rcsite"], "src_rcsite")
 
+
+    def test_transition_collapses_old_null_and_new_metadata_profile_for_same_ip(self):
+        es = MagicMock()
+        es.search.return_value = {
+            "aggregations": {
+                "profiles": {
+                    "buckets": [
+                        {
+                            "key": {
+                                "ip": "2001:db8::10",
+                                "host": None,
+                                "site": None,
+                                "netsite": None,
+                                "rcsite": None,
+                            },
+                            "trace_count": {"value": 200},
+                            "first_seen": {"value_as_string": "2026-12-01T10:00:00.000Z"},
+                            "last_seen": {"value_as_string": "2026-12-01T13:12:00.000Z"},
+                        },
+                        {
+                            "key": {
+                                "ip": "2001:db8::10",
+                                "host": "ps.example.org",
+                                "site": "SITE-A",
+                                "netsite": "SITE-A-LHCONE",
+                                "rcsite": "SITE-A-RC",
+                            },
+                            "trace_count": {"value": 25},
+                            "first_seen": {"value_as_string": "2026-12-01T13:14:00.000Z"},
+                            "last_seen": {"value_as_string": "2026-12-01T13:15:00.000Z"},
+                        },
+                    ]
+                }
+            }
+        }
+
+        rows = query_endpoint_profiles(
+            es,
+            index="tracer-edge-observations",
+            start="now-1h",
+            end="now",
+            direction="source",
+            limit=50,
+        )
+
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["ip"], "2001:db8::10")
+        self.assertEqual(row["host"], "ps.example.org")
+        self.assertEqual(row["site"], "SITE-A")
+        self.assertEqual(row["netsite"], "SITE-A-LHCONE")
+        self.assertEqual(row["rcsite"], "SITE-A-RC")
+        self.assertEqual(row["trace_count"], 225)
+        self.assertEqual(row["first_seen"], "2026-12-01T10:00:00.000Z")
+        self.assertEqual(row["last_seen"], "2026-12-01T13:15:00.000Z")
+        self.assertTrue(row["historical_null_metadata"])
+        self.assertEqual(row["metadata_variants"], 1)
+
+    def test_transition_prefers_more_complete_metadata_variant(self):
+        es = MagicMock()
+        es.search.return_value = {
+            "aggregations": {
+                "profiles": {
+                    "buckets": [
+                        {
+                            "key": {
+                                "ip": "192.0.2.10",
+                                "host": "ps.example.org",
+                                "site": None,
+                                "netsite": None,
+                                "rcsite": None,
+                            },
+                            "trace_count": {"value": 50},
+                            "first_seen": {"value_as_string": "2026-12-01T12:00:00.000Z"},
+                            "last_seen": {"value_as_string": "2026-12-01T12:30:00.000Z"},
+                        },
+                        {
+                            "key": {
+                                "ip": "192.0.2.10",
+                                "host": "ps.example.org",
+                                "site": "SITE-A",
+                                "netsite": "NET-A",
+                                "rcsite": "RC-A",
+                            },
+                            "trace_count": {"value": 10},
+                            "first_seen": {"value_as_string": "2026-12-01T12:31:00.000Z"},
+                            "last_seen": {"value_as_string": "2026-12-01T12:40:00.000Z"},
+                        },
+                    ]
+                }
+            }
+        }
+
+        row = query_endpoint_profiles(
+            es,
+            index="tracer-edge-observations",
+            start="now-1h",
+            end="now",
+            direction="source",
+            limit=10,
+        )[0]
+
+        self.assertEqual(row["site"], "SITE-A")
+        self.assertEqual(row["netsite"], "NET-A")
+        self.assertEqual(row["rcsite"], "RC-A")
+        self.assertEqual(row["metadata_variants"], 2)
+        self.assertFalse(row["historical_null_metadata"])
+
     def test_destination_query_searches_all_identity_fields(self):
         es = MagicMock()
         es.search.return_value = {
