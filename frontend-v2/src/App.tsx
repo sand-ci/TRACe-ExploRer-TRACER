@@ -376,6 +376,7 @@ export default function App() {
                   setSelectedEdge(null);
                   setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
+                  setComparisonRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
                 onSelectEdge={(edge) => {
@@ -383,6 +384,7 @@ export default function App() {
                   setFocusedNode(null);
                   setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
+                  setComparisonRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
               />
@@ -402,6 +404,7 @@ export default function App() {
                     setSelectedEdge(null);
                     setSelectedRouteSummary(null);
                     setActiveRouteDetail(null);
+                    setComparisonRouteDetail(null);
                     setActiveTraceDetail(null);
                   }}
                 />
