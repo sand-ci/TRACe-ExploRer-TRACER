@@ -18,6 +18,8 @@ class Settings:
     es_ca_certs: Optional[str] = None
     topology_composite_page_size: int = 10000
     asn_composite_page_size: int = 1000
+    health_snapshot_path: str = "/var/lib/tracer/tracer-health.json"
+    health_snapshot_max_age_seconds: float = 660.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -61,4 +63,11 @@ class Settings:
             es_ca_certs=os.getenv("TRACER_ES_CA_CERTS") or None,
             topology_composite_page_size=topology_page_size,
             asn_composite_page_size=asn_page_size,
+            health_snapshot_path=os.getenv(
+                "TRACER_HEALTH_SNAPSHOT",
+                "/var/lib/tracer/tracer-health.json",
+            ),
+            health_snapshot_max_age_seconds=float(
+                os.getenv("TRACER_HEALTH_MAX_AGE_SECONDS", "660")
+            ),
         )
