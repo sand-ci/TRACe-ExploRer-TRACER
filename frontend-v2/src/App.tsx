@@ -3,6 +3,7 @@ import { FormEvent, useState } from "react";
 import { fetchAsnLabels, fetchAsnTopology, fetchTopology } from "./api";
 import ContextInspector from "./ContextInspector";
 import DrilldownPanel from "./DrilldownPanel";
+import HelpDrawer from "./HelpDrawer";
 import TopologyGraph from "./TopologyGraph";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
@@ -68,6 +69,7 @@ export default function App() {
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   function clearExploration() {
     setFocusedNode(null);
@@ -282,6 +284,15 @@ export default function App() {
             >
               Export JSON
             </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={helpOpen}
+              onClick={() => setHelpOpen(true)}
+            >
+              Help
+            </button>
           </div>
         </div>
       </header>
@@ -395,6 +406,7 @@ export default function App() {
           </section>
         </>
       )}
+      <HelpDrawer open={helpOpen} onClose={() => setHelpOpen(false)} />
     </main>
   );
 }
