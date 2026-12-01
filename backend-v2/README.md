@@ -31,11 +31,50 @@ uvicorn tracer_api.main:app --host 127.0.0.1 --port 8000
 
 ```text
 GET /api/v2/status
+GET /api/v2/endpoints?start=now-1h&direction=source
 GET /api/v2/topology?start=now-24h&end=now&coverage=90
 GET /api/v2/routes?start=now-1h&end=now&from_ip=192.0.2.1&to_ip=192.0.2.2
 GET /api/v2/traces?start=now-1h&end=now&route_id=<canonical-route-id>
 GET /api/v2/traces/<trace-id>
 ```
+
+### Endpoint/site discovery
+
+`/api/v2/endpoints` is the first site-to-site investigation API. It queries the
+48-hour edge-observation stream and returns bounded endpoint profiles for either
+the source or destination side.
+
+Example:
+
+```text
+GET /api/v2/endpoints?start=now-1h&end=now&direction=source&q=Michigan&limit=25
+```
+
+Each profile keeps the currently available identity aliases side by side:
+
+```text
+ip
+host
+site
+netsite
+rcsite
+trace_count
+first_seen
+last_seen
+```
+
+The API deliberately reports `canonical_site_id: null`. Historical `site`,
+newer `netsite`, and resource-centre identifiers are not collapsed yet. This
+endpoint exists so production values can be compared before choosing the durable
+site identity and frontend autocomplete model.
+
+Search `q` matches IP, hostname, site, netsite, and rcsite fields. Requests scan
+at most 1,000 distinct profiles and return at most 100. Results are ordered by
+approximate distinct `source_trace_id` count, then stable identity fields.
+
+Because the observation stream repeats endpoint metadata on each hop,
+`trace_count` uses Elasticsearch cardinality and is explicitly approximate. It
+is suitable for discovery/ranking, not accounting.
 
 The normal topology path queries `tracer-edges-1m`. If `src`, `dest`, or `include_gaps=true` is requested, the API automatically queries `tracer-edge-observations` because those dimensions are intentionally not retained by the compact rollup.
 
