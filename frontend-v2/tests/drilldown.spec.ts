@@ -961,3 +961,92 @@ test("narrow workspace exposes filter and context drawers", async ({ page }) => 
     inspector.getByRole("heading", { name: "Topology overview" }),
   ).toBeVisible();
 });
+
+
+test("exports the current topology as a bounded JSON snapshot", async ({ page }) => {
+  await page.route("**/api/v2/topology/asn?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        window: { start: "now-1h", end: "now" },
+        resolution: "asn_observations",
+        coverage_requested: 90,
+        coverage_actual: 90,
+        filters: {
+          ipv6: null,
+          src: null,
+          dest: null,
+          include_gaps: false,
+        },
+        summary: {
+          total_observations: 100,
+          returned_observations: 90,
+          total_edges: 1,
+          returned_edges: 1,
+          returned_nodes: 2,
+        },
+        nodes: [
+          { id: "AS64500", observations: 90 },
+          { id: "AS64501", observations: 80 },
+        ],
+        edges: [
+          {
+            source: "AS64500",
+            target: "AS64501",
+            observations: 90,
+            adjacency: "observed",
+            rtt_to_ms: { min: null, max: null },
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/asn/labels?**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        source: {
+          name: "RIPEstat",
+          endpoint: "as-overview",
+          semantics: "registered ASN holder name",
+          cache_ttl_seconds: 86400,
+        },
+        labels: [],
+      }),
+    });
+  });
+
+  await page.goto("/");
+
+  const exportButton = page.getByRole("button", { name: "Export JSON" });
+  await expect(exportButton).toBeDisabled();
+
+  await page.getByRole("button", { name: /load topology/i }).click();
+  await expect(exportButton).toBeEnabled();
+
+  const downloadPromise = page.waitForEvent("download");
+  await exportButton.click();
+  const download = await downloadPromise;
+
+  expect(download.suggestedFilename()).toMatch(
+    /^tracer-topology-asn-.*\.json$/,
+  );
+
+  const path = await download.path();
+  expect(path).not.toBeNull();
+
+  const content = await import("node:fs/promises").then((fs) =>
+    fs.readFile(path as string, "utf8"),
+  );
+  const snapshot = JSON.parse(content);
+
+  expect(snapshot.format).toBe("tracer-topology-snapshot");
+  expect(snapshot.version).toBe(1);
+  expect(snapshot.query.view).toBe("asn");
+  expect(snapshot.query.coverage).toBe(90);
+  expect(snapshot.selection.trace_id).toBeNull();
+  expect(snapshot.selection.route_id).toBeNull();
+  expect(snapshot.topology.summary.returned_edges).toBe(1);
+  expect(snapshot).not.toHaveProperty("trace_detail");
+});
