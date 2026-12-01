@@ -26,6 +26,37 @@ def _as_float(value: Any) -> Optional[float]:
         return None
 
 
+ENDPOINT_METADATA_FIELDS = (
+    "src_host",
+    "dest_host",
+    "src_site",
+    "dest_site",
+    "src_netsite",
+    "dest_netsite",
+    "src_rcsite",
+    "dest_rcsite",
+)
+
+
+def _endpoint_metadata(record: Dict[str, Any]) -> Dict[str, str]:
+    metadata: Dict[str, str] = {}
+    for field in ENDPOINT_METADATA_FIELDS:
+        value = record.get(field)
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            metadata[field] = text
+
+    measurement_agent = record.get("MA")
+    if measurement_agent is not None:
+        text = str(measurement_agent).strip()
+        if text:
+            metadata["measurement_agent"] = text
+
+    return metadata
+
+
 def _is_ipv6(src: str, record: Dict[str, Any]) -> bool:
     explicit = record.get("ipv6")
     if explicit is not None:
@@ -132,6 +163,7 @@ def iter_edge_observations(
         "canonical_route_id": canonical,
         "destination_reached": bool(record.get("destination_reached")),
         "ipv6": _is_ipv6(src, record),
+        **_endpoint_metadata(record),
     }
 
     pairs = [(src, 0, None, hops[0], ttls[0], 0)]
