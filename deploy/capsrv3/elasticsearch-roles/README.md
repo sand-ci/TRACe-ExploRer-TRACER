@@ -94,11 +94,15 @@ created and verified.
    `--apply` to verify privileges and inspect current authorization/stats, then
    rerun with `--apply`. Confirm it remains started/green and advances
    checkpoints without index/search failures.
-8. Split health into its own env only after the systemd service and AGLT2 CheckMK
-   wrapper have both been updated to use the same health credential.
-9. Re-run `tracer-health-check` and verify CheckMK plus the frontend health
-   drawer remain healthy.
-10. Remove the old broad development credential from capsrv3.
+8. Update the AGLT2 Ansible-managed CheckMK wrapper so it sources
+   `/etc/tracer/health.env`, apply that Ansible change to capsrv3, then run
+   `deploy/capsrv3/bin/cutover-es-health-identity.sh` with the verified
+   `tracer-health` candidate env. The helper refuses to proceed unless the
+   installed CheckMK wrapper already references the dedicated health env.
+9. Re-run `tracer-health-check`, the local CheckMK wrapper, and the frontend
+   health drawer validation.
+10. Remove the old broad development credential from capsrv3 only after API,
+    worker, transform, and health identities are all proven independently.
 
 ## Verification payloads
 
@@ -224,3 +228,43 @@ the before/update/after transform responses. Retain that evidence until at least
 the next transform checkpoint has advanced and normal TRACER health remains green.
 
 Do not grant privileges on Elasticsearch internal `.transform-internal*` indices.
+
+
+## Coordinated health credential cutover
+
+Health is the only runtime identity that spans both the TRACER repository and
+AGLT2 Ansible. The systemd health service and CheckMK local wrapper must switch
+to the same credential source together.
+
+The repository contains:
+
+- `deploy/capsrv3/health.env.example`;
+- staged unit `deploy/capsrv3/systemd/tracer-health-check.health-env.service`;
+- guarded helper `deploy/capsrv3/bin/cutover-es-health-identity.sh`.
+
+Required order:
+
+1. Create/verify the `tracer-health` identity.
+2. Update the AGLT2 Ansible CheckMK wrapper to source
+   `/etc/tracer/health.env`.
+3. Apply that Ansible change to capsrv3.
+4. Confirm the installed
+   `/usr/lib/check_mk_agent/local/check_tracer` references
+   `/etc/tracer/health.env`.
+5. Run:
+
+   ```bash
+   bash deploy/capsrv3/bin/cutover-es-health-identity.sh \
+     /root/tracer-health.env.candidate
+   ```
+
+The helper verifies the candidate privilege set, backs up the installed unit/env,
+installs the dedicated env and staged health unit, runs the health service,
+checks the credential-sensitive transform/API checks, executes the CheckMK local
+wrapper, and rolls back automatically on failure.
+
+On success it creates
+`/etc/tracer/health-env-cutover.enabled`. Normal deployments use that marker to
+preserve the dedicated health-env systemd unit. Without the marker, deployments
+continue installing the legacy worker-env health unit, so merely merging this
+support does not activate the new credential.
