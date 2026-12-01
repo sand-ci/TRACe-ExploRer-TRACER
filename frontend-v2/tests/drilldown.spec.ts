@@ -579,8 +579,8 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
     name: "Selection inspector",
   });
   await expect(inspector.getByText("Neighbors")).toBeVisible();
-  await expect(inspector.getByText("Incoming")).toBeVisible();
-  await expect(inspector.getByText("Outgoing")).toBeVisible();
+  await expect(inspector.getByText("Incoming", { exact: true })).toBeVisible();
+  await expect(inspector.getByText("Outgoing", { exact: true })).toBeVisible();
   const connected = inspector.getByRole("region", {
     name: "Connected relationships",
   });
