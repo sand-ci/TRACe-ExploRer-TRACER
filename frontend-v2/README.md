@@ -351,3 +351,15 @@ one-minute transform, API status, and representative topology latency.
 
 A stale or unavailable snapshot is shown as **Unknown**, never silently as healthy.
 The frontend does not re-evaluate health thresholds; it presents the backend snapshot.
+
+
+## Graph hover context
+
+Pointer hover is intentionally transient and never replaces persistent selection.
+
+- hovering a router/ASN reveals a compact evidence card and briefly emphasizes directly connected observed relationships;
+- hovering a relationship shows endpoints, adjacency semantics, observation count, and router-view source-to-target RTT range when available;
+- gap relationships keep their dashed semantics;
+- selected node/edge/route/trace state always takes precedence over hover styling.
+
+Essential values remain available through the textual context inspector after selection; hover is an acceleration aid, not the only access path.
