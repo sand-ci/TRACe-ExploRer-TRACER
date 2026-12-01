@@ -62,3 +62,42 @@ for (const profile of profiles) {
     expect(pageErrors, pageErrors.map((error) => error.message).join("\n")).toEqual([]);
   });
 }
+
+
+test("renderer lab preserves shared node positions across nearby updates", async ({ page }) => {
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+
+  await page.goto("/?renderer_lab=semantic");
+
+  const graph = page.locator(
+    '.topology-panel[aria-label="Interactive topology graph"]',
+  );
+
+  await expect(graph).toHaveAttribute("data-renderer-ready", "true");
+  await expect(graph).toHaveAttribute("data-reused-node-positions", "0");
+  await expect(graph).toHaveAttribute("data-position-seeding", "deterministic");
+
+  await page.getByLabel("Validation profile").selectOption("overview");
+
+  await expect(page.locator(".renderer-lab-profile strong")).toHaveText(
+    "1,113 nodes · 1,831 edges",
+  );
+  await expect(graph).toHaveAttribute("data-renderer-ready", "true");
+  await expect(graph).toHaveAttribute("data-reused-node-positions", "10");
+  await expect(graph).toHaveAttribute("data-position-seeding", "continuity");
+
+  await page.getByRole("button", { name: "Recreate graph" }).click();
+
+  const recreatedGraph = page.locator(
+    '.topology-panel[aria-label="Interactive topology graph"]',
+  );
+  await expect(recreatedGraph).toHaveAttribute("data-renderer-ready", "true");
+  await expect(recreatedGraph).toHaveAttribute("data-reused-node-positions", "0");
+  await expect(recreatedGraph).toHaveAttribute(
+    "data-position-seeding",
+    "deterministic",
+  );
+
+  expect(pageErrors, pageErrors.map((error) => error.message).join("\n")).toEqual([]);
+});
