@@ -109,6 +109,13 @@ def evaluate_worker_state(
     }
 
 
+# A continuous transform reports "indexing" while it processes a checkpoint and
+# "started" between checkpoints; both are healthy. A stuck "indexing" transform
+# is still caught by the checkpoint-lag thresholds below. Every other state
+# (stopped, stopping, aborting, failed) is critical.
+RUNNING_TRANSFORM_STATES = frozenset({"started", "indexing"})
+
+
 def evaluate_transform_stats(
     stats: dict[str, Any],
     *,
@@ -127,7 +134,7 @@ def evaluate_transform_stats(
     level = "ok"
     messages = []
 
-    if state != "started":
+    if state not in RUNNING_TRANSFORM_STATES:
         level = "critical"
         messages.append(f"transform state is {state or 'unknown'}")
     if health_status != "green":
