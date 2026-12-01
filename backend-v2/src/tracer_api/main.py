@@ -14,6 +14,7 @@ from .asn_directory import (
     lookup_asn_labels,
 )
 from .config import Settings
+from .corridor_compare import DEFAULT_MIN_SHARE, MIN_SHARE_RANGE, build_corridor_comparison
 from .corridor_summary import build_corridor_summary
 from .corridors import query_corridors
 from .elastic import build_client
@@ -308,6 +309,69 @@ def corridor_summary(
             "incomplete_traces": "no relationship to the destination is added when it did not reply",
             "rtt": "source_rtt_ms is source -> hop traceroute RTT, not link latency",
             "raw_evidence": "trace_id values resolve via /api/v2/traces/{trace_id}",
+        },
+        **result,
+    }
+
+
+@app.get("/api/v2/corridor/compare")
+def corridor_compare(
+    src_site: str = Query(..., min_length=1, max_length=253, description="Normalized source site_id"),
+    dest_site: str = Query(..., min_length=1, max_length=253, description="Normalized destination site_id"),
+    before_start: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
+    before_end: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
+    after_start: str = Query(..., description="ISO-8601 or now-<n>[smhd]"),
+    after_end: str = Query("now", description="ISO-8601 or now-<n>[smhd]"),
+    ipv6: Optional[bool] = Query(None),
+    min_share: float = Query(
+        DEFAULT_MIN_SHARE,
+        ge=MIN_SHARE_RANGE[0],
+        le=MIN_SHARE_RANGE[1],
+        description="Share of a period's traces for an item to count as present",
+    ),
+    common_host_pairs: bool = Query(True, description="Compare only host pairs measured in both periods"),
+):
+    try:
+        result = build_corridor_comparison(
+            es_client(),
+            index=settings().es_index_edges,
+            src_site=src_site,
+            dest_site=dest_site,
+            before_start=before_start,
+            before_end=before_end,
+            after_start=after_start,
+            after_end=after_end,
+            ipv6=ipv6,
+            min_share=min_share,
+            common_host_pairs=common_host_pairs,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Required edge-observation index is not available for corridor comparison",
+        ) from exc
+
+    return {
+        "source": {**OBSERVATION_SOURCE, "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
+        "filters": {
+            "src_site": src_site,
+            "dest_site": dest_site,
+            "ipv6": ipv6,
+            "before": {"start": before_start, "end": before_end},
+            "after": {"start": after_start, "end": after_end},
+        },
+        "semantics": {
+            "share": "fraction of a period's compared traces that traverse the item (distinct source_trace_id)",
+            "status": "gained/lost: share >= min_share in one period and < absent_share (min_share / 5) in the "
+            "other; shifted: otherwise |share change| >= min_share; shared: otherwise present in a period; "
+            "minor: below min_share in both",
+            "host_pairs": "by default only host pairs measured in both periods are compared",
+            "endpoints": "sites are resolved once over the span of both periods",
+            "relationships": "observed TTL-adjacent relationships; gaps are reported separately and never count as links",
+            "rtt": "median_source_rtt_ms is source -> hop traceroute RTT, not link latency",
+            "raw_evidence": "evidence trace_id values resolve via /api/v2/traces/{trace_id}",
         },
         **result,
     }
