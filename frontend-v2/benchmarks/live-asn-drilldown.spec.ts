@@ -109,7 +109,7 @@ test("live production ASN overview drill-down", async ({ page }) => {
   );
   expect(
     resolvedLabels.length,
-    "RIPEstat enrichment returned no holder names",
+    "ASN holder enrichment returned no holder names",
   ).toBeGreaterThan(0);
 
   const sampleLabel = resolvedLabels[0];
@@ -282,7 +282,7 @@ test("live production ASN overview drill-down", async ({ page }) => {
     "- Raw source authoritative indicator: visible",
     `- Console errors: ${consoleErrors.length}`,
     "",
-    "This is live browser correctness evidence for ASN overview, cached RIPEstat holder enrichment, holder-name search, and drill-down against the deployed same-origin frontend/API path.",
+    "This is live browser correctness evidence for ASN overview, cached ASN holder enrichment (ps_asns with RIPEstat fallback), holder-name search, and drill-down against the deployed same-origin frontend/API path.",
     "",
   ].join("\n");
 

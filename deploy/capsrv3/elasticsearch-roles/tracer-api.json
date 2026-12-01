@@ -27,6 +27,14 @@
         "read",
         "view_index_metadata"
       ]
+    },
+    {
+      "names": [
+        "ps_asns"
+      ],
+      "privileges": [
+        "read"
+      ]
     }
   ]
 }

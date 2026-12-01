@@ -7,7 +7,12 @@ from typing import List, Optional
 from fastapi import FastAPI, HTTPException, Query
 from elasticsearch import NotFoundError
 
-from .asn_directory import ASN_LABEL_CACHE_TTL_SECONDS, lookup_asn_holders
+from .asn_directory import (
+    ASN_LABEL_CACHE_TTL_SECONDS,
+    ASN_LABEL_FAILURE_TTL_SECONDS,
+    RIPESTAT_FALLBACK_LIMIT,
+    lookup_asn_labels,
+)
 from .config import Settings
 from .corridor_summary import build_corridor_summary
 from .corridors import query_corridors
@@ -543,16 +548,20 @@ def asn_labels(
     if any(value < 1 or value > 4294967295 for value in unique):
         raise HTTPException(status_code=400, detail="ASN values must be between 1 and 4294967295")
 
-    holders = lookup_asn_holders(unique)
+    labels, diagnostics = lookup_asn_labels(unique, es=es_client(), index=settings().es_index_asn)
     return {
         "source": {
-            "name": "RIPEstat",
-            "endpoint": "as-overview",
+            "name": "ps_asns",
+            "index": settings().es_index_asn,
+            "fallback": "RIPEstat as-overview",
+            "fallback_limit_per_request": RIPESTAT_FALLBACK_LIMIT,
             "semantics": "registered ASN holder name",
             "cache_ttl_seconds": ASN_LABEL_CACHE_TTL_SECONDS,
+            "failure_cache_ttl_seconds": ASN_LABEL_FAILURE_TTL_SECONDS,
         },
+        "diagnostics": diagnostics,
         "labels": [
-            {"asn": value, "holder": holders.get(value)}
+            {"asn": value, "holder": labels[value].holder, "source": labels[value].source}
             for value in unique
         ],
     }

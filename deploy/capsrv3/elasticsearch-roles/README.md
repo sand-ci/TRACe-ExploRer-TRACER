@@ -32,6 +32,8 @@ Required operations:
 - read raw traceroutes for authoritative trace detail;
 - read edge observations for filtered/gap/ASN queries;
 - read one-minute rollups for normal router topology;
+- read `ps_asns` (ASN -> holder name) for `/api/v2/asn/labels`; without it the
+  API falls back to the slower external RIPEstat lookup;
 - inspect index existence/metadata for `/api/v2/status`.
 
 Role descriptor: [tracer-api.json](tracer-api.json)
