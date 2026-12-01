@@ -37,7 +37,12 @@ echo "==> Building frontend as $SERVICE_USER"
 as_tracer bash -c 'cd frontend-v2 && npm install && npm run build'
 
 echo "==> Installing managed health-check unit"
-install -m 0644 deploy/capsrv3/systemd/tracer-health-check.service /etc/systemd/system/
+if [[ -f /etc/tracer/health-env-cutover.enabled ]]; then
+  echo "    coordinated health-env cutover marker present"
+  install -m 0644     deploy/capsrv3/systemd/tracer-health-check.health-env.service     /etc/systemd/system/tracer-health-check.service
+else
+  install -m 0644     deploy/capsrv3/systemd/tracer-health-check.service     /etc/systemd/system/tracer-health-check.service
+fi
 systemctl daemon-reload
 
 echo "==> Validating systemd units"
