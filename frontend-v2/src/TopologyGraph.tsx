@@ -9,6 +9,7 @@ import type { SigmaOptions } from "sigma/types";
 import {
   extremityArrow,
   layerDashed,
+  layerFill,
   layerPlain,
   sdfCircle,
   sdfDiamond,
@@ -78,6 +79,10 @@ const rendererPrimitives = {
       innerBorderSize: { type: "number", default: 0 },
     },
     layers: [
+      // Base fill: layerBorder returns a fully transparent layer when its first
+      // (attribute-driven) border size is ~0, which is every plain router node.
+      // Without this layer those nodes are not drawn at all.
+      layerFill({ color: { attribute: "color" } }),
       layerBorder({
         borders: [
           {
