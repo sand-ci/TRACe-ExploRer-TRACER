@@ -1,5 +1,7 @@
 import { FormEvent, useMemo, useState } from "react";
 
+import SitePicker, { type SiteOption } from "./SitePicker";
+
 import type {
   AddressFamily,
   SelectedTopologyEdge,
@@ -24,6 +26,13 @@ interface WorkspaceRailProps {
   family: AddressFamily;
   sourceFilter: string;
   destinationFilter: string;
+  sourceSite: string;
+  destinationSite: string;
+  siteOptions: SiteOption[];
+  destinationOptions: SiteOption[];
+  directoryStatus: string;
+  destinationStatus: string;
+  measuredDestinationsOnly: boolean;
   includeGaps: boolean;
   loading: boolean;
   data: TopologyResponse | null;
@@ -38,6 +47,10 @@ interface WorkspaceRailProps {
   onFamilyChange: (value: AddressFamily) => void;
   onSourceFilterChange: (value: string) => void;
   onDestinationFilterChange: (value: string) => void;
+  onSourceSiteChange: (value: string) => void;
+  onDestinationSiteChange: (value: string) => void;
+  onSwapSites: () => void;
+  onMeasuredDestinationsOnlyChange: (value: boolean) => void;
   onIncludeGapsChange: (value: boolean) => void;
   onNodeSearchChange: (value: string) => void;
   onLoad: (event?: FormEvent) => void | Promise<void>;
@@ -79,6 +92,13 @@ export default function WorkspaceRail({
   family,
   sourceFilter,
   destinationFilter,
+  sourceSite,
+  destinationSite,
+  siteOptions,
+  destinationOptions,
+  directoryStatus,
+  destinationStatus,
+  measuredDestinationsOnly,
   includeGaps,
   loading,
   data,
@@ -93,6 +113,10 @@ export default function WorkspaceRail({
   onFamilyChange,
   onSourceFilterChange,
   onDestinationFilterChange,
+  onSourceSiteChange,
+  onDestinationSiteChange,
+  onSwapSites,
+  onMeasuredDestinationsOnlyChange,
   onIncludeGapsChange,
   onNodeSearchChange,
   onLoad,
@@ -150,6 +174,7 @@ export default function WorkspaceRail({
 
   const hasExploration = Boolean(focusedNode || selectedEdge);
   const hasPathFilters = Boolean(sourceFilter || destinationFilter);
+  const hasSites = Boolean(sourceSite || destinationSite);
 
   function applyQuickRange(rangeStart: string) {
     onStartChange(rangeStart);
@@ -302,46 +327,118 @@ export default function WorkspaceRail({
           </label>
         )}
 
-        <div className="rail-path-context">
+        <div className="rail-path-context rail-corridor" aria-label="Site corridor">
           <div className="rail-subheading">
-            <span className="metric-label">Optional path context</span>
-            {hasPathFilters && (
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => {
-                  onSourceFilterChange("");
-                  onDestinationFilterChange("");
-                }}
-              >
-                Clear
-              </button>
+            <span className="metric-label">Site corridor</span>
+            {hasSites && (
+              <span className="rail-subheading-actions">
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={onSwapSites}
+                  aria-label="Swap source and destination sites"
+                >
+                  Swap
+                </button>
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => {
+                    onSourceSiteChange("");
+                    onDestinationSiteChange("");
+                  }}
+                >
+                  Clear
+                </button>
+              </span>
             )}
           </div>
 
-          <label>
-            Source IP
-            <input
-              value={sourceFilter}
-              placeholder="Any source"
-              onChange={(event) => onSourceFilterChange(event.target.value)}
-            />
-          </label>
+          <SitePicker
+            label="Source site"
+            value={sourceSite}
+            options={siteOptions}
+            onChange={onSourceSiteChange}
+            placeholder="Site, institution, host or IP"
+            hint={directoryStatus}
+          />
 
-          <label>
-            Destination IP
-            <input
-              value={destinationFilter}
-              placeholder="Any destination"
-              onChange={(event) =>
-                onDestinationFilterChange(event.target.value)
-              }
-            />
-          </label>
+          <SitePicker
+            label="Destination site"
+            value={destinationSite}
+            options={measuredDestinationsOnly && destinationOptions.length > 0 ? destinationOptions : siteOptions}
+            onChange={onDestinationSiteChange}
+            placeholder={sourceSite ? "Measured destinations first" : "Site, institution, host or IP"}
+            hint={destinationStatus}
+          />
+
+          {sourceSite && (
+            <label className="checkbox-control rail-inline-checkbox">
+              <span className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={measuredDestinationsOnly}
+                  onChange={(event) => onMeasuredDestinationsOnlyChange(event.target.checked)}
+                />
+                <span>Only destinations measured from the source</span>
+              </span>
+            </label>
+          )}
+
+          {hasSites && (
+            <p className="rail-note">
+              Site, route and trace evidence comes from the 48 h observation stream.
+            </p>
+          )}
+
+          <details className="rail-advanced" open={hasPathFilters}>
+            <summary>Advanced: endpoint IPs</summary>
+            <div className="rail-subheading">
+              <span className="metric-label">Exact endpoint IP</span>
+              {hasPathFilters && (
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => {
+                    onSourceFilterChange("");
+                    onDestinationFilterChange("");
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <label>
+              Source IP
+              <input
+                value={sourceFilter}
+                placeholder={sourceSite ? "Using source site" : "Any source"}
+                disabled={Boolean(sourceSite)}
+                onChange={(event) => onSourceFilterChange(event.target.value)}
+              />
+            </label>
+
+            <label>
+              Destination IP
+              <input
+                value={destinationFilter}
+                placeholder={destinationSite ? "Using destination site" : "Any destination"}
+                disabled={Boolean(destinationSite)}
+                onChange={(event) =>
+                  onDestinationFilterChange(event.target.value)
+                }
+              />
+            </label>
+          </details>
         </div>
 
         <button className="rail-load-button" type="submit" disabled={loading}>
-          {loading ? "Loading topology..." : "Load topology"}
+          {loading
+            ? "Loading..."
+            : sourceSite && destinationSite
+              ? "Load corridor"
+              : "Load topology"}
         </button>
       </form>
 

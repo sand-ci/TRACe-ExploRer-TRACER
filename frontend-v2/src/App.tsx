@@ -1,19 +1,39 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchAsnLabels, fetchAsnTopology, fetchHealth, fetchTopology } from "./api";
+import {
+  fetchAsnLabels,
+  fetchAsnTopology,
+  fetchCorridorSummary,
+  fetchCorridors,
+  fetchHealth,
+  fetchSites,
+  fetchTopology,
+  fetchTraceDetail,
+} from "./api";
 import ContextInspector from "./ContextInspector";
+import CorridorPanel from "./CorridorPanel";
+import { corridorRouteOverlay } from "./corridorOverlay";
 import DrilldownPanel from "./DrilldownPanel";
 import HealthDrawer from "./HealthDrawer";
 import HelpDrawer from "./HelpDrawer";
+import { provenance } from "./siteIdentity";
+import type { SiteOption } from "./SitePicker";
 import TopologyGraph from "./TopologyGraph";
+import { readInvestigationState, writeInvestigationState } from "./urlState";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
+  CorridorRecentTrace,
+  CorridorRoute,
+  CorridorRow,
+  CorridorSummaryResponse,
   HealthResponse,
   HealthStatus,
   RouteSummary,
   SelectedTopologyEdge,
-  TopologyEdge,
+  SiteDirectoryEntry,
+  SiteResolutionSide,
+  SitesResponse,
   TopologyResponse,
   TopologyView,
   TraceDetailResponse,
@@ -49,21 +69,68 @@ function selectValidationEdge(
     : null;
 }
 
-
 function topologySnapshotFilename(view: TopologyView): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   return `tracer-topology-${view}-${timestamp}.json`;
 }
 
+function directoryOption(site: SiteDirectoryEntry): SiteOption {
+  return {
+    site_id: site.site_id,
+    site_name: site.site_name,
+    identity_source: site.identity_source,
+    search: [
+      ...site.hosts,
+      ...site.ips,
+      ...site.institutes,
+      ...site.countries,
+      ...site.netsites,
+      ...site.raw_rcsites,
+      ...site.raw_sites,
+    ],
+    traces: site.trace_count,
+    detail: `${site.hosts.length || site.ips.length} endpoint${(site.hosts.length || site.ips.length) === 1 ? "" : "s"}`,
+  };
+}
+
+function corridorOption(row: CorridorRow, directory: Map<string, SiteOption>): SiteOption {
+  const known = directory.get(row.destination.site_id);
+  return {
+    site_id: row.destination.site_id,
+    site_name: row.destination.site_name,
+    identity_source: row.destination.identity_source,
+    search: known?.search ?? [],
+    traces: row.trace_count,
+    detail: `${row.host_pair_count} host pair${row.host_pair_count === 1 ? "" : "s"} · ${row.address_families.join(" + ")}`,
+  };
+}
+
+function asnsFromCorridor(summary: CorridorSummaryResponse | null): number[] {
+  if (!summary) return [];
+  const values = new Set<number>();
+  for (const group of summary.as_path_groups.slice(0, 12)) group.as_path.forEach((asn) => values.add(asn));
+  for (const route of summary.routes) (route.as_path ?? []).forEach((asn) => values.add(asn));
+  return [...values];
+}
+
+function siteContextLabel(side: SiteResolutionSide | null | undefined, fallback: string | null): string {
+  if (!side) return fallback || "";
+  const label = provenance(side.identity_source);
+  return `${side.site_name ?? side.site_id} (${label.short})`;
+}
+
 export default function App() {
-  const [start, setStart] = useState("now-1h");
-  const [end, setEnd] = useState("now");
-  const [coverage, setCoverage] = useState(90);
-  const [view, setView] = useState<TopologyView>("asn");
-  const [family, setFamily] = useState<AddressFamily>("all");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [destinationFilter, setDestinationFilter] = useState("");
-  const [includeGaps, setIncludeGaps] = useState(false);
+  const initial = useMemo(() => readInvestigationState(window.location.search), []);
+  const [start, setStart] = useState(initial.state.start);
+  const [end, setEnd] = useState(initial.state.end);
+  const [coverage, setCoverage] = useState(initial.state.coverage);
+  const [view, setView] = useState<TopologyView>(initial.state.view);
+  const [family, setFamily] = useState<AddressFamily>(initial.state.family);
+  const [sourceFilter, setSourceFilter] = useState(initial.state.src);
+  const [destinationFilter, setDestinationFilter] = useState(initial.state.dest);
+  const [sourceSite, setSourceSite] = useState(initial.state.srcSite);
+  const [destinationSite, setDestinationSite] = useState(initial.state.destSite);
+  const [includeGaps, setIncludeGaps] = useState(initial.state.includeGaps);
   const [data, setData] = useState<TopologyResponse | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<SelectedTopologyEdge | null>(null);
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
@@ -80,6 +147,25 @@ export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthError, setHealthError] = useState<string | null>(null);
+
+  // Site directory (recent window, cached server-side) and measured destinations.
+  const [directory, setDirectory] = useState<SitesResponse | null>(null);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [measured, setMeasured] = useState<CorridorRow[] | null>(null);
+  const [measuredLoading, setMeasuredLoading] = useState(false);
+  const [measuredError, setMeasuredError] = useState<string | null>(null);
+  const [measuredOnly, setMeasuredOnly] = useState(true);
+
+  // Corridor investigation.
+  const [corridor, setCorridor] = useState<CorridorSummaryResponse | null>(null);
+  const [corridorError, setCorridorError] = useState<string | null>(null);
+  const [corridorRoute, setCorridorRoute] = useState<CorridorRoute | null>(null);
+  const [corridorTraceId, setCorridorTraceId] = useState<string | null>(null);
+  const [corridorTraceDetail, setCorridorTraceDetail] = useState<TraceDetailResponse | null>(null);
+  const [corridorTraceLoading, setCorridorTraceLoading] = useState(false);
+  const [corridorTraceError, setCorridorTraceError] = useState<string | null>(null);
+  const corridorTraceGeneration = useRef(0);
+  const autoLoaded = useRef(false);
 
   async function refreshHealth() {
     setHealthLoading(true);
@@ -104,6 +190,85 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setDirectoryError(null);
+    fetchSites({ family })
+      .then((response) => {
+        if (!cancelled) setDirectory(response);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setDirectory(null);
+        setDirectoryError(err instanceof Error ? err.message : "Site directory unavailable");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [family]);
+
+  useEffect(() => {
+    if (!sourceSite) {
+      setMeasured(null);
+      setMeasuredError(null);
+      return;
+    }
+    let cancelled = false;
+    setMeasuredLoading(true);
+    setMeasuredError(null);
+    // Debounced: the window inputs change on every keystroke.
+    const timer = window.setTimeout(() => {
+      fetchCorridors({ start, end, family, srcSite: sourceSite })
+        .then((response) => {
+          if (!cancelled) setMeasured(response.corridors);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setMeasured(null);
+          setMeasuredError(err instanceof Error ? err.message : "Corridor discovery failed");
+        })
+        .finally(() => {
+          if (!cancelled) setMeasuredLoading(false);
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [sourceSite, start, end, family]);
+
+  const siteOptions = useMemo(
+    () => (directory?.sites ?? []).map(directoryOption),
+    [directory],
+  );
+  const siteOptionMap = useMemo(
+    () => new Map(siteOptions.map((option) => [option.site_id, option])),
+    [siteOptions],
+  );
+  const destinationOptions = useMemo(
+    () => (measured ?? []).map((row) => corridorOption(row, siteOptionMap)),
+    [measured, siteOptionMap],
+  );
+
+  const directoryStatus = directoryError
+    ? "Site directory unavailable; a known site ID can still be typed."
+    : directory
+      ? `${directory.sites.length.toLocaleString()} sites measured in the last 2 h${
+          directory.diagnostics.scan_truncated || directory.diagnostics.limit_truncated
+            ? " (directory truncated)"
+            : ""
+        }; any site ID can be typed.`
+      : "Loading recent site directory…";
+  const destinationStatus = !sourceSite
+    ? "Choose a source to list measured destinations."
+    : measuredLoading
+      ? "Finding destinations measured from the source…"
+      : measuredError
+        ? "Measured destinations unavailable; all recent sites are listed."
+        : measured && measured.length > 0
+          ? `${measured.length.toLocaleString()} destination${measured.length === 1 ? "" : "s"} measured from the source in this window.`
+          : "No destinations measured from this source in this window.";
+
   const effectiveHealthStatus: HealthStatus =
     health?.status ?? "unknown";
   const healthLabel =
@@ -115,38 +280,103 @@ export default function App() {
           ? "Critical"
           : "Unknown";
 
-  function clearExploration() {
+  function clearCorridorSelection() {
+    corridorTraceGeneration.current += 1;
+    setCorridorRoute(null);
+    setCorridorTraceId(null);
+    setCorridorTraceDetail(null);
+    setCorridorTraceLoading(false);
+    setCorridorTraceError(null);
+  }
+
+  function clearGraphSelection() {
     setFocusedNode(null);
     setSelectedEdge(null);
     setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
     setComparisonRouteDetail(null);
     setActiveTraceDetail(null);
+  }
+
+  function clearExploration() {
+    clearGraphSelection();
+    clearCorridorSelection();
   }
 
   function focusNode(nodeId: string) {
+    clearExploration();
     setFocusedNode(nodeId);
-    setSelectedEdge(null);
-    setSelectedRouteSummary(null);
-    setActiveRouteDetail(null);
-    setComparisonRouteDetail(null);
-    setActiveTraceDetail(null);
   }
 
   function selectRelationship(edge: SelectedTopologyEdge) {
-    setFocusedNode(null);
+    clearExploration();
     setSelectedEdge(edge);
-    setSelectedRouteSummary(null);
-    setActiveRouteDetail(null);
-    setComparisonRouteDetail(null);
-    setActiveTraceDetail(null);
+  }
+
+  function selectCorridorRoute(route: CorridorRoute | null) {
+    clearGraphSelection();
+    clearCorridorSelection();
+    setCorridorRoute(route);
+  }
+
+  async function selectCorridorTrace(trace: CorridorRecentTrace | null) {
+    const generation = ++corridorTraceGeneration.current;
+    setCorridorTraceId(trace?.trace_id ?? null);
+    setCorridorTraceDetail(null);
+    setCorridorTraceError(null);
+    if (!trace) {
+      setCorridorTraceLoading(false);
+      return;
+    }
+    setCorridorTraceLoading(true);
+    try {
+      const detail = await fetchTraceDetail(trace.trace_id);
+      if (corridorTraceGeneration.current === generation) setCorridorTraceDetail(detail);
+    } catch (err) {
+      if (corridorTraceGeneration.current === generation) {
+        setCorridorTraceError(err instanceof Error ? err.message : "Trace detail request failed");
+      }
+    } finally {
+      if (corridorTraceGeneration.current === generation) setCorridorTraceLoading(false);
+    }
+  }
+
+  function changeSourceSite(value: string) {
+    setSourceSite(value);
+    if (value) setSourceFilter("");
+  }
+
+  function changeDestinationSite(value: string) {
+    setDestinationSite(value);
+    if (value) setDestinationFilter("");
+  }
+
+  function swapSites() {
+    setSourceSite(destinationSite);
+    setDestinationSite(sourceSite);
   }
 
   async function loadTopology(event?: FormEvent) {
     event?.preventDefault();
     setLoading(true);
     setError(null);
+    setCorridorError(null);
     clearExploration();
+
+    const srcSite = sourceSite.trim();
+    const destSite = destinationSite.trim();
+    writeInvestigationState({
+      start,
+      end,
+      coverage,
+      view,
+      family,
+      includeGaps: view === "router" ? includeGaps : false,
+      srcSite,
+      destSite,
+      src: srcSite ? "" : sourceFilter.trim(),
+      dest: destSite ? "" : destinationFilter.trim(),
+    });
 
     try {
       const query = {
@@ -155,37 +385,46 @@ export default function App() {
         coverage,
         family,
         includeGaps: view === "router" ? includeGaps : false,
-        src: sourceFilter.trim() || undefined,
-        dest: destinationFilter.trim() || undefined,
+        src: srcSite ? undefined : sourceFilter.trim() || undefined,
+        dest: destSite ? undefined : destinationFilter.trim() || undefined,
+        srcSite: srcSite || undefined,
+        destSite: destSite || undefined,
       };
-      const result =
-        view === "asn" ? await fetchAsnTopology(query) : await fetchTopology(query);
+      const corridorRequest =
+        srcSite && destSite
+          ? fetchCorridorSummary({ start, end, family, srcSite, destSite }).catch((err) => {
+              setCorridorError(err instanceof Error ? err.message : "Corridor summary request failed");
+              return null;
+            })
+          : Promise.resolve(null);
+      const [result, corridorResult] = await Promise.all([
+        view === "asn" ? fetchAsnTopology(query) : fetchTopology(query),
+        corridorRequest,
+      ]);
       setData(result);
+      setCorridor(corridorResult);
       setAsnHolders({});
 
+      const asns = new Set<number>(asnsFromCorridor(corridorResult));
       if (view === "asn") {
-        const asns = result.nodes
-          .map((node) =>
-            node.id.startsWith("AS")
-              ? Number.parseInt(node.id.slice(2), 10)
-              : Number.NaN,
-          )
-          .filter((value) => Number.isFinite(value) && value > 0);
-
-        if (asns.length > 0) {
-          void fetchAsnLabels(asns)
-            .then((response) => {
-              const holders = Object.fromEntries(
-                response.labels
-                  .filter((label) => Boolean(label.holder))
-                  .map((label) => [`AS${label.asn}`, label.holder as string]),
-              );
-              setAsnHolders(holders);
-            })
-            .catch(() => {
-              // ASN holder names are supplementary; topology remains usable without them.
-            });
+        for (const node of result.nodes) {
+          const value = node.id.startsWith("AS") ? Number.parseInt(node.id.slice(2), 10) : Number.NaN;
+          if (Number.isFinite(value) && value > 0) asns.add(value);
         }
+      }
+      if (asns.size > 0) {
+        void fetchAsnLabels([...asns].slice(0, 100))
+          .then((response) => {
+            const holders = Object.fromEntries(
+              response.labels
+                .filter((label) => Boolean(label.holder))
+                .map((label) => [`AS${label.asn}`, label.holder as string]),
+            );
+            setAsnHolders(holders);
+          })
+          .catch(() => {
+            // ASN holder names are supplementary; topology remains usable without them.
+          });
       }
 
       const edgeRank = validationEdgeRank();
@@ -194,11 +433,21 @@ export default function App() {
       }
     } catch (err) {
       setData(null);
+      setCorridor(null);
       setError(err instanceof Error ? err.message : "Topology request failed");
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    // Deep links (for example from ps-triage) load immediately.
+    if (autoLoaded.current) return;
+    autoLoaded.current = true;
+    const { state } = initial;
+    if (state.srcSite || state.destSite || state.src || state.dest) void loadTopology();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function exportTopologySnapshot() {
     if (!data) return;
@@ -216,12 +465,14 @@ export default function App() {
         include_gaps: view === "router" ? includeGaps : false,
         source: sourceFilter.trim() || null,
         destination: destinationFilter.trim() || null,
+        source_site: data.filters.src_site ?? null,
+        destination_site: data.filters.dest_site ?? null,
       },
       selection: {
         focused_node: focusedNode,
         edge: selectedEdge,
-        route_id: selectedRouteSummary?.route_id ?? activeRouteDetail?.route_id ?? null,
-        trace_id: activeTraceDetail?.trace_id ?? null,
+        route_id: selectedRouteSummary?.route_id ?? activeRouteDetail?.route_id ?? corridorRoute?.route_id ?? null,
+        trace_id: activeTraceDetail?.trace_id ?? corridorTraceDetail?.trace_id ?? null,
       },
       topology: data,
     };
@@ -239,6 +490,11 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
+  const corridorRouteDetail = corridorRoute ? corridorRouteOverlay(corridorRoute) : null;
+  const graphRouteDetail = activeRouteDetail ?? corridorRouteDetail;
+  const graphTraceDetail = activeTraceDetail ?? corridorTraceDetail;
+  const siteContext = data?.site_resolution ?? null;
+
   function renderWorkspaceRail() {
     return (
       <WorkspaceRail
@@ -249,6 +505,13 @@ export default function App() {
         family={family}
         sourceFilter={sourceFilter}
         destinationFilter={destinationFilter}
+        sourceSite={sourceSite}
+        destinationSite={destinationSite}
+        siteOptions={siteOptions}
+        destinationOptions={destinationOptions}
+        directoryStatus={directoryStatus}
+        destinationStatus={destinationStatus}
+        measuredDestinationsOnly={measuredOnly}
         includeGaps={includeGaps}
         loading={loading}
         data={data}
@@ -266,6 +529,10 @@ export default function App() {
         onFamilyChange={setFamily}
         onSourceFilterChange={setSourceFilter}
         onDestinationFilterChange={setDestinationFilter}
+        onSourceSiteChange={changeSourceSite}
+        onDestinationSiteChange={changeDestinationSite}
+        onSwapSites={swapSites}
+        onMeasuredDestinationsOnlyChange={setMeasuredOnly}
         onIncludeGapsChange={setIncludeGaps}
         onNodeSearchChange={setNodeSearch}
         onLoad={loadTopology}
@@ -292,7 +559,11 @@ export default function App() {
             <div className="header-title-row">
               <h1>Topology explorer</h1>
               <span className="mode-badge">
-                {view === "asn" ? "ASN overview" : "Router topology"}
+                {corridor
+                  ? "Site corridor"
+                  : view === "asn"
+                    ? "ASN overview"
+                    : "Router topology"}
               </span>
             </div>
           </div>
@@ -379,10 +650,11 @@ export default function App() {
           <section className="panel topology-empty-state" aria-label="Topology canvas">
             <div>
               <p className="eyebrow">Topology canvas</p>
-              <h2>Choose a window and load topology</h2>
+              <h2>Choose sites or a window and load</h2>
               <p>
-                Start with the one-hour, 90% ASN overview for a compact network-level
-                view, or switch to router topology for hop-level investigation.
+                Pick a source and destination site to investigate the measured corridor
+                between them, or start from the one-hour, 90% ASN overview for a
+                network-level view.
               </p>
             </div>
           </section>
@@ -412,16 +684,22 @@ export default function App() {
 
       {data && (
         <>
-          {(data.filters.src || data.filters.dest) && (
+          {(data.filters.src || data.filters.dest || siteContext) && (
             <section className="path-context-banner" aria-label="Active path context">
               <span className="metric-label">Active path context</span>
               <strong>
-                {data.filters.src || "Any source"}{" "}
+                {siteContext?.source
+                  ? siteContextLabel(siteContext.source, data.filters.src_site ?? null)
+                  : data.filters.src || "Any source"}{" "}
                 <span aria-hidden="true">→</span>{" "}
-                {data.filters.dest || "Any destination"}
+                {siteContext?.destination
+                  ? siteContextLabel(siteContext.destination, data.filters.dest_site ?? null)
+                  : data.filters.dest || "Any destination"}
               </strong>
               <span>
-                Topology and route drill-down are constrained to traceroutes matching this context.
+                {siteContext
+                  ? "Topology and drill-down use every endpoint resolved for the selected sites in this window."
+                  : "Topology and route drill-down are constrained to traceroutes matching this context."}
               </span>
             </section>
           )}
@@ -430,29 +708,41 @@ export default function App() {
             {renderWorkspaceRail()}
 
             <div className="topology-center-stack">
+              {corridorError && (
+                <section className="panel error-panel" role="alert">
+                  <h2>Corridor summary failed</h2>
+                  <p>{corridorError}</p>
+                </section>
+              )}
+              {corridor && (
+                <CorridorPanel
+                  summary={corridor}
+                  asnHolders={asnHolders}
+                  selectedRouteId={corridorRoute?.route_id ?? null}
+                  selectedTraceId={corridorTraceId}
+                  traceDetail={corridorTraceDetail}
+                  traceLoading={corridorTraceLoading}
+                  traceError={corridorTraceError}
+                  onSelectRoute={selectCorridorRoute}
+                  onSelectTrace={(trace) => void selectCorridorTrace(trace)}
+                />
+              )}
+
               <TopologyGraph
                 data={data}
                 focusedNodeId={focusedNode}
                 selectedEdge={selectedEdge}
-                routeDetail={activeRouteDetail}
+                routeDetail={graphRouteDetail}
                 comparisonRouteDetail={comparisonRouteDetail}
-                traceDetail={activeTraceDetail}
+                traceDetail={graphTraceDetail}
                 asnHolders={asnHolders}
                 onSelectNode={(node) => {
+                  clearExploration();
                   setFocusedNode(node);
-                  setSelectedEdge(null);
-                  setSelectedRouteSummary(null);
-                  setActiveRouteDetail(null);
-                  setComparisonRouteDetail(null);
-                  setActiveTraceDetail(null);
                 }}
                 onSelectEdge={(edge) => {
+                  clearExploration();
                   setSelectedEdge(edge ? { ...edge, kind: view } : null);
-                  setFocusedNode(null);
-                  setSelectedRouteSummary(null);
-                  setActiveRouteDetail(null);
-                  setComparisonRouteDetail(null);
-                  setActiveTraceDetail(null);
                 }}
               />
 
@@ -463,6 +753,8 @@ export default function App() {
                   end={data.window.end}
                   sourceFilter={data.filters.src ?? undefined}
                   destinationFilter={data.filters.dest ?? undefined}
+                  sourceSite={data.filters.src_site ?? undefined}
+                  destinationSite={data.filters.dest_site ?? undefined}
                   onRouteSelectionChange={setSelectedRouteSummary}
                   onRouteDetailChange={setActiveRouteDetail}
                   onComparisonDetailChange={setComparisonRouteDetail}
@@ -484,8 +776,8 @@ export default function App() {
               focusedNodeId={focusedNode}
               selectedEdge={selectedEdge}
               routeSummary={selectedRouteSummary}
-              routeDetail={activeRouteDetail}
-              traceDetail={activeTraceDetail}
+              routeDetail={graphRouteDetail}
+              traceDetail={graphTraceDetail}
               asnHolders={asnHolders}
               onSelectRelationship={selectRelationship}
               onClear={clearExploration}

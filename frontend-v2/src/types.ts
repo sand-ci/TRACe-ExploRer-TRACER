@@ -38,8 +38,11 @@ export interface TopologyResponse {
     ipv6: boolean | null;
     src: string | null;
     dest: string | null;
+    src_site?: string | null;
+    dest_site?: string | null;
     include_gaps: boolean;
   };
+  site_resolution?: SiteResolution | null;
   summary: {
     total_observations: number;
     returned_observations: number;
@@ -82,6 +85,18 @@ export interface RouteSummary {
   first_seen: string | null;
   last_seen: string | null;
   representative_trace_id: string | null;
+  /** Present only with sort=observations (a real distinct-trace ranking). */
+  rank?: number;
+  share_of_scanned_traces?: number;
+}
+
+export interface RouteRanking {
+  basis: "distinct_traces";
+  complete: boolean;
+  traces_scanned: number;
+  routes_found: number;
+  scan_limit: number;
+  scan_truncated: boolean;
 }
 
 export interface RouteListResponse {
@@ -100,7 +115,13 @@ export interface RouteListResponse {
     route_id: string | null;
     from_asn?: number | null;
     to_asn?: number | null;
+    src_site?: string | null;
+    dest_site?: string | null;
+    sort?: "route_id" | "observations";
   };
+  ordering?: string;
+  ranking?: RouteRanking | null;
+  site_resolution?: SiteResolution | null;
   summary: {
     returned_routes: number;
   };
@@ -194,4 +215,286 @@ export interface HealthResponse {
   stale: boolean;
   checks: HealthCheck[];
   message: string;
+}
+
+// ---- Site-to-site investigation -------------------------------------------
+
+export type IdentitySource =
+  | "cric_host"
+  | "override"
+  | "raw_rcsite"
+  | "raw_netsite"
+  | "raw_site"
+  | "host"
+  | "ip";
+
+export interface CricRecord {
+  institute: string | null;
+  description: string | null;
+  country: string | null;
+}
+
+export interface SiteDirectoryEntry {
+  site_id: string;
+  site_name: string;
+  identity_source: IdentitySource;
+  identity_sources_seen: IdentitySource[];
+  cric: CricRecord | null;
+  source_trace_count: number;
+  destination_trace_count: number;
+  trace_count: number;
+  source_endpoints: number;
+  destination_endpoints: number;
+  hosts: string[];
+  ips: string[];
+  netsites: string[];
+  raw_sites: string[];
+  raw_rcsites: string[];
+  countries: string[];
+  institutes: string[];
+  address_families: string[];
+  identity_conflicts: number;
+  override_endpoints?: number;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface RetentionStatus {
+  retention_hours: number;
+  window_parsed: boolean;
+  exceeds_retention: boolean | null;
+  retention_horizon?: string;
+  message: string;
+}
+
+export interface CacheInfo {
+  hit: boolean;
+  age_seconds: number;
+  ttl_seconds: number | null;
+}
+
+export interface SitesResponse {
+  window: { start: string; end: string };
+  diagnostics: {
+    scan_truncated: boolean;
+    matched_sites: number;
+    limit_truncated: boolean;
+    [key: string]: unknown;
+  };
+  cache?: CacheInfo;
+  retention?: RetentionStatus;
+  sites: SiteDirectoryEntry[];
+}
+
+export interface OverrideProvenance {
+  matched_on: "host" | "ip";
+  key: string;
+  site_id: string;
+  reason: string;
+  reviewed_by: string;
+  reviewed_at: string;
+  reference: string | null;
+  applied: boolean;
+}
+
+export interface ResolvedEndpoint {
+  ip: string;
+  ip_canonical: string | null;
+  host: string | null;
+  address_family: string | null;
+  site_id: string;
+  identity_source: IdentitySource;
+  cric_rcsite: string | null;
+  override: OverrideProvenance | null;
+  raw: { site: string | null; netsite: string | null; rcsite: string | null };
+  trace_count: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  historical_null_metadata: boolean;
+  metadata_variants: number;
+}
+
+export interface SiteResolutionSide {
+  site_id: string;
+  direction: "source" | "destination";
+  resolved: boolean;
+  site_name: string | null;
+  identity_source: IdentitySource | null;
+  identity_sources_seen: IdentitySource[];
+  cric: CricRecord | null;
+  hosts: string[];
+  ips: string[];
+  ips_canonical: string[];
+  address_families: string[];
+  endpoints: ResolvedEndpoint[];
+  diagnostics: { scan_truncated: boolean; [key: string]: unknown };
+}
+
+export interface SiteResolution {
+  source: SiteResolutionSide | null;
+  destination: SiteResolutionSide | null;
+  retention?: RetentionStatus;
+}
+
+export interface CorridorIdentity {
+  site_id: string;
+  site_name: string;
+  identity_source: IdentitySource;
+  identity_sources_seen?: IdentitySource[];
+  cric: CricRecord | null;
+}
+
+export interface CorridorRow {
+  source: CorridorIdentity;
+  destination: CorridorIdentity;
+  trace_count: number;
+  host_pair_count: number;
+  address_families: string[];
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface CorridorsResponse {
+  window: { start: string; end: string };
+  diagnostics: { scan_truncated: boolean; [key: string]: unknown };
+  site_resolution: SiteResolution;
+  corridors: CorridorRow[];
+}
+
+export interface CorridorHop {
+  ttl: number;
+  ip: string;
+  asn: number | null;
+  source_rtt_ms: number | null;
+}
+
+export interface CorridorRoutePath {
+  hops: CorridorHop[];
+  relationships: TraceRelationship[];
+  path_reconstruction: "complete" | "partial";
+  gap_relationships: number;
+  missing_hops: number;
+  anomalous_relationships: number;
+}
+
+export interface CorridorRecentTrace {
+  trace_id: string;
+  timestamp: string | null;
+  src: string | null;
+  dest: string | null;
+  ipv6: boolean | null;
+  destination_reached: boolean;
+}
+
+export interface CorridorRoute {
+  rank: number;
+  route_id: string;
+  legacy_route_sha1: string;
+  src: string | null;
+  src_canonical: string | null;
+  src_host: string | null;
+  dest: string | null;
+  dest_canonical: string | null;
+  dest_host: string | null;
+  address_family: string;
+  traces: number;
+  share: number;
+  destination_reached_traces: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  as_path: number[] | null;
+  as_path_key: string | null;
+  unknown_asn_replies: number | null;
+  representative_trace_id: string | null;
+  representative_destination_reached: boolean;
+  path: CorridorRoutePath | null;
+  recent_traces: CorridorRecentTrace[];
+}
+
+export interface AsPathGroup {
+  rank: number;
+  as_path_key: string;
+  as_path: number[];
+  traces: number;
+  share: number;
+  destination_reached_traces: number;
+  route_variants: number;
+  route_ids: string[];
+  router_level_variation: boolean;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface CorridorHostPair {
+  src_ip: string;
+  src_host: string | null;
+  dest_ip: string;
+  dest_host: string | null;
+  address_family: string;
+  traces: number;
+  destination_reached_traces: number;
+  route_variants: number;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface CorridorTimelineBucket {
+  start: string;
+  end: string;
+  traces: number;
+  destination_reached_traces: number;
+  routes: Record<string, number>;
+  other_routes: number;
+  as_paths: Record<string, number>;
+  other_as_paths: number;
+  unclassified_as_path: number;
+}
+
+export type CorridorEmptyReason =
+  | "source_site_unresolved"
+  | "destination_site_unresolved"
+  | "no_traces_in_window";
+
+export interface CorridorSummaryResponse {
+  window: { start: string; end: string };
+  filters: { src_site: string; dest_site: string; ipv6: boolean | null };
+  site_resolution: SiteResolution;
+  retention: RetentionStatus;
+  empty_reason: CorridorEmptyReason | null;
+  summary: {
+    traces: number;
+    host_pairs: number;
+    route_variants: number;
+    as_path_variants: number;
+    destination_reached_traces: number;
+    destination_reached_fraction: number | null;
+    first_seen: string | null;
+    last_seen: string | null;
+  };
+  ranking: {
+    basis: "distinct_traces";
+    complete: boolean;
+    traces_scanned: number;
+    scan_limit: number;
+    scan_truncated: boolean;
+    oldest_scanned: string | null;
+    routes_returned: number;
+  };
+  as_path_grouping: {
+    routes_with_paths: number;
+    path_route_limit: number;
+    traces_grouped: number;
+    traces_ungrouped: number;
+    coverage: number | null;
+  };
+  host_pairs: CorridorHostPair[];
+  routes: CorridorRoute[];
+  as_path_groups: AsPathGroup[];
+  timeline: {
+    basis: "requested_window" | "observed_span";
+    bucket_seconds: number;
+    route_ids: string[];
+    as_path_keys: string[];
+    buckets: CorridorTimelineBucket[];
+  } | null;
 }

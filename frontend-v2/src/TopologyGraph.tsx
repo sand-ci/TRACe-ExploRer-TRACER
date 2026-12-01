@@ -14,6 +14,7 @@ import {
   sdfDiamond,
 } from "sigma/rendering";
 
+import { canonicalIp } from "./ip";
 import type {
   SelectedTopologyEdge,
   TopologyResponse,
@@ -182,9 +183,35 @@ function scaledEdgeSize(
   return 0.8 + ratio * 5.2;
 }
 
-function roleForNode(id: string, data: TopologyResponse): NodeRole {
-  if (data.filters.src && id === data.filters.src) return "source";
-  if (data.filters.dest && id === data.filters.dest) return "destination";
+interface EndpointRoleSets {
+  sources: Set<string>;
+  destinations: Set<string>;
+}
+
+/**
+ * Endpoint markers from an explicit src/dest IP or from every endpoint a site
+ * resolved to. Node IDs are canonical (compressed IPv6) while endpoint values
+ * keep the producer's spelling, so both sides are canonicalized.
+ */
+export function endpointRoleSets(data: TopologyResponse): EndpointRoleSets {
+  const sources = new Set<string>();
+  const destinations = new Set<string>();
+  if (data.filters.src) sources.add(canonicalIp(data.filters.src));
+  if (data.filters.dest) destinations.add(canonicalIp(data.filters.dest));
+  const resolution = data.site_resolution;
+  for (const ip of resolution?.source?.ips_canonical ?? resolution?.source?.ips ?? []) {
+    sources.add(canonicalIp(ip));
+  }
+  for (const ip of resolution?.destination?.ips_canonical ?? resolution?.destination?.ips ?? []) {
+    destinations.add(canonicalIp(ip));
+  }
+  return { sources, destinations };
+}
+
+function roleForNode(id: string, roles: EndpointRoleSets): NodeRole {
+  const canonical = canonicalIp(id);
+  if (roles.sources.has(canonical)) return "source";
+  if (roles.destinations.has(canonical)) return "destination";
   return "default";
 }
 
@@ -271,13 +298,14 @@ function buildGraph(
   const denominator = Math.max(1, sortedNodes.length - 1);
 
   let reusedPositions = 0;
+  const roles = endpointRoleSets(data);
 
   sortedNodes.forEach((node, index) => {
     const angle = index * goldenAngle;
     const radius = 0.12 + Math.sqrt(index / denominator) * 0.88;
     const previous = previousPositions.get(node.id);
     if (previous) reusedPositions += 1;
-    const role = roleForNode(node.id, data);
+    const role = isAsn ? "default" : roleForNode(node.id, roles);
     const baseSize = scaledNodeSize(
       node.observations,
       maxNodeObservations,
@@ -631,18 +659,19 @@ export default function TopologyGraph({
           }
         }
       } else {
-        nodes.add(detail.src);
-        for (const hop of detail.hops) nodes.add(hop.ip);
+        // Graph node IDs are canonical; raw trace values may not be.
+        nodes.add(canonicalIp(detail.src));
+        for (const hop of detail.hops) nodes.add(canonicalIp(hop.ip));
         for (const relationship of detail.relationships) {
           edges.add(
             edgeKey(
-              relationship.from_ip,
-              relationship.to_ip,
+              canonicalIp(relationship.from_ip),
+              canonicalIp(relationship.to_ip),
               relationship.adjacency,
             ),
           );
         }
-        if (detail.destination_reached) nodes.add(detail.dest);
+        if (detail.destination_reached) nodes.add(canonicalIp(detail.dest));
       }
     }
 
@@ -669,11 +698,11 @@ export default function TopologyGraph({
       let highlighted = false;
 
       if (overlayDetail) {
-        const onPath = overlayNodes.has(nodeId);
-        const onComparison = comparisonNodes.has(nodeId);
+        const onPath = overlayNodes.has(isAsn ? nodeId : canonicalIp(nodeId));
+        const onComparison = comparisonNodes.has(isAsn ? nodeId : canonicalIp(nodeId));
         color = onPath
           ? !isAsn &&
-            nodeId === overlayDetail.dest &&
+            canonicalIp(nodeId) === canonicalIp(overlayDetail.dest) &&
             overlayDetail.destination_reached
             ? DESTINATION
             : ACTIVE
@@ -727,7 +756,7 @@ export default function TopologyGraph({
       let size = attributes.baseSize;
 
       if (overlayDetail) {
-        const key = edgeKey(source, target, attributes.adjacency);
+        const key = edgeKey(canonicalIp(source), canonicalIp(target), attributes.adjacency);
         const active = overlayEdges.has(key);
         const comparison = comparisonEdges.has(key);
         if (active) {
@@ -857,6 +886,14 @@ export default function TopologyGraph({
       ) ?? null
     : null;
 
+  const markerRoles = isAsn ? null : endpointRoleSets(data);
+  const sourceMarkerCount = markerRoles
+    ? data.nodes.filter((node) => markerRoles.sources.has(canonicalIp(node.id))).length
+    : 0;
+  const destinationMarkerCount = markerRoles
+    ? data.nodes.filter((node) => markerRoles.destinations.has(canonicalIp(node.id))).length
+    : 0;
+
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
   }
@@ -920,6 +957,8 @@ export default function TopologyGraph({
       data-asn-label-count={isAsn ? Object.keys(asnHolders).length : 0}
       data-directed-edges={isAsn ? "true" : "false"}
       data-source-marker="double-ring-circle"
+      data-source-marker-count={sourceMarkerCount}
+      data-destination-marker-count={destinationMarkerCount}
       data-destination-marker="diamond-terminal"
       data-selected-gap-style="dashed-blue-gray"
       data-hovered-gap-style="dashed-blue-gray"

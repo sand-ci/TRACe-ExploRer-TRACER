@@ -58,6 +58,31 @@ export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
           </section>
 
           <section>
+            <h3>Investigate a site corridor</h3>
+            <p>
+              Choose a source and destination site, then load the corridor. The site
+              list shows sites measured in the last two hours; any site ID can be typed,
+              and the selected sites are resolved against your chosen window.
+            </p>
+            <p>
+              Each site shows where its identity comes from: <strong>CRIC</strong>, a
+              reviewed override, producer metadata, or a host-name / IP-only fallback.
+              A fallback may be just one endpoint of a larger institution.
+            </p>
+            <p>
+              <strong>AS paths</strong> group traces by the networks crossed. Several
+              router-level variants on one AS path mean routing changed inside those
+              networks (for example load balancing), not between them. Route variants
+              are ranked by distinct traces across the whole window, and a ranking that
+              hit its scan limit is labelled incomplete.
+            </p>
+            <p>
+              Site, route and trace evidence comes from the 48-hour observation stream.
+              The page address records the corridor and window, so it can be shared.
+            </p>
+          </section>
+
+          <section>
             <h3>Topology semantics</h3>
             <dl className="help-semantics">
               <div>
