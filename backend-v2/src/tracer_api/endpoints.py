@@ -137,7 +137,7 @@ def _collapse_profiles_by_ip(
     return collapsed
 
 
-def query_endpoint_profiles(
+def scan_endpoint_profiles(
     es,
     *,
     index: str,
@@ -146,12 +146,9 @@ def query_endpoint_profiles(
     direction: str,
     ipv6: Optional[bool] = None,
     q: Optional[str] = None,
-    limit: int = 50,
 ) -> List[Dict[str, Any]]:
     if direction not in _DIRECTION_FIELDS:
         raise ValueError("direction must be 'source' or 'destination'")
-    if limit < 1 or limit > 100:
-        raise ValueError("limit must be between 1 and 100")
 
     fields = _DIRECTION_FIELDS[direction]
     filters: List[Dict[str, Any]] = [
@@ -236,4 +233,29 @@ def query_endpoint_profiles(
         if not buckets or after is None:
             break
 
-    return _collapse_profiles_by_ip(profiles, direction=direction)[:limit]
+    return _collapse_profiles_by_ip(profiles, direction=direction)
+
+
+def query_endpoint_profiles(
+    es,
+    *,
+    index: str,
+    start: str,
+    end: str,
+    direction: str,
+    ipv6: Optional[bool] = None,
+    q: Optional[str] = None,
+    limit: int = 50,
+) -> List[Dict[str, Any]]:
+    if limit < 1 or limit > 100:
+        raise ValueError("limit must be between 1 and 100")
+
+    return scan_endpoint_profiles(
+        es,
+        index=index,
+        start=start,
+        end=end,
+        direction=direction,
+        ipv6=ipv6,
+        q=q,
+    )[:limit]
