@@ -571,9 +571,9 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
     rail.getByRole("heading", { name: "Find a starting point" }),
   ).toBeVisible();
 
-  await page.getByLabel("Search router / IP").fill("192.0.2.3");
-  await page.getByRole("button", { name: /192\.0\.2\.3.*300/ }).click();
-  await expect(graph).toHaveAttribute("data-focused-node", "192.0.2.3");
+  await page.getByLabel("Search router / IP").fill("192.0.2.2");
+  await page.getByRole("button", { name: /192\.0\.2\.2.*650/ }).click();
+  await expect(graph).toHaveAttribute("data-focused-node", "192.0.2.2");
 
   const inspector = page.getByRole("complementary", {
     name: "Selection inspector",
@@ -584,8 +584,8 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
   const connected = inspector.getByRole("region", {
     name: "Connected relationships",
   });
-  await expect(connected.getByText("192.0.2.2", { exact: true })).toBeVisible();
-  await expect(connected.getByText("192.0.2.4", { exact: true })).toBeVisible();
+  await expect(connected.getByText("192.0.2.1", { exact: true })).toBeVisible();
+  await expect(connected.getByText("192.0.2.3", { exact: true })).toBeVisible();
 
   await connected.getByRole("button").first().click();
   await expect(graph).toHaveAttribute(
