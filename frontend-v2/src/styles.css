@@ -3344,3 +3344,57 @@ select:focus-visible {
 .timeline-table code {
   color: var(--tracer-text-muted);
 }
+
+/* Collapsible corridor summary */
+.corridor-panel .corridor-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.8rem 1rem;
+}
+
+.corridor-panel .corridor-metrics {
+  grid-column: 1 / -1;
+}
+
+.corridor-toggle {
+  white-space: nowrap;
+}
+
+.corridor-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.corridor-body[hidden] {
+  display: none;
+}
+
+.corridor-collapsed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--tracer-cyan);
+  background: rgba(0, 194, 255, 0.06);
+  color: var(--tracer-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.corridor-collapsed strong {
+  color: var(--tracer-text);
+}
+
+.corridor-collapsed code {
+  color: var(--tracer-text-muted);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 640px) {
+  .corridor-panel .corridor-header {
+    grid-template-columns: 1fr;
+  }
+}

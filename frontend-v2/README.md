@@ -389,6 +389,11 @@ selecting a trace loads the authoritative raw trace. Host pairs and how each sit
 resolved (CRIC, reviewed override, producer metadata, or host/IP fallback) are available
 in collapsible sections.
 
+**Collapse summary** shrinks the panel to its header (sites, provenance, headline
+metrics) so the topology stays in view. While collapsed, a strip names the route
+variant and raw trace currently highlighted on the topology and offers **Clear
+highlight**. The collapsed body keeps its AS-path filter and chart/table choice.
+
 Identity provenance is always labelled. Host-name-only and IP-only sites are flagged as
 fallbacks because they may be one endpoint of a larger institution. Empty results
 explain themselves (for example a site that never sources traceroutes), and windows

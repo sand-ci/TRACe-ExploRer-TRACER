@@ -475,3 +475,45 @@ test("empty, fallback, retention and incomplete-ranking states are explained", a
   await expect(page.locator(".site-picker-hint").nth(1)).toContainText("OLD-SITE");
   await expect(page.locator(".site-picker-hint").nth(1)).toContainText("not in the recent directory");
 });
+
+test("collapsing the corridor summary keeps the highlighted topology in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/?src_site=AGLT2&dest_site=BNL-ATLAS&start=now-24h&view=router");
+
+  const panel = page.getByRole("region", { name: "Site corridor investigation" });
+  const graph = page.getByRole("region", { name: "Interactive topology graph" });
+  const groups = panel.getByRole("region", { name: "AS paths" });
+  const variants = panel.getByRole("region", { name: "Route variants" });
+
+  await groups.getByRole("button").nth(1).click();
+  await variants.getByRole("button", { name: "Route variant rank 3", exact: true }).click();
+  await expect(graph).toHaveAttribute("data-route-overlay", GAP);
+
+  const toggle = panel.getByRole("button", { name: "Collapse summary" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+
+  await expect(panel.getByRole("button", { name: "Expand summary" })).toHaveAttribute("aria-expanded", "false");
+  await expect(groups).toBeHidden();
+  await expect(variants).toBeHidden();
+  const collapsed = panel.getByLabel("Collapsed corridor summary");
+  await expect(collapsed).toContainText("Highlighted on topology");
+  await expect(collapsed).toContainText("Route #3");
+  await expect(collapsed).toContainText("AS229 MERIT-AS-14 → AS36375 UMICH-AS-5");
+  // Headline metrics stay visible in the header.
+  await expect(panel.getByText("Router-level variants", { exact: true })).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(graph).toBeInViewport({ ratio: 0.25 });
+  await expect(graph).toHaveAttribute("data-route-overlay", GAP);
+
+  await collapsed.getByRole("button", { name: "Clear highlight" }).click();
+  await expect(graph).toHaveAttribute("data-route-overlay", "");
+  await expect(collapsed).toContainText("Summary collapsed");
+
+  // Expanding restores the body with the AS-path filter preserved.
+  await panel.getByRole("button", { name: "Expand summary" }).click();
+  await expect(groups).toBeVisible();
+  await expect(variants.getByRole("button")).toHaveCount(1);
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import CorridorTimeline, { asPathSeriesClass } from "./CorridorTimeline";
 import { asPathLabel, corridorRouteOverlay } from "./corridorOverlay";
@@ -117,6 +117,10 @@ export default function CorridorPanel({
   onSelectTrace,
 }: CorridorPanelProps) {
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  // Collapsing keeps the topology (with any highlighted route) in view; the
+  // body is hidden, not unmounted, so filters and view choices survive.
+  const [expanded, setExpanded] = useState(true);
+  const bodyId = useId();
   const src = summary.site_resolution.source;
   const dest = summary.site_resolution.destination;
   const empty = emptyMessage(summary);
@@ -154,6 +158,17 @@ export default function CorridorPanel({
           </p>
         </div>
         {!empty && (
+          <button
+            className="secondary-button corridor-toggle"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? "Collapse summary" : "Expand summary"}
+          </button>
+        )}
+        {!empty && (
           <dl className="corridor-metrics">
             <div><dt>Traces</dt><dd>{totals.traces.toLocaleString()}</dd></div>
             <div><dt>Host pairs</dt><dd>{totals.host_pairs.toLocaleString()}</dd></div>
@@ -164,206 +179,235 @@ export default function CorridorPanel({
         )}
       </header>
 
-      {summary.retention.exceeds_retention && (
-        <p className="corridor-note warning" role="note">
-          The window starts before the 48 h observation retention; older evidence is not available.
-        </p>
-      )}
-      {fallback && !empty && (
-        <p className="corridor-note" role="note">
-          At least one site is identified only by host name or IP (no CRIC or reviewed mapping), so it may be one of several endpoints of the same institution.
-        </p>
-      )}
-
-      {empty ? (
-        <p className="corridor-empty" role="status">{empty}</p>
-      ) : (
-        <>
-          {!summary.ranking.complete && (
-            <p className="corridor-note warning" role="note">
-              Ranking incomplete: only the newest {summary.ranking.traces_scanned.toLocaleString()} traces (scan limit) were ranked; traces before {timestampLabel(summary.ranking.oldest_scanned)} are excluded.
-            </p>
-          )}
-          {totals.destination_reached_traces === 0 && (
-            <p className="corridor-note" role="note">
-              No trace reached the destination host in this window. Paths end where replies stopped (for example filtered or non-responding final hops); TRACER never draws an inferred link to the destination.
-            </p>
-          )}
-
-          <section className="corridor-section" aria-label="AS paths">
-            <div className="corridor-section-heading">
-              <h3>AS paths</h3>
+      {!empty && !expanded && (
+        <div className="corridor-collapsed" aria-label="Collapsed corridor summary">
+          {selectedRoute ? (
+            <>
               <span>
-                {percent(summary.as_path_grouping.coverage, 0)} of traces grouped
-                {groupFilter && (
-                  <button className="text-button" type="button" onClick={() => setGroupFilter(null)}>
-                    Show all paths
-                  </button>
-                )}
+                <span className="metric-label">Highlighted on topology</span>{" "}
+                <strong>Route #{selectedRoute.rank}</strong> · {percent(selectedRoute.share)} of traces ·{" "}
+                {asPathLabel(selectedRoute.as_path, asnHolders)}
+                {selectedTraceId ? (
+                  <>
+                    {" "}· raw trace <code>{selectedTraceId}</code>
+                  </>
+                ) : null}
               </span>
-            </div>
-            <ol className="as-path-groups">
-              {groups.slice(0, 8).map((group, index) => (
-                <li key={group.as_path_key}>
-                  <button
-                    type="button"
-                    className={`as-path-group ${groupFilter === group.as_path_key ? "selected" : ""}`}
-                    aria-pressed={groupFilter === group.as_path_key}
-                    onClick={() =>
-                      setGroupFilter((current) => (current === group.as_path_key ? null : group.as_path_key))
-                    }
-                  >
-                    <i className={`timeline-swatch ${asPathSeriesClass(index)}`} aria-hidden="true" />
-                    <span className="as-path-chain">{asPathLabel(group.as_path, asnHolders)}</span>
-                    <span className="as-path-share">
-                      <span className="share-bar" aria-hidden="true"><i style={{ width: `${group.share * 100}%` }} /></span>
-                      {percent(group.share)} · {group.traces.toLocaleString()} traces
-                    </span>
-                    <small>
-                      {group.router_level_variation
-                        ? `${group.route_variants} router-level variants on this AS path`
-                        : "single router-level path"}
-                      {group.destination_reached_traces === 0 ? " · destination never reached" : ""}
-                    </small>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {summary.timeline && (
-            <CorridorTimeline
-              timeline={summary.timeline}
-              groupKeys={groups.map((group) => group.as_path_key)}
-              groupLabel={groupLabel}
-              selectedGroupKey={groupFilter}
-            />
+              <button className="text-button" type="button" onClick={() => onSelectRoute(null)}>
+                Clear highlight
+              </button>
+            </>
+          ) : (
+            <span>
+              Summary collapsed. Expand it to choose an AS path or route variant to highlight on the topology.
+            </span>
           )}
+        </div>
+      )}
 
-          <section className="corridor-section" aria-label="Route variants">
-            <div className="corridor-section-heading">
-              <h3>Router-level route variants</h3>
-              <span>
-                ranked by distinct traces{summary.ranking.complete ? " (complete)" : " (incomplete)"} ·
-                top {summary.routes.length} of {totals.route_variants.toLocaleString()}
-              </span>
-            </div>
-            {visibleRoutes.length === 0 && (
-              <p className="corridor-note">No listed variant uses this AS path; it appears only among lower-ranked variants.</p>
+      <div id={bodyId} className="corridor-body" hidden={!empty && !expanded}>
+
+        {summary.retention.exceeds_retention && (
+          <p className="corridor-note warning" role="note">
+            The window starts before the 48 h observation retention; older evidence is not available.
+          </p>
+        )}
+        {fallback && !empty && (
+          <p className="corridor-note" role="note">
+            At least one site is identified only by host name or IP (no CRIC or reviewed mapping), so it may be one of several endpoints of the same institution.
+          </p>
+        )}
+
+        {empty ? (
+          <p className="corridor-empty" role="status">{empty}</p>
+        ) : (
+          <>
+            {!summary.ranking.complete && (
+              <p className="corridor-note warning" role="note">
+                Ranking incomplete: only the newest {summary.ranking.traces_scanned.toLocaleString()} traces (scan limit) were ranked; traces before {timestampLabel(summary.ranking.oldest_scanned)} are excluded.
+              </p>
             )}
-            <ol className="corridor-routes">
-              {visibleRoutes.map((route) => {
-                const selected = route.route_id === selectedRouteId;
-                const index = route.as_path_key ? groupIndex.get(route.as_path_key) ?? 99 : 99;
-                return (
-                  <li key={route.route_id} className={selected ? "selected" : ""}>
-                    <button
-                      type="button"
-                      className="corridor-route"
-                      aria-pressed={selected}
-                      aria-label={`Route variant rank ${route.rank}`}
-                      onClick={() => onSelectRoute(selected ? null : route)}
-                    >
-                      <span className="route-variant-rank">#{route.rank}</span>
-                      <span className="corridor-route-hosts">
-                        {route.src_host ?? route.src} <span aria-hidden="true">→</span> {route.dest_host ?? route.dest}
-                        <small>{route.address_family}</small>
-                      </span>
-                      <span className="as-path-share">
-                        <span className="share-bar" aria-hidden="true"><i style={{ width: `${route.share * 100}%` }} /></span>
-                        {percent(route.share)} · {route.traces.toLocaleString()} traces
-                      </span>
-                      <span className="corridor-route-path">
-                        <i className={`timeline-swatch ${asPathSeriesClass(index)}`} aria-hidden="true" />
-                        {asPathLabel(route.as_path, asnHolders)}
-                        {route.path && route.path.gap_relationships > 0 &&
-                          ` · ${route.path.gap_relationships} gap${route.path.gap_relationships === 1 ? "" : "s"} (${route.path.missing_hops} TTL${route.path.missing_hops === 1 ? "" : "s"} without reply)`}
-                        {route.destination_reached_traces === 0 ? " · incomplete" : ""}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+            {totals.destination_reached_traces === 0 && (
+              <p className="corridor-note" role="note">
+                No trace reached the destination host in this window. Paths end where replies stopped (for example filtered or non-responding final hops); TRACER never draws an inferred link to the destination.
+              </p>
+            )}
 
-          {selectedRoute && (
-            <section className="corridor-section corridor-evidence" aria-label="Selected route evidence">
+            <section className="corridor-section" aria-label="AS paths">
               <div className="corridor-section-heading">
-                <h3>Route #{selectedRoute.rank}: representative path</h3>
-                <span>highlighted on the topology</span>
+                <h3>AS paths</h3>
+                <span>
+                  {percent(summary.as_path_grouping.coverage, 0)} of traces grouped
+                  {groupFilter && (
+                    <button className="text-button" type="button" onClick={() => setGroupFilter(null)}>
+                      Show all paths
+                    </button>
+                  )}
+                </span>
               </div>
-              {selectedRoutePath ? (
-                <TraceEvidence detail={selectedRoutePath} />
-              ) : (
-                <p className="corridor-note">No reconstructed path is available for this variant.</p>
-              )}
-
-              <h4>Recent traces on this route</h4>
-              <ol className="corridor-recent-traces">
-                {selectedRoute.recent_traces.map((trace) => (
-                  <li key={trace.trace_id}>
+              <ol className="as-path-groups">
+                {groups.slice(0, 8).map((group, index) => (
+                  <li key={group.as_path_key}>
                     <button
                       type="button"
-                      className={`drilldown-item ${selectedTraceId === trace.trace_id ? "selected" : ""}`}
-                      aria-pressed={selectedTraceId === trace.trace_id}
-                      onClick={() => onSelectTrace(selectedTraceId === trace.trace_id ? null : trace)}
+                      className={`as-path-group ${groupFilter === group.as_path_key ? "selected" : ""}`}
+                      aria-pressed={groupFilter === group.as_path_key}
+                      onClick={() =>
+                        setGroupFilter((current) => (current === group.as_path_key ? null : group.as_path_key))
+                      }
                     >
-                      <span className="drilldown-item-title">{timestampLabel(trace.timestamp)}</span>
-                      <span>{trace.destination_reached ? "Destination reached" : "Destination not reached"}</span>
-                      <code title={trace.trace_id}>{trace.trace_id}</code>
+                      <i className={`timeline-swatch ${asPathSeriesClass(index)}`} aria-hidden="true" />
+                      <span className="as-path-chain">{asPathLabel(group.as_path, asnHolders)}</span>
+                      <span className="as-path-share">
+                        <span className="share-bar" aria-hidden="true"><i style={{ width: `${group.share * 100}%` }} /></span>
+                        {percent(group.share)} · {group.traces.toLocaleString()} traces
+                      </span>
+                      <small>
+                        {group.router_level_variation
+                          ? `${group.route_variants} router-level variants on this AS path`
+                          : "single router-level path"}
+                        {group.destination_reached_traces === 0 ? " · destination never reached" : ""}
+                      </small>
                     </button>
                   </li>
                 ))}
               </ol>
-              {traceLoading && <p className="drilldown-empty">Loading raw trace…</p>}
-              {traceError && <p className="drilldown-error" role="alert">{traceError}</p>}
-              {traceDetail && (
-                <div aria-label="Raw trace evidence">
-                  <h4>Raw trace {traceDetail.trace_id}</h4>
-                  <TraceEvidence detail={traceDetail} />
-                </div>
-              )}
             </section>
-          )}
 
-          <details className="corridor-section corridor-host-pairs">
-            <summary>Host pairs ({summary.host_pairs.length})</summary>
-            <div className="timeline-table-wrap">
-              <table className="timeline-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Source</th>
-                    <th scope="col">Destination</th>
-                    <th scope="col">Family</th>
-                    <th scope="col">Traces</th>
-                    <th scope="col">Route variants</th>
-                    <th scope="col">Reached</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.host_pairs.map((pair) => (
-                    <tr key={`${pair.src_ip}|${pair.dest_ip}|${pair.address_family}`}>
-                      <td>{pair.src_host ?? "–"} <code>{pair.src_ip}</code></td>
-                      <td>{pair.dest_host ?? "–"} <code>{pair.dest_ip}</code></td>
-                      <td>{pair.address_family}</td>
-                      <td>{pair.traces.toLocaleString()}</td>
-                      <td>{pair.route_variants.toLocaleString()}</td>
-                      <td>{pair.destination_reached_traces.toLocaleString()}</td>
-                    </tr>
+            {summary.timeline && (
+              <CorridorTimeline
+                timeline={summary.timeline}
+                groupKeys={groups.map((group) => group.as_path_key)}
+                groupLabel={groupLabel}
+                selectedGroupKey={groupFilter}
+              />
+            )}
+
+            <section className="corridor-section" aria-label="Route variants">
+              <div className="corridor-section-heading">
+                <h3>Router-level route variants</h3>
+                <span>
+                  ranked by distinct traces{summary.ranking.complete ? " (complete)" : " (incomplete)"} ·
+                  top {summary.routes.length} of {totals.route_variants.toLocaleString()}
+                </span>
+              </div>
+              {visibleRoutes.length === 0 && (
+                <p className="corridor-note">No listed variant uses this AS path; it appears only among lower-ranked variants.</p>
+              )}
+              <ol className="corridor-routes">
+                {visibleRoutes.map((route) => {
+                  const selected = route.route_id === selectedRouteId;
+                  const index = route.as_path_key ? groupIndex.get(route.as_path_key) ?? 99 : 99;
+                  return (
+                    <li key={route.route_id} className={selected ? "selected" : ""}>
+                      <button
+                        type="button"
+                        className="corridor-route"
+                        aria-pressed={selected}
+                        aria-label={`Route variant rank ${route.rank}`}
+                        onClick={() => onSelectRoute(selected ? null : route)}
+                      >
+                        <span className="route-variant-rank">#{route.rank}</span>
+                        <span className="corridor-route-hosts">
+                          {route.src_host ?? route.src} <span aria-hidden="true">→</span> {route.dest_host ?? route.dest}
+                          <small>{route.address_family}</small>
+                        </span>
+                        <span className="as-path-share">
+                          <span className="share-bar" aria-hidden="true"><i style={{ width: `${route.share * 100}%` }} /></span>
+                          {percent(route.share)} · {route.traces.toLocaleString()} traces
+                        </span>
+                        <span className="corridor-route-path">
+                          <i className={`timeline-swatch ${asPathSeriesClass(index)}`} aria-hidden="true" />
+                          {asPathLabel(route.as_path, asnHolders)}
+                          {route.path && route.path.gap_relationships > 0 &&
+                            ` · ${route.path.gap_relationships} gap${route.path.gap_relationships === 1 ? "" : "s"} (${route.path.missing_hops} TTL${route.path.missing_hops === 1 ? "" : "s"} without reply)`}
+                          {route.destination_reached_traces === 0 ? " · incomplete" : ""}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
+            {selectedRoute && (
+              <section className="corridor-section corridor-evidence" aria-label="Selected route evidence">
+                <div className="corridor-section-heading">
+                  <h3>Route #{selectedRoute.rank}: representative path</h3>
+                  <span>highlighted on the topology</span>
+                </div>
+                {selectedRoutePath ? (
+                  <TraceEvidence detail={selectedRoutePath} />
+                ) : (
+                  <p className="corridor-note">No reconstructed path is available for this variant.</p>
+                )}
+
+                <h4>Recent traces on this route</h4>
+                <ol className="corridor-recent-traces">
+                  {selectedRoute.recent_traces.map((trace) => (
+                    <li key={trace.trace_id}>
+                      <button
+                        type="button"
+                        className={`drilldown-item ${selectedTraceId === trace.trace_id ? "selected" : ""}`}
+                        aria-pressed={selectedTraceId === trace.trace_id}
+                        onClick={() => onSelectTrace(selectedTraceId === trace.trace_id ? null : trace)}
+                      >
+                        <span className="drilldown-item-title">{timestampLabel(trace.timestamp)}</span>
+                        <span>{trace.destination_reached ? "Destination reached" : "Destination not reached"}</span>
+                        <code title={trace.trace_id}>{trace.trace_id}</code>
+                      </button>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </>
-      )}
+                </ol>
+                {traceLoading && <p className="drilldown-empty">Loading raw trace…</p>}
+                {traceError && <p className="drilldown-error" role="alert">{traceError}</p>}
+                {traceDetail && (
+                  <div aria-label="Raw trace evidence">
+                    <h4>Raw trace {traceDetail.trace_id}</h4>
+                    <TraceEvidence detail={traceDetail} />
+                  </div>
+                )}
+              </section>
+            )}
 
-      <details className="corridor-section corridor-resolution">
-        <summary>How these sites were resolved</summary>
-        <ResolutionDetails title="Source endpoints" side={src} />
-        <ResolutionDetails title="Destination endpoints" side={dest} />
-      </details>
+            <details className="corridor-section corridor-host-pairs">
+              <summary>Host pairs ({summary.host_pairs.length})</summary>
+              <div className="timeline-table-wrap">
+                <table className="timeline-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Source</th>
+                      <th scope="col">Destination</th>
+                      <th scope="col">Family</th>
+                      <th scope="col">Traces</th>
+                      <th scope="col">Route variants</th>
+                      <th scope="col">Reached</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.host_pairs.map((pair) => (
+                      <tr key={`${pair.src_ip}|${pair.dest_ip}|${pair.address_family}`}>
+                        <td>{pair.src_host ?? "–"} <code>{pair.src_ip}</code></td>
+                        <td>{pair.dest_host ?? "–"} <code>{pair.dest_ip}</code></td>
+                        <td>{pair.address_family}</td>
+                        <td>{pair.traces.toLocaleString()}</td>
+                        <td>{pair.route_variants.toLocaleString()}</td>
+                        <td>{pair.destination_reached_traces.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </>
+        )}
+
+        <details className="corridor-section corridor-resolution">
+          <summary>How these sites were resolved</summary>
+          <ResolutionDetails title="Source endpoints" side={src} />
+          <ResolutionDetails title="Destination endpoints" side={dest} />
+        </details>
+      </div>
     </section>
   );
 }
