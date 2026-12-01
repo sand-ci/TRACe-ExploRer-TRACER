@@ -130,3 +130,11 @@ The transform-owner authorization handoff uses
 from runtime env cutover because Elasticsearch stores the updater's authorization
 inside the transform configuration. Always dry-run first, then use `--apply`
 only with a verified candidate identity.
+
+
+The dedicated `tracer-health` identity is gated by a coordinated cutover.
+Repository support alone does not activate it. First change/apply the AGLT2
+Ansible CheckMK wrapper to source `/etc/tracer/health.env`, then run
+`deploy/capsrv3/bin/cutover-es-health-identity.sh`. A successful cutover writes
+`/etc/tracer/health-env-cutover.enabled`, which tells future deployments to
+preserve the dedicated health-env systemd unit.
