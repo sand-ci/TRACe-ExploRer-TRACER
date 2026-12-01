@@ -517,3 +517,65 @@ test("collapsing the corridor summary keeps the highlighted topology in view", a
   await expect(groups).toBeVisible();
   await expect(variants.getByRole("button")).toHaveCount(1);
 });
+
+/** Count solid near-white discs (highlighted nodes) in a screenshot of the canvas. */
+async function countHighlightedDiscs(page: Page, png: Buffer): Promise<number> {
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data: px, width, height } = context.getImageData(0, 0, image.width, image.height);
+    // Highlighted node fill is #f5f8ff; labels (#d9ecff) and edges are excluded.
+    const white = new Uint8Array(width * height);
+    for (let i = 0; i < width * height; i += 1) {
+      const [r, g, b] = [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
+      white[i] = r >= 235 && g >= 238 && b >= 245 ? 1 : 0;
+    }
+    let discs = 0;
+    for (let start = 0; start < white.length; start += 1) {
+      if (!white[start]) continue;
+      let size = 0;
+      const stack = [start];
+      white[start] = 0;
+      while (stack.length) {
+        const i = stack.pop()!;
+        size += 1;
+        const x = i % width;
+        for (const n of [i - 1, i + 1, i - width, i + width]) {
+          if (n < 0 || n >= white.length || white[n]) {
+            if (n >= 0 && n < white.length && white[n] && Math.abs((n % width) - x) <= 1) {
+              white[n] = 0;
+              stack.push(n);
+            }
+          }
+        }
+      }
+      if (size >= 20) discs += 1;
+    }
+    return discs;
+  }, png.toString("base64"));
+}
+
+test("router nodes without an endpoint border are still drawn", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?src_site=AGLT2&dest_site=BNL-ATLAS&start=now-24h&end=now&view=router");
+  const panel = page.getByRole("region", { name: "Site corridor investigation" });
+  const variants = panel.getByRole("region", { name: "Route variants" });
+  await variants.getByRole("button", { name: "Route variant rank 3", exact: true }).click();
+  const evidence = panel.getByRole("region", { name: "Selected route evidence" });
+  await evidence.getByRole("button", { name: new RegExp(`trace-${GAP}`) }).click();
+
+  const graph = page.getByRole("region", { name: "Interactive topology graph" });
+  await expect(graph).toHaveAttribute("data-trace-overlay", `trace-${GAP}`);
+  // The trace path highlights the bordered source marker and router 2001:db8::1
+  // (the only other path hop in this topology). Plain routers have no border,
+  // which once made the border layer skip their fill and draw nothing.
+  await expect
+    .poll(async () => countHighlightedDiscs(page, await graph.locator(".topology-canvas").screenshot()), { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(2);
+});
