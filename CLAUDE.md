@@ -22,9 +22,13 @@ The visualization should explain evidence, not just render a large graph.
 
 ## Repository layout
 
-- `backend-v2/` — FastAPI API (`src/tracer_api/`). Python >= 3.9; CI runs 3.9 and
-  3.12, so keep 3.9-compatible syntax (`from __future__ import annotations`,
-  `typing.Optional`, no `match`, no `X | Y` at runtime).
+- `backend-v2/` — FastAPI API (`src/tracer_api/`). Since `390c4fb` the
+  packages declare `requires-python >=3.12` and CI tests only 3.12, **but the
+  capsrv3 production venvs are Python 3.9** (the host only has 3.9). Until that
+  conflict is resolved, keep code 3.9-compatible (`from __future__ import
+  annotations`, `typing.Optional`, no `match`, no runtime `X | Y`) and do not
+  run `deploy-master.sh` against a master whose `requires-python` excludes the
+  production interpreter: it pulls first, then `pip install` fails.
 - `frontend-v2/` — React 19 + TypeScript + Sigma.js 4 / Graphology (Node >= 20.19).
   State lives in `src/App.tsx`; API calls in `src/api.ts`; types in `src/types.ts`.
 - `topology-analyzer/` — edge-observation worker, analyzer, Elasticsearch
@@ -32,8 +36,13 @@ The visualization should explain evidence, not just render a large graph.
 - `deploy/capsrv3/` — canonical production deployment (systemd units, nginx,
   ES role descriptors, deploy and cutover scripts, `DEVOPS.md`).
 - `deploy/systemd/` — historical `umansb` deployment notes; superseded by `deploy/capsrv3/`.
-- `deploy/river-dev/` — Kubernetes (kustomize) manifests for a separate
-  UChicago "river" dev deployment, maintained by Ilija Vukotic. Not used by capsrv3.
+- `deploy/river-dev/` — Kubernetes (kustomize) deployment on the UChicago
+  "river" cluster (`tracer.atlas-ml.org`), maintained by Ilija Vukotic. It runs
+  the `ivukotic/tracer:latest` image from the root `Dockerfile`, which
+  `.github/workflows/docker-image.yml` builds and pushes on every master push
+  touching `backend-v2/`, `frontend-v2/` or the Dockerfile — so **merging to
+  master publishes a new image for that deployment**. ES credentials come from a
+  SealedSecret (`TRACER_ES_API_KEY`). Not used by capsrv3.
 - `website/`, `Tracer/`, `api/`, `kube/`, `templates/`, `manage.py` — legacy v1. Do not modify.
 
 ## Authoritative documents
@@ -107,7 +116,7 @@ untracked local lockfile). It is deliberately not ignored; tracking it is a
 separate decision.
 
 ```bash
-# backend (107 tests at time of writing)
+# backend
 cd backend-v2 && python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
 .venv/bin/python -m unittest discover -s tests -v
 
