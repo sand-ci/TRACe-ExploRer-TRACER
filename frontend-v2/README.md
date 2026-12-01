@@ -51,7 +51,7 @@ The initial shell provides:
 - combined, IPv4-only, and IPv6-only views;
 - typed `/api/v2/topology` requests;
 - loading and error states;
-- a compact analysis-oriented application header with bounded JSON export and an in-app topology-semantics help drawer;
+- a compact analysis-oriented application header with bounded JSON export, an in-app topology-semantics help drawer, and a production system-health badge backed by `/api/v2/health`;
 - a persistent left query/exploration rail with time, coverage, topology-level, address-family, gap, and path-context controls;
 - responsive filter and context drawers below 1100px so the topology canvas remains the primary surface;
 - a compact canvas status strip for coverage, resolution, graph size, observations, and semantics;
@@ -337,3 +337,17 @@ The export intentionally does not embed raw trace-detail payloads. Raw tracerout
 The header **Help** action opens an accessible semantics drawer without leaving the topology workspace. It summarizes coverage behavior, observed-vs-gap relationships, route/trace investigation flow, RTT interpretation, incomplete-trace rules, ASN direction semantics, and the bounded JSON export model.
 
 The drawer supports explicit close controls, Escape-to-close behavior, and conventional keyboard focus styling.
+
+
+## Operational health
+
+The header **System health** badge reads the authoritative production snapshot from
+`/api/v2/health`. It refreshes on initial load, every five minutes, and on demand.
+
+The badge always includes text plus a status shape; color is supplementary. Selecting
+it opens the operations drawer with snapshot freshness and the ordered production
+pipeline checks from `tracer-health-check`: worker timer, worker watermark,
+one-minute transform, API status, and representative topology latency.
+
+A stale or unavailable snapshot is shown as **Unknown**, never silently as healthy.
+The frontend does not re-evaluate health thresholds; it presents the backend snapshot.

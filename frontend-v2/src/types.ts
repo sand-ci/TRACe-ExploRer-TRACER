@@ -175,3 +175,23 @@ export interface TraceDetailResponse {
   hops: TraceHop[];
   relationships: TraceRelationship[];
 }
+
+
+export type HealthStatus = "ok" | "warning" | "critical" | "unknown";
+
+export interface HealthCheck {
+  name: string;
+  status: "ok" | "warning" | "critical";
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface HealthResponse {
+  status: HealthStatus;
+  reported_status: "ok" | "warning" | "critical" | null;
+  checked_at: string | null;
+  age_seconds: number | null;
+  stale: boolean;
+  checks: HealthCheck[];
+  message: string;
+}

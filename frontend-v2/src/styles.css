@@ -2375,3 +2375,318 @@ select:focus-visible {
   border-color: #5b7dbe;
   background: rgba(91, 125, 190, 0.82);
 }
+
+
+/* Operational health badge + drawer */
+.health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  min-height: 2.15rem;
+  padding: 0.38rem 0.62rem;
+  border: 1px solid rgba(142, 163, 190, 0.4);
+  border-radius: 0.65rem;
+  color: var(--tracer-text);
+  background: rgba(8, 29, 63, 0.72);
+  box-shadow: none;
+  text-align: left;
+}
+
+.health-badge:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.health-badge > span:last-child {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.health-badge-label {
+  color: var(--tracer-text-muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.health-badge strong {
+  font-size: 0.72rem;
+}
+
+.health-badge-icon,
+.health-status-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.health-ok {
+  --health-accent: #3ddc97;
+}
+
+.health-warning {
+  --health-accent: #f6c453;
+}
+
+.health-critical {
+  --health-accent: #ff5c6c;
+}
+
+.health-unknown {
+  --health-accent: #8ea3be;
+}
+
+.health-badge.health-ok,
+.health-badge.health-warning,
+.health-badge.health-critical,
+.health-badge.health-unknown {
+  border-color: color-mix(in srgb, var(--health-accent) 48%, transparent);
+}
+
+.health-badge.health-ok .health-badge-icon,
+.health-badge.health-warning .health-badge-icon,
+.health-badge.health-critical .health-badge-icon,
+.health-badge.health-unknown .health-badge-icon,
+.health-overall .health-status-icon,
+.health-check-card .health-status-icon {
+  color: var(--health-accent);
+}
+
+.health-warning .health-status-icon {
+  border-radius: 0.28rem;
+  transform: rotate(45deg);
+}
+
+.health-warning .health-status-icon {
+  font-size: 0;
+}
+
+.health-warning .health-status-icon::after {
+  content: "!";
+  font-size: 0.72rem;
+  transform: rotate(-45deg);
+}
+
+.health-critical .health-status-icon {
+  border-radius: 0.38rem;
+}
+
+.health-drawer-backdrop {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(2, 10, 24, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.health-drawer {
+  width: min(38rem, 100%);
+  height: 100%;
+  overflow: auto;
+  border-left: 1px solid var(--tracer-border);
+  background: #081d3f;
+  box-shadow: -1.2rem 0 3rem rgba(0, 0, 0, 0.34);
+}
+
+.health-drawer-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid var(--tracer-border);
+  background: rgba(8, 29, 63, 0.96);
+  backdrop-filter: blur(10px);
+}
+
+.health-drawer-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.health-drawer-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.health-drawer-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.15rem;
+}
+
+.health-overall {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--health-accent) 42%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--health-accent) 7%, transparent);
+}
+
+.health-overall > div {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.health-overall strong {
+  color: var(--health-accent);
+  font-size: 1rem;
+}
+
+.health-overall p {
+  margin: 0;
+  color: var(--tracer-text-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.health-freshness {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.health-freshness > div {
+  display: grid;
+  gap: 0.18rem;
+  padding: 0.65rem;
+  border: 1px solid rgba(91, 125, 190, 0.24);
+  border-radius: 0.62rem;
+  background: rgba(6, 20, 47, 0.42);
+}
+
+.health-freshness dt,
+.health-check-card dt {
+  color: var(--tracer-text-muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.health-freshness dd,
+.health-check-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.74rem;
+}
+
+.health-error {
+  padding: 0.7rem 0.8rem;
+  border-left: 3px solid #ff5c6c;
+  color: #ffd0d5;
+  background: rgba(255, 92, 108, 0.08);
+  font-size: 0.74rem;
+}
+
+.health-pipeline {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.health-pipeline-heading h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.health-check-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.health-check-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.78rem;
+  border: 1px solid color-mix(in srgb, var(--health-accent) 34%, transparent);
+  border-radius: 0.7rem;
+  background: rgba(6, 20, 47, 0.5);
+}
+
+.health-check-card > header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.health-check-card h4 {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.health-check-card header > div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.health-check-card header span:last-child {
+  color: var(--health-accent);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.health-check-card > p {
+  margin: 0;
+  color: var(--tracer-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.health-check-card > dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.7rem;
+  margin: 0;
+}
+
+.health-check-card > dl > div {
+  display: grid;
+  gap: 0.12rem;
+}
+
+@media (max-width: 640px) {
+  .health-drawer {
+    width: 100%;
+  }
+
+  .health-drawer-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .health-drawer-actions {
+    justify-content: stretch;
+  }
+
+  .health-drawer-actions .secondary-button {
+    flex: 1 1 auto;
+  }
+
+  .health-freshness,
+  .health-check-card > dl {
+    grid-template-columns: 1fr;
+  }
+
+  .health-badge {
+    width: 100%;
+  }
+}
