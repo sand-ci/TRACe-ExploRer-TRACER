@@ -379,3 +379,35 @@ curl -fsS http://127.0.0.1:8000/api/v2/health | python3 -m json.tool
 
 Do not retire the previous broad credential until the transform has advanced a
 checkpoint with zero index/search failures.
+
+
+### Coordinated health credential cutover
+
+Do not switch the health systemd unit before the AGLT2 Ansible-managed CheckMK
+wrapper has been changed and applied to use `/etc/tracer/health.env`.
+
+After the CheckMK wrapper is confirmed to reference the dedicated env, run:
+
+```bash
+bash deploy/capsrv3/bin/cutover-es-health-identity.sh \
+  /root/tracer-health.env.candidate
+```
+
+The helper:
+
+- verifies the `tracer-health` Elasticsearch privilege contract;
+- refuses to proceed unless the installed CheckMK wrapper already references
+  `/etc/tracer/health.env`;
+- backs up the current health systemd unit and existing health env;
+- installs the candidate env as root-owned mode 0600;
+- installs the staged dedicated-health systemd unit;
+- runs `tracer-health-check`;
+- validates the transform/API checks did not fail because of credentials;
+- executes the local CheckMK wrapper and rejects authentication/security errors;
+- automatically restores the previous unit/env on failure;
+- creates `/etc/tracer/health-env-cutover.enabled` only after success.
+
+That marker is also consumed by `deploy-master.sh`. Before cutover it installs
+the legacy worker-env health unit. After successful cutover it installs the
+dedicated health-env unit, preventing a normal deployment from silently reverting
+the coordinated change.
