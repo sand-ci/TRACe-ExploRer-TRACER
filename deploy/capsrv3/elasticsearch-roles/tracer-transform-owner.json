@@ -1,0 +1,28 @@
+{
+  "cluster": [
+    "manage_transform"
+  ],
+  "indices": [
+    {
+      "names": [
+        "tracer-edge-observations*"
+      ],
+      "privileges": [
+        "read",
+        "view_index_metadata"
+      ]
+    },
+    {
+      "names": [
+        "tracer-edges-1m*"
+      ],
+      "privileges": [
+        "create_index",
+        "index",
+        "manage",
+        "read",
+        "delete"
+      ]
+    }
+  ]
+}
