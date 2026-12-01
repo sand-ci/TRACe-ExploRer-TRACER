@@ -1,6 +1,14 @@
 # capsrv3: migrate TRACER v2 runtimes to Python 3.12
 
-Status: proposed procedure. Run only during an authorized maintenance window.
+Status: **executed on capsrv3 on 2026-12-01** (cutover 18:02 UTC at commit
+`7d4ef35`). The API, edge worker and health check now run Python 3.12.15;
+the old environments remain as `.venv-py39` until cleanup. Kept as the record
+of the migration and as the procedure for rebuilding a host.
+
+Lessons from the run: step C3 originally ran the health check before
+re-enabling the timers, so it correctly reported `worker_timer` critical; C3
+below now starts the timers first. Everything else ran as written, including
+the `systemd-run -p EnvironmentFile=...` validation runs.
 
 ## Why
 
@@ -244,9 +252,10 @@ readlink -f /proc/$(systemctl show -p MainPID --value tracer-api.service)/exe   
 
 systemctl start tracer-edge-worker.service; echo "worker exit=$?"   # blocks until the run finishes
 journalctl -u tracer-edge-worker.service -n 20 --no-pager
-systemctl start tracer-health-check.service || true
+# Re-enable the timers BEFORE the health check: it checks that the worker timer is active.
 systemctl start tracer-edge-worker.timer tracer-health-check.timer
 systemctl is-active tracer-api.service tracer-edge-worker.timer tracer-health-check.timer
+systemctl start tracer-health-check.service; echo "health-check exit=$?"   # expect 0
 ```
 
 ### C4. Validate
@@ -289,8 +298,9 @@ for v in backend-v2 topology-analyzer; do
 done
 systemctl restart tracer-api.service
 readlink -f /proc/$(systemctl show -p MainPID --value tracer-api.service)/exe   # /usr/bin/python3.9
-systemctl start tracer-edge-worker.service; systemctl start tracer-health-check.service || true
+systemctl start tracer-edge-worker.service
 systemctl start tracer-edge-worker.timer tracer-health-check.timer
+systemctl start tracer-health-check.service; echo "health-check exit=$?"
 /usr/lib/check_mk_agent/local/check_tracer
 ```
 
@@ -322,8 +332,8 @@ separate, normal deploy risk, not part of this migration.
 
 ## Repository follow-ups after a successful migration
 
-- `deploy/capsrv3/README.md` bootstrap: create environments with
-  `python3.12 -m venv`, and describe the `.venv -> .venv-py312` symlink layout.
-- `CLAUDE.md`: remove the Python 3.9 production conflict note. Python 3.9
-  compatibility is no longer required once Phase C is complete.
-- Optionally rebuild development environments with Python 3.12 for parity.
+- Done: `deploy/capsrv3/README.md` bootstrap uses `python3.12 -m venv` and the
+  `.venv -> .venv-py312` symlink layout.
+- Done: `CLAUDE.md` records Python 3.12 as the production interpreter.
+- Pending: cleanup of `.venv-py39` and `/opt/tracer/py312-migration` after at
+  least 7 days without issues (see Cleanup).
