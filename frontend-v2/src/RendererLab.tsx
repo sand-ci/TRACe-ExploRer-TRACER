@@ -115,7 +115,7 @@ export default function RendererLab() {
         </section>
       )}
 
-      <TopologyGraph key={`${profile}-${generation}`} data={data} onTelemetry={setTelemetry} />
+      <TopologyGraph key={`generation-${generation}`} data={data} onTelemetry={setTelemetry} />
 
       <section className="panel renderer-lab-checklist">
         <h2>Manual acceptance checks</h2>
