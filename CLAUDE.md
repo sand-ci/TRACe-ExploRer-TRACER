@@ -2,8 +2,8 @@
 
 TRACER (TRACe ExploRer) turns perfSONAR traceroutes (`ps_trace-*` on the UChicago
 "atlas" Elasticsearch cluster) into topology and path evidence for R&E network
-operators. v2 is the active product; the legacy Django/React app is still in the
-repo for reference only.
+operators. v2 is the only application in the repository; the legacy v1
+Django/React app was removed in `bbd9fed` (see git history if needed).
 
 ## Product direction
 
@@ -23,12 +23,14 @@ The visualization should explain evidence, not just render a large graph.
 ## Repository layout
 
 - `backend-v2/` — FastAPI API (`src/tracer_api/`). Since `390c4fb` the
-  packages declare `requires-python >=3.12` and CI tests only 3.12, **but the
-  capsrv3 production venvs are Python 3.9** (the host only has 3.9). Until that
-  conflict is resolved, keep code 3.9-compatible (`from __future__ import
-  annotations`, `typing.Optional`, no `match`, no runtime `X | Y`) and do not
-  run `deploy-master.sh` against a master whose `requires-python` excludes the
-  production interpreter: it pulls first, then `pip install` fails.
+  packages declare `requires-python >=3.12` and CI tests only 3.12. capsrv3 is
+  moving to Python 3.12 using `deploy/capsrv3/PYTHON312_MIGRATION.md`. **Until
+  that migration has been executed** (check
+  `/opt/tracer/TRACe-ExploRer-TRACER/backend-v2/.venv/bin/python --version`),
+  production runs Python 3.9: keep code 3.9-compatible
+  (`from __future__ import annotations`, `typing.Optional`, no `match`, no
+  runtime `X | Y`) and do not run `deploy-master.sh`, which pulls first and
+  then fails at `pip install`. After the migration, update this note.
 - `frontend-v2/` — React 19 + TypeScript + Sigma.js 4 / Graphology (Node >= 20.19).
   State lives in `src/App.tsx`; API calls in `src/api.ts`; types in `src/types.ts`.
 - `topology-analyzer/` — edge-observation worker, analyzer, Elasticsearch
@@ -43,7 +45,6 @@ The visualization should explain evidence, not just render a large graph.
   touching `backend-v2/`, `frontend-v2/` or the Dockerfile — so **merging to
   master publishes a new image for that deployment**. ES credentials come from a
   SealedSecret (`TRACER_ES_API_KEY`). Not used by capsrv3.
-- `website/`, `Tracer/`, `api/`, `kube/`, `templates/`, `manage.py` — legacy v1. Do not modify.
 
 ## Authoritative documents
 
