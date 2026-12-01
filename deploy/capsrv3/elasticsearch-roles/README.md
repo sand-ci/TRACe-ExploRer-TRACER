@@ -89,8 +89,11 @@ created and verified.
    - `/api/v2/status`, router topology, and ASN topology succeed under the API
      identity; raw/route/trace read privilege is independently guaranteed by the
      pre-cutover `_has_privileges` check.
-7. Update the transform as `tracer-transform-owner`, then confirm it remains
-   started/green and advances checkpoints without index/search failures.
+7. Hand off the transform authorization with
+   `deploy/capsrv3/bin/handoff-es-transform-owner.sh`. Run it once without
+   `--apply` to verify privileges and inspect current authorization/stats, then
+   rerun with `--apply`. Confirm it remains started/green and advances
+   checkpoints without index/search failures.
 8. Split health into its own env only after the systemd service and AGLT2 CheckMK
    wrapper have both been updated to use the same health credential.
 9. Re-run `tracer-health-check` and verify CheckMK plus the frontend health
@@ -190,15 +193,34 @@ credential; do not source multiple service env files into the same shell.
 
 ## Transform authorization handoff
 
-After the role/user exists, authenticate as `tracer-transform-owner` and issue an
-update for the existing transform (for example, an update of its description).
-Elasticsearch records the updater's roles for subsequent transform execution.
-Then verify:
+After the role/user exists, prepare a root-owned mode-0600 candidate env containing
+only the transform-owner Elasticsearch credential and endpoint, then run:
 
+```bash
+bash deploy/capsrv3/bin/handoff-es-transform-owner.sh \
+  --candidate /root/tracer-transform-owner.env.candidate
+
+bash deploy/capsrv3/bin/handoff-es-transform-owner.sh \
+  --candidate /root/tracer-transform-owner.env.candidate \
+  --apply
+```
+
+The first invocation is read-only: it verifies the candidate privilege contract,
+prints the current transform authorization, and prints current transform
+state/health/checkpoint/failure counters.
+
+The `--apply` invocation performs a benign description update through the official
+transform update API. Elasticsearch records the updater's authorization for
+subsequent transform execution. The helper then confirms:
+
+- stored authorization metadata is present;
 - state = `started`;
 - health = `green`;
-- checkpoint advances;
 - index failures = 0;
 - search failures = 0.
+
+It also writes a root-readable audit snapshot under `/var/lib/tracer/` containing
+the before/update/after transform responses. Retain that evidence until at least
+the next transform checkpoint has advanced and normal TRACER health remains green.
 
 Do not grant privileges on Elasticsearch internal `.transform-internal*` indices.
