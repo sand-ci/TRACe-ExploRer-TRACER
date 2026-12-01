@@ -32,6 +32,18 @@ for (const profile of profiles) {
     if (profile.id === "semantic") {
       await expect(page.getByText("gaps included")).toBeVisible();
       await expect(page.getByText("edge_observations")).toBeVisible();
+
+      const graph = page.locator(
+        '.topology-panel[aria-label="Interactive topology graph"]',
+      );
+      await expect(graph).toHaveAttribute(
+        "data-source-marker",
+        "double-ring-circle",
+      );
+      await expect(graph).toHaveAttribute(
+        "data-destination-marker",
+        "diamond-terminal",
+      );
     }
 
     await page.screenshot({
