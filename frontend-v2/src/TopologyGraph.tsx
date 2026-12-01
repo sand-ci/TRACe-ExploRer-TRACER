@@ -229,9 +229,20 @@ function roleBorder(role: NodeRole) {
   };
 }
 
+interface NodePosition {
+  x: number;
+  y: number;
+}
+
+interface GraphBuildResult {
+  graph: Graph<RendererNodeAttributes, RendererEdgeAttributes>;
+  reusedPositions: number;
+}
+
 function buildGraph(
   data: TopologyResponse,
-): Graph<RendererNodeAttributes, RendererEdgeAttributes> {
+  previousPositions: ReadonlyMap<string, NodePosition> = new Map(),
+): GraphBuildResult {
   const graph = new Graph<RendererNodeAttributes, RendererEdgeAttributes>({
     type: "directed",
     multi: true,
@@ -259,9 +270,13 @@ function buildGraph(
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const denominator = Math.max(1, sortedNodes.length - 1);
 
+  let reusedPositions = 0;
+
   sortedNodes.forEach((node, index) => {
     const angle = index * goldenAngle;
     const radius = 0.12 + Math.sqrt(index / denominator) * 0.88;
+    const previous = previousPositions.get(node.id);
+    if (previous) reusedPositions += 1;
     const role = roleForNode(node.id, data);
     const baseSize = scaledNodeSize(
       node.observations,
@@ -272,8 +287,8 @@ function buildGraph(
     const roleBorderAttributes = roleBorder(role);
 
     graph.addNode(node.id, {
-      x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius,
+      x: previous?.x ?? Math.cos(angle) * radius,
+      y: previous?.y ?? Math.sin(angle) * radius,
       size: roleSize(role, baseSize),
       baseSize: roleSize(role, baseSize),
       color: baseColor,
@@ -334,7 +349,7 @@ function buildGraph(
     );
   });
 
-  return graph;
+  return { graph, reusedPositions };
 }
 
 function edgeKey(
@@ -362,10 +377,12 @@ export default function TopologyGraph({
   const graphRef = useRef<Graph<RendererNodeAttributes, RendererEdgeAttributes> | null>(
     null,
   );
+  const previousPositionsRef = useRef<Map<string, NodePosition>>(new Map());
   const onSelectNodeRef = useRef(onSelectNode);
   const onSelectEdgeRef = useRef(onSelectEdge);
   const onTelemetryRef = useRef(onTelemetry);
   const [telemetry, setTelemetry] = useState<RendererTelemetry | null>(null);
+  const [reusedPositions, setReusedPositions] = useState(0);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<SelectedTopologyEdge | null>(null);
 
@@ -399,9 +416,11 @@ export default function TopologyGraph({
 
     setTelemetry(null);
     const graphBuildStarted = performance.now();
-    const graph = buildGraph(data);
+    const build = buildGraph(data, previousPositionsRef.current);
+    const graph = build.graph;
     const graphBuildMs = performance.now() - graphBuildStarted;
     graphRef.current = graph;
+    setReusedPositions(build.reusedPositions);
 
     const sigmaOptions: RendererSigmaOptions = {
       primitives: rendererPrimitives,
@@ -552,6 +571,13 @@ export default function TopologyGraph({
     return () => {
       window.clearTimeout(stopTimer);
       layout.kill();
+
+      const positions = new Map<string, NodePosition>();
+      graph.forEachNode((nodeId, attributes) => {
+        positions.set(nodeId, { x: attributes.x, y: attributes.y });
+      });
+      previousPositionsRef.current = positions;
+
       renderer.kill();
       rendererRef.current = null;
       graphRef.current = null;
@@ -867,6 +893,8 @@ export default function TopologyGraph({
       data-renderer-graph-build-ms={telemetry?.graphBuildMs ?? ""}
       data-renderer-init-ms={telemetry?.rendererInitMs ?? ""}
       data-renderer-layout-ms={telemetry?.layoutRunMs ?? ""}
+      data-reused-node-positions={reusedPositions}
+      data-position-seeding={reusedPositions > 0 ? "continuity" : "deterministic"}
       data-focused-node={focusedNodeId ?? ""}
       data-selected-edge={
         selectedEdge
