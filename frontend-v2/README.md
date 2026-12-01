@@ -57,7 +57,7 @@ The initial shell provides:
 - a compact canvas status strip for coverage, resolution, graph size, observations, and semantics;
 - Sigma.js WebGL topology rendering;
 - Graphology graph construction from the typed API response;
-- deterministic initial positions followed by a ForceAtlas2 Web Worker layout;
+- deterministic initial positions followed by a ForceAtlas2 Web Worker layout, with persistent-node coordinates reused across nearby topology updates;
 - node hover and selection with neighborhood dimming;
 - logarithmically clamped edge widths;
 - native dashed rendering for gap relationships;
@@ -393,3 +393,19 @@ Gap relationships preserve their semantic treatment through every interaction st
 Selection and hover use width/opacity for emphasis rather than changing a gap into the
 cyan observed-link treatment. This keeps a missing-TTL relationship visually distinct
 from physical adjacency at all times.
+
+
+## Positional continuity
+
+When a new topology response replaces the current graph, TRACER snapshots the current
+Graphology coordinates before teardown and reuses them for node IDs that remain present
+in the next response. New nodes still receive deterministic seed positions, after which
+ForceAtlas2 relaxes the combined graph.
+
+This reduces unnecessary full-graph rotation/scrambling when changing coverage or
+moving between nearby time windows with substantial node overlap. It does not pin nodes
+permanently and does not reuse positions across an explicit renderer remount/reset.
+
+The renderer lab verifies this behavior by switching from the 10-node semantic fixture
+to the 1,113-node overview fixture: the ten shared router IDs must reuse their previous
+coordinates, while **Recreate graph** intentionally resets continuity state.
