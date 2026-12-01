@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { fetchRoutes, fetchTraceDetail, fetchTraces } from "./api";
+import TraceEvidence from "./TraceEvidence";
 import type {
+  RouteRanking,
   RouteSummary,
   SelectedTopologyEdge,
   TraceDetailResponse,
@@ -14,6 +16,8 @@ interface DrilldownPanelProps {
   end: string;
   sourceFilter?: string;
   destinationFilter?: string;
+  sourceSite?: string;
+  destinationSite?: string;
   onRouteSelectionChange?: (route: RouteSummary | null) => void;
   onRouteDetailChange?: (detail: TraceDetailResponse | null) => void;
   onComparisonDetailChange?: (detail: TraceDetailResponse | null) => void;
@@ -61,6 +65,8 @@ export default function DrilldownPanel({
   end,
   sourceFilter,
   destinationFilter,
+  sourceSite,
+  destinationSite,
   onRouteSelectionChange,
   onRouteDetailChange,
   onComparisonDetailChange,
@@ -68,7 +74,7 @@ export default function DrilldownPanel({
   onClose,
 }: DrilldownPanelProps) {
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
-  const [routeCursor, setRouteCursor] = useState<string | null>(null);
+  const [ranking, setRanking] = useState<RouteRanking | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<RouteSummary | null>(null);
   const [comparisonRoute, setComparisonRoute] = useState<RouteSummary | null>(null);
   const [loadingComparison, setLoadingComparison] = useState(false);
@@ -89,7 +95,7 @@ export default function DrilldownPanel({
     const generation = ++requestGeneration.current;
     setExpanded(true);
     setRoutes([]);
-    setRouteCursor(null);
+    setRanking(null);
     setSelectedRoute(null);
     setComparisonRoute(null);
     setLoadingComparison(false);
@@ -104,18 +110,23 @@ export default function DrilldownPanel({
     setError(null);
     setLoadingRoutes(true);
 
+    // Ranked by distinct-trace count across the whole bounded result, so the
+    // first row really is the most-observed route (route-ID pages are not).
     void fetchRoutes({
       start,
       end,
       ...routeRelationshipQuery(edge),
-      src: sourceFilter || undefined,
-      dest: destinationFilter || undefined,
+      src: sourceSite ? undefined : sourceFilter || undefined,
+      dest: destinationSite ? undefined : destinationFilter || undefined,
+      srcSite: sourceSite || undefined,
+      destSite: destinationSite || undefined,
+      sort: "observations",
       limit: 25,
     })
       .then((response) => {
         if (requestGeneration.current !== generation) return;
         setRoutes(response.routes);
-        setRouteCursor(response.next_cursor);
+        setRanking(response.ranking ?? null);
       })
       .catch((err) => {
         if (requestGeneration.current !== generation) return;
@@ -132,34 +143,9 @@ export default function DrilldownPanel({
     end,
     sourceFilter,
     destinationFilter,
+    sourceSite,
+    destinationSite,
   ]);
-
-  async function loadMoreRoutes() {
-    if (!routeCursor || loadingRoutes) return;
-    const generation = requestGeneration.current;
-    setLoadingRoutes(true);
-    setError(null);
-    try {
-      const response = await fetchRoutes({
-        start,
-        end,
-        ...routeRelationshipQuery(edge),
-        src: sourceFilter || undefined,
-        dest: destinationFilter || undefined,
-        cursor: routeCursor,
-        limit: 25,
-      });
-      if (requestGeneration.current !== generation) return;
-      setRoutes((current) => [...current, ...response.routes]);
-      setRouteCursor(response.next_cursor);
-    } catch (err) {
-      if (requestGeneration.current === generation) {
-        setError(err instanceof Error ? err.message : "Route continuation failed");
-      }
-    } finally {
-      if (requestGeneration.current === generation) setLoadingRoutes(false);
-    }
-  }
 
   async function selectRoute(route: RouteSummary) {
     const generation = ++requestGeneration.current;
@@ -233,8 +219,10 @@ export default function DrilldownPanel({
     }
   }
 
+  // The API returns routes already ranked; sorting again only keeps ties stable.
   const rankedRoutes = [...routes].sort(
     (a, b) =>
+      (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) ||
       b.observations - a.observations ||
       a.route_id.localeCompare(b.route_id),
   );
@@ -346,8 +334,23 @@ export default function DrilldownPanel({
               <span className="metric-label">Step 1</span>
               <h3>Routes</h3>
             </div>
-            <span>{routes.length.toLocaleString()} loaded</span>
+            <span>
+              {ranking
+                ? `${routes.length.toLocaleString()} of ${ranking.routes_found.toLocaleString()} ranked`
+                : `${routes.length.toLocaleString()} loaded`}
+            </span>
           </div>
+
+          {ranking && (
+            <p
+              className={`drilldown-ranking-note ${ranking.complete ? "" : "incomplete"}`}
+              aria-label="Route ranking basis"
+            >
+              {ranking.complete
+                ? `Ranked by distinct traces across all ${ranking.traces_scanned.toLocaleString()} matching traces.`
+                : `Ranking incomplete: only the first ${ranking.traces_scanned.toLocaleString()} traces (scan limit) were ranked, so these are not necessarily the most-observed routes.`}
+            </p>
+          )}
 
           {loadingRoutes && routes.length === 0 && <p className="drilldown-empty">Loading routes…</p>}
           {!loadingRoutes && routes.length === 0 && !error && (
@@ -356,6 +359,7 @@ export default function DrilldownPanel({
 
           <div className="drilldown-list">
             {rankedRoutes.map((route, index) => {
+              const rank = route.rank ?? index + 1;
               const relativePercent =
                 maxRouteObservations > 0
                   ? Math.round((route.observations / maxRouteObservations) * 100)
@@ -372,8 +376,8 @@ export default function DrilldownPanel({
                     type="button"
                     onClick={() => void selectRoute(route)}
                   >
-                    <span className="route-variant-rank" aria-label={`Route rank ${index + 1}`}>
-                      #{index + 1}
+                    <span className="route-variant-rank" aria-label={`Route rank ${rank}`}>
+                      #{rank}
                     </span>
                     <span className="drilldown-item-title">
                       {route.src ?? "unknown source"} <span aria-hidden="true">→</span>{" "}
@@ -381,6 +385,8 @@ export default function DrilldownPanel({
                     </span>
                     <span className="route-variant-count">
                       {route.observations.toLocaleString()} trace observations
+                      {route.share_of_scanned_traces !== undefined &&
+                        ` · ${(route.share_of_scanned_traces * 100).toFixed(1)}%`}
                     </span>
                     <span
                       className="route-variant-bar"
@@ -412,16 +418,6 @@ export default function DrilldownPanel({
             })}
           </div>
 
-          {routeCursor && (
-            <button
-              className="secondary-button drilldown-more"
-              type="button"
-              disabled={loadingRoutes}
-              onClick={() => void loadMoreRoutes()}
-            >
-              {loadingRoutes ? "Loading…" : "Load more routes"}
-            </button>
-          )}
         </section>
 
         <section className="drilldown-column" aria-label="Traces">
@@ -490,69 +486,7 @@ export default function DrilldownPanel({
             <p className="drilldown-empty">Loading raw trace…</p>
           )}
 
-          {traceDetail && (
-            <div className="trace-detail">
-              <div className="trace-detail-summary">
-                <span>{traceDetail.ipv6 ? "IPv6" : "IPv4"}</span>
-                <span>{traceDetail.destination_reached ? "Destination reached" : "Incomplete trace"}</span>
-                <span>Raw source authoritative</span>
-              </div>
-
-              {!traceDetail.destination_reached && (
-                <p className="trace-warning">
-                  No final hop-to-destination relationship is inferred for this incomplete trace.
-                </p>
-              )}
-
-              <ol className="hop-list">
-                {traceDetail.hops.map((hop, index) => {
-                  const relationship = traceDetail.relationships[index];
-                  const missingTtls =
-                    relationship && relationship.missing_hops > 0
-                      ? Array.from(
-                          { length: relationship.missing_hops },
-                          (_, offset) => relationship.from_ttl + offset + 1,
-                        )
-                      : [];
-
-                  return (
-                    <li key={`${hop.ttl}-${hop.ip}-${index}`}>
-                      {relationship && (
-                        <div className={`hop-relationship ${relationship.adjacency}`}>
-                          <span>{relationship.adjacency}</span>
-                          {relationship.missing_hops > 0 && (
-                            <strong>{relationship.missing_hops} missing hop{relationship.missing_hops === 1 ? "" : "s"}</strong>
-                          )}
-                        </div>
-                      )}
-
-                      {missingTtls.map((ttl) => (
-                        <div
-                          className="hop-card missing-hop-card"
-                          key={`missing-${relationship?.from_ttl}-${ttl}`}
-                          aria-label={`TTL ${ttl} no reply`}
-                        >
-                          <strong>TTL {ttl}</strong>
-                          <code>No reply</code>
-                          <span>ASN unknown</span>
-                          <span>Source RTT unavailable</span>
-                        </div>
-                      ))}
-
-                      <div className="hop-card">
-                        <strong>TTL {hop.ttl}</strong>
-                        <code>{hop.ip}</code>
-                        <span>ASN {hop.asn ?? "unknown"}</span>
-                        <span>
-                          Source RTT {hop.rtt_ms === null ? "unknown" : `${hop.rtt_ms.toFixed(3)} ms`}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          )}
+          {traceDetail && <TraceEvidence detail={traceDetail} />}
         </section>
           </div>
         </div>
