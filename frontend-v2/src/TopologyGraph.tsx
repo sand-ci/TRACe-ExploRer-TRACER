@@ -23,6 +23,7 @@ const GAP = "#7ea6d3";
 const GAP_DIMMED = "rgba(126, 166, 211, 0.08)";
 const ACTIVE = "#00d6e8";
 const ACTIVE_DIM = "rgba(0, 214, 232, 0.34)";
+const COMPARISON = "rgba(91, 125, 190, 0.82)";
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
 type NodeRole = "default" | "source" | "destination";
@@ -105,6 +106,7 @@ interface TopologyGraphProps {
   focusedNodeId?: string | null;
   selectedEdge?: SelectedTopologyEdge | null;
   routeDetail?: TraceDetailResponse | null;
+  comparisonRouteDetail?: TraceDetailResponse | null;
   traceDetail?: TraceDetailResponse | null;
   asnHolders?: Record<string, string>;
   onTelemetry?: (telemetry: RendererTelemetry) => void;
@@ -277,6 +279,7 @@ export default function TopologyGraph({
   focusedNodeId = null,
   selectedEdge = null,
   routeDetail = null,
+  comparisonRouteDetail = null,
   traceDetail = null,
   asnHolders = {},
   onTelemetry,
@@ -459,17 +462,23 @@ export default function TopologyGraph({
     const overlayDetail = traceDetail ?? routeDetail;
     const overlayNodes = new Set<string>();
     const overlayEdges = new Set<string>();
+    const comparisonNodes = new Set<string>();
+    const comparisonEdges = new Set<string>();
 
-    if (overlayDetail) {
+    function collectOverlay(
+      detail: TraceDetailResponse,
+      nodes: Set<string>,
+      edges: Set<string>,
+    ) {
       if (isAsn) {
-        for (const hop of overlayDetail.hops) {
-          if (hop.asn !== null) overlayNodes.add(`AS${hop.asn}`);
+        for (const hop of detail.hops) {
+          if (hop.asn !== null) nodes.add(`AS${hop.asn}`);
         }
 
-        for (let index = 1; index < overlayDetail.hops.length; index += 1) {
-          const relationship = overlayDetail.relationships[index];
-          const fromAsn = overlayDetail.hops[index - 1]?.asn;
-          const toAsn = overlayDetail.hops[index]?.asn;
+        for (let index = 1; index < detail.hops.length; index += 1) {
+          const relationship = detail.relationships[index];
+          const fromAsn = detail.hops[index - 1]?.asn;
+          const toAsn = detail.hops[index]?.asn;
 
           if (
             relationship?.adjacency === "observed" &&
@@ -477,16 +486,14 @@ export default function TopologyGraph({
             toAsn !== null &&
             fromAsn !== toAsn
           ) {
-            overlayEdges.add(
-              edgeKey(`AS${fromAsn}`, `AS${toAsn}`, "observed"),
-            );
+            edges.add(edgeKey(`AS${fromAsn}`, `AS${toAsn}`, "observed"));
           }
         }
       } else {
-        overlayNodes.add(overlayDetail.src);
-        for (const hop of overlayDetail.hops) overlayNodes.add(hop.ip);
-        for (const relationship of overlayDetail.relationships) {
-          overlayEdges.add(
+        nodes.add(detail.src);
+        for (const hop of detail.hops) nodes.add(hop.ip);
+        for (const relationship of detail.relationships) {
+          edges.add(
             edgeKey(
               relationship.from_ip,
               relationship.to_ip,
@@ -494,8 +501,16 @@ export default function TopologyGraph({
             ),
           );
         }
-        if (overlayDetail.destination_reached) overlayNodes.add(overlayDetail.dest);
+        if (detail.destination_reached) nodes.add(detail.dest);
       }
+    }
+
+    if (overlayDetail) {
+      collectOverlay(overlayDetail, overlayNodes, overlayEdges);
+    }
+
+    if (comparisonRouteDetail && !traceDetail) {
+      collectOverlay(comparisonRouteDetail, comparisonNodes, comparisonEdges);
     }
 
     const neighborNodes =
@@ -510,14 +525,21 @@ export default function TopologyGraph({
 
       if (overlayDetail) {
         const onPath = overlayNodes.has(nodeId);
+        const onComparison = comparisonNodes.has(nodeId);
         color = onPath
           ? !isAsn &&
             nodeId === overlayDetail.dest &&
             overlayDetail.destination_reached
             ? DESTINATION
             : ACTIVE
-          : NODE_DIMMED;
-        size = onPath ? Math.max(attributes.baseSize + 2.5, 8) : attributes.baseSize;
+          : onComparison
+            ? COMPARISON
+            : NODE_DIMMED;
+        size = onPath
+          ? Math.max(attributes.baseSize + 2.5, 8)
+          : onComparison
+            ? Math.max(attributes.baseSize + 1.25, 6)
+            : attributes.baseSize;
         highlighted = onPath;
       } else if (selectedEdge) {
         const active =
@@ -546,11 +568,19 @@ export default function TopologyGraph({
       let size = attributes.baseSize;
 
       if (overlayDetail) {
-        const active = overlayEdges.has(edgeKey(source, target, attributes.adjacency));
+        const key = edgeKey(source, target, attributes.adjacency);
+        const active = overlayEdges.has(key);
+        const comparison = comparisonEdges.has(key);
         if (active) {
           plainColor = attributes.adjacency === "gap" ? TRANSPARENT : ACTIVE;
           dashColor = attributes.adjacency === "gap" ? ACTIVE : TRANSPARENT;
           size = Math.max(attributes.baseSize + 2.5, 4);
+        } else if (comparison) {
+          plainColor =
+            attributes.adjacency === "gap" ? TRANSPARENT : COMPARISON;
+          dashColor =
+            attributes.adjacency === "gap" ? COMPARISON : TRANSPARENT;
+          size = Math.max(attributes.baseSize + 1.25, 2.75);
         } else {
           plainColor =
             attributes.adjacency === "gap" ? TRANSPARENT : OBSERVED_DIMMED;
@@ -612,7 +642,7 @@ export default function TopologyGraph({
         );
       }
     }
-  }, [focusedNodeId, selectedEdge, routeDetail, traceDetail, isAsn]);
+  }, [focusedNodeId, selectedEdge, routeDetail, comparisonRouteDetail, traceDetail, isAsn]);
 
   function resetView() {
     rendererRef.current?.getCamera().reset({ duration: 350 });
@@ -668,6 +698,7 @@ export default function TopologyGraph({
           : ""
       }
       data-route-overlay={routeDetail?.route_id ?? ""}
+      data-comparison-route-overlay={comparisonRouteDetail?.route_id ?? ""}
       data-trace-overlay={traceDetail?.trace_id ?? ""}
       data-topology-mode={isAsn ? "asn" : "router"}
       data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
@@ -744,6 +775,12 @@ export default function TopologyGraph({
             <span>
               <i className="link-swatch active" aria-hidden="true" />
               Selected path
+            </span>
+          )}
+          {comparisonRouteDetail && !traceDetail && (
+            <span>
+              <i className="link-swatch comparison" aria-hidden="true" />
+              Comparison route
             </span>
           )}
         </div>

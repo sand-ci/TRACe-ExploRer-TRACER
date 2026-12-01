@@ -63,7 +63,7 @@ The initial shell provides:
 - native dashed rendering for gap relationships;
 - an off-by-default gap overlay that requests `include_gaps=true` only when enabled;
 - a persistent context inspector for overview, node, relationship, route, and trace selection states, including ranked one-hop connectivity for focused nodes and route-summary metadata for selected routes;
-- edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph, with ranked route variants and relative observation bars;
+- edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph, with ranked route variants, relative observation bars, and one optional muted alternate-route comparison overlay;
 - cursor-paginated route and trace lists;
 - authoritative raw trace detail with ordered TTL replies, explicit no-reply rows for missing TTLs, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 
@@ -163,7 +163,7 @@ selected trace
     -> GET /api/v2/traces/{trace_id}
 ```
 
-Route requests use the current topology window plus the selected edge's `source`, `target`, and adjacency semantics. Route pages request 25 summaries at a time. Trace pages request 50 summaries at a time. Both list stages use only the opaque continuation cursors returned by the API.
+Route requests use the current topology window plus the selected edge's `source`, `target`, and adjacency semantics. After selecting a primary route, one alternate loaded route can be compared using its representative trace; comparison-only segments use muted blue while the primary selected route remains cyan. Selecting an authoritative raw trace clears the comparison overlay. Route pages request 25 summaries at a time. Trace pages request 50 summaries at a time. Both list stages use only the opaque continuation cursors returned by the API.
 
 The raw-trace inspector preserves TRACER semantics:
 

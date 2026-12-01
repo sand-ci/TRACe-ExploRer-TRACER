@@ -68,6 +68,7 @@ export default function App() {
   const [asnHolders, setAsnHolders] = useState<Record<string, string>>({});
   const [selectedRouteSummary, setSelectedRouteSummary] = useState<RouteSummary | null>(null);
   const [activeRouteDetail, setActiveRouteDetail] = useState<TraceDetailResponse | null>(null);
+  const [comparisonRouteDetail, setComparisonRouteDetail] = useState<TraceDetailResponse | null>(null);
   const [activeTraceDetail, setActiveTraceDetail] = useState<TraceDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,6 +79,7 @@ export default function App() {
     setSelectedEdge(null);
     setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
+    setComparisonRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
@@ -86,6 +88,7 @@ export default function App() {
     setSelectedEdge(null);
     setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
+    setComparisonRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
@@ -94,6 +97,7 @@ export default function App() {
     setSelectedEdge(edge);
     setSelectedRouteSummary(null);
     setActiveRouteDetail(null);
+    setComparisonRouteDetail(null);
     setActiveTraceDetail(null);
   }
 
@@ -364,6 +368,7 @@ export default function App() {
                 focusedNodeId={focusedNode}
                 selectedEdge={selectedEdge}
                 routeDetail={activeRouteDetail}
+                comparisonRouteDetail={comparisonRouteDetail}
                 traceDetail={activeTraceDetail}
                 asnHolders={asnHolders}
                 onSelectNode={(node) => {
@@ -371,6 +376,7 @@ export default function App() {
                   setSelectedEdge(null);
                   setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
+                  setComparisonRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
                 onSelectEdge={(edge) => {
@@ -378,6 +384,7 @@ export default function App() {
                   setFocusedNode(null);
                   setSelectedRouteSummary(null);
                   setActiveRouteDetail(null);
+                  setComparisonRouteDetail(null);
                   setActiveTraceDetail(null);
                 }}
               />
@@ -391,11 +398,13 @@ export default function App() {
                   destinationFilter={data.filters.dest ?? undefined}
                   onRouteSelectionChange={setSelectedRouteSummary}
                   onRouteDetailChange={setActiveRouteDetail}
+                  onComparisonDetailChange={setComparisonRouteDetail}
                   onTraceDetailChange={setActiveTraceDetail}
                   onClose={() => {
                     setSelectedEdge(null);
                     setSelectedRouteSummary(null);
                     setActiveRouteDetail(null);
+                    setComparisonRouteDetail(null);
                     setActiveTraceDetail(null);
                   }}
                 />

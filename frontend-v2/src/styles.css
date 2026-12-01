@@ -2344,3 +2344,34 @@ select:focus-visible {
   color: var(--tracer-text-muted);
   font-style: italic;
 }
+
+
+/* Bounded route comparison */
+.route-variant-row {
+  display: grid;
+  gap: 0.38rem;
+}
+
+.route-variant-row.compared {
+  padding: 0.32rem;
+  border: 1px solid rgba(91, 125, 190, 0.48);
+  border-radius: 0.72rem;
+  background: rgba(91, 125, 190, 0.06);
+}
+
+.route-compare-button {
+  width: 100%;
+  padding: 0.42rem 0.58rem;
+  font-size: 0.68rem;
+}
+
+.route-compare-button[aria-pressed="true"] {
+  border-color: rgba(91, 125, 190, 0.72);
+  color: #c8d8ef;
+  background: rgba(91, 125, 190, 0.14);
+}
+
+.link-swatch.comparison {
+  border-color: #5b7dbe;
+  background: rgba(91, 125, 190, 0.82);
+}

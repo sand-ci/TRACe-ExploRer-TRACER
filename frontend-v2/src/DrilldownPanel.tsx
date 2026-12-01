@@ -16,6 +16,7 @@ interface DrilldownPanelProps {
   destinationFilter?: string;
   onRouteSelectionChange?: (route: RouteSummary | null) => void;
   onRouteDetailChange?: (detail: TraceDetailResponse | null) => void;
+  onComparisonDetailChange?: (detail: TraceDetailResponse | null) => void;
   onTraceDetailChange?: (detail: TraceDetailResponse | null) => void;
   onClose: () => void;
 }
@@ -62,12 +63,15 @@ export default function DrilldownPanel({
   destinationFilter,
   onRouteSelectionChange,
   onRouteDetailChange,
+  onComparisonDetailChange,
   onTraceDetailChange,
   onClose,
 }: DrilldownPanelProps) {
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
   const [routeCursor, setRouteCursor] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<RouteSummary | null>(null);
+  const [comparisonRoute, setComparisonRoute] = useState<RouteSummary | null>(null);
+  const [loadingComparison, setLoadingComparison] = useState(false);
 
   const [traces, setTraces] = useState<TraceSummary[]>([]);
   const [traceCursor, setTraceCursor] = useState<string | null>(null);
@@ -87,7 +91,10 @@ export default function DrilldownPanel({
     setRoutes([]);
     setRouteCursor(null);
     setSelectedRoute(null);
+    setComparisonRoute(null);
+    setLoadingComparison(false);
     onRouteSelectionChange?.(null);
+    onComparisonDetailChange?.(null);
     setTraces([]);
     setTraceCursor(null);
     setSelectedTrace(null);
@@ -157,7 +164,10 @@ export default function DrilldownPanel({
   async function selectRoute(route: RouteSummary) {
     const generation = ++requestGeneration.current;
     setSelectedRoute(route);
+    setComparisonRoute(null);
+    setLoadingComparison(false);
     onRouteSelectionChange?.(route);
+    onComparisonDetailChange?.(null);
     setTraces([]);
     setTraceCursor(null);
     setSelectedTrace(null);
@@ -230,9 +240,46 @@ export default function DrilldownPanel({
   );
   const maxRouteObservations = rankedRoutes[0]?.observations ?? 0;
 
+  async function compareRoute(route: RouteSummary) {
+    if (!selectedRoute || loadingComparison || route.route_id === selectedRoute.route_id) return;
+
+    if (comparisonRoute?.route_id === route.route_id) {
+      setComparisonRoute(null);
+      onComparisonDetailChange?.(null);
+      return;
+    }
+
+    if (!route.representative_trace_id) {
+      setError("This route has no representative trace available for comparison.");
+      return;
+    }
+
+    const generation = requestGeneration.current;
+    setLoadingComparison(true);
+    setError(null);
+    try {
+      const detail = await fetchTraceDetail(route.representative_trace_id);
+      if (requestGeneration.current !== generation) return;
+      setComparisonRoute(route);
+      onComparisonDetailChange?.(detail);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Comparison route detail request failed",
+      );
+    } finally {
+      if (requestGeneration.current === generation) {
+        setLoadingComparison(false);
+      }
+    }
+  }
+
   async function selectTrace(trace: TraceSummary) {
     const generation = ++requestGeneration.current;
     setSelectedTrace(trace);
+    setComparisonRoute(null);
+    onComparisonDetailChange?.(null);
     setTraceDetail(null);
     onRouteDetailChange?.(null);
     onTraceDetailChange?.(null);
@@ -313,39 +360,54 @@ export default function DrilldownPanel({
                 maxRouteObservations > 0
                   ? Math.round((route.observations / maxRouteObservations) * 100)
                   : 0;
+              const selected = selectedRoute?.route_id === route.route_id;
+              const compared = comparisonRoute?.route_id === route.route_id;
               return (
-                <button
-                  className={`drilldown-item route-variant-item ${selectedRoute?.route_id === route.route_id ? "selected" : ""}`}
-                  type="button"
+                <div
+                  className={`route-variant-row ${compared ? "compared" : ""}`}
                   key={route.route_id}
-                  onClick={() => void selectRoute(route)}
                 >
-                  <span className="route-variant-rank" aria-label={`Route rank ${index + 1}`}>
-                    #{index + 1}
-                  </span>
-                  <span className="drilldown-item-title">
-                    {route.src ?? "unknown source"} <span aria-hidden="true">→</span>{" "}
-                    {route.dest ?? "unknown destination"}
-                  </span>
-                  <span className="route-variant-count">
-                    {route.observations.toLocaleString()} trace observations
-                  </span>
-                  <span
-                    className="route-variant-bar"
-                    role="progressbar"
-                    aria-label={`Relative observations for ${route.route_id}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={relativePercent}
-                    title={`${relativePercent}% of the busiest loaded route`}
+                  <button
+                    className={`drilldown-item route-variant-item ${selected ? "selected" : ""}`}
+                    type="button"
+                    onClick={() => void selectRoute(route)}
                   >
-                    <i style={{ width: `${relativePercent}%` }} aria-hidden="true" />
-                  </span>
-                  <span>
-                    {timestampLabel(route.first_seen)} – {timestampLabel(route.last_seen)}
-                  </span>
-                  <code title={route.route_id}>{shortId(route.route_id)}</code>
-                </button>
+                    <span className="route-variant-rank" aria-label={`Route rank ${index + 1}`}>
+                      #{index + 1}
+                    </span>
+                    <span className="drilldown-item-title">
+                      {route.src ?? "unknown source"} <span aria-hidden="true">→</span>{" "}
+                      {route.dest ?? "unknown destination"}
+                    </span>
+                    <span className="route-variant-count">
+                      {route.observations.toLocaleString()} trace observations
+                    </span>
+                    <span
+                      className="route-variant-bar"
+                      role="progressbar"
+                      aria-label={`Relative observations for ${route.route_id}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={relativePercent}
+                      title={`${relativePercent}% of the busiest loaded route`}
+                    >
+                      <i style={{ width: `${relativePercent}%` }} aria-hidden="true" />
+                    </span>
+                    <span>
+                      {timestampLabel(route.first_seen)} – {timestampLabel(route.last_seen)}
+                    </span>
+                    <code title={route.route_id}>{shortId(route.route_id)}</code>
+                  </button>
+                  <button
+                    className="secondary-button route-compare-button"
+                    type="button"
+                    disabled={!selectedRoute || selected || loadingComparison}
+                    aria-pressed={compared}
+                    onClick={() => void compareRoute(route)}
+                  >
+                    {compared ? "Clear comparison" : "Compare route"}
+                  </button>
+                </div>
               );
             })}
           </div>
