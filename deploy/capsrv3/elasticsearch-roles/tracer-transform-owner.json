@@ -19,7 +19,6 @@
       "privileges": [
         "create_index",
         "index",
-        "manage",
         "read",
         "delete"
       ]
