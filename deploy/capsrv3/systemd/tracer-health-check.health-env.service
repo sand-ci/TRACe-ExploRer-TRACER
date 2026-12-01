@@ -1,0 +1,15 @@
+[Unit]
+Description=TRACER v2 production health check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tracer
+Group=tracer
+EnvironmentFile=/etc/tracer/health.env
+WorkingDirectory=/opt/tracer/TRACe-ExploRer-TRACER/topology-analyzer
+ExecStart=/opt/tracer/TRACe-ExploRer-TRACER/topology-analyzer/.venv/bin/tracer-health-check --state-file /var/lib/tracer/tracer-edge-worker.json --output /var/lib/tracer/tracer-health.json
+TimeoutStartSec=30s
+NoNewPrivileges=true
+PrivateTmp=true
