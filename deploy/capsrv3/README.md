@@ -29,6 +29,7 @@ API bind:        127.0.0.1:8000
 API env:         /etc/tracer/api.env
 worker env:      /etc/tracer/edge-worker.env
 worker state:    /var/lib/tracer/tracer-edge-worker.json
+health snapshot:  /var/lib/tracer/tracer-health.json
 ```
 
 Create the service account and checkout:
@@ -225,6 +226,8 @@ Validate locally:
 systemctl start tracer-health-check.service
 systemctl status tracer-health-check.service --no-pager
 journalctl -u tracer-health-check.service -n 100 --no-pager
+cat /var/lib/tracer/tracer-health.json | python3 -m json.tool
+curl -fsS http://127.0.0.1:8000/api/v2/health | python3 -m json.tool
 ```
 
 Then enable the five-minute timer:
@@ -233,6 +236,11 @@ Then enable the five-minute timer:
 systemctl enable --now tracer-health-check.timer
 systemctl list-timers tracer-health-check.timer
 ```
+
+The health service atomically writes the same structured result consumed by monitoring to
+`/var/lib/tracer/tracer-health.json`. FastAPI exposes that read-only snapshot at
+`/api/v2/health`; snapshots older than 660 seconds are returned as `unknown`
+while preserving the last reported status for diagnosis.
 
 Connect the command/exit status to AGLT2 CheckMK after verifying the local
 health result. Exit status is 0 healthy, 1 warning, 2 critical.
