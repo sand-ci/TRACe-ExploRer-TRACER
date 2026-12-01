@@ -1,3 +1,5 @@
+import json
+import tempfile
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone
@@ -9,6 +11,7 @@ from tracer_topology.health import (
     evaluate_topology_latency,
     evaluate_transform_stats,
     evaluate_worker_state,
+    write_health_snapshot,
 )
 
 
@@ -88,6 +91,22 @@ class HealthCheckTests(unittest.TestCase):
         self.assertEqual(result["status"], "critical")
         self.assertEqual(load_state_mock.call_count, 3)
         self.assertEqual(sleep_mock.call_count, 2)
+
+
+    def test_health_snapshot_is_written_as_json(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "health.json"
+            payload = {
+                "status": "warning",
+                "checked_at": "2026-11-29T20:00:00Z",
+                "checks": [{"name": "worker_state", "status": "warning"}],
+            }
+
+            write_health_snapshot(path, payload)
+
+            self.assertEqual(json.loads(path.read_text()), payload)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(list(path.parent.glob(".*.tmp")), [])
 
 
     def test_worker_healthy_at_measured_lag(self):
