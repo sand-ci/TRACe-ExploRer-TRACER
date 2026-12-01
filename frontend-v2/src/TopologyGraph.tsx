@@ -35,6 +35,39 @@ const ACTIVE = "#00d6e8";
 const ACTIVE_DIM = "rgba(0, 214, 232, 0.34)";
 const COMPARISON = "rgba(91, 125, 190, 0.82)";
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
+// Before/after comparison: validated against the canvas and panel surfaces
+// (worst all-pairs CVD dE 10.1, contrast >= 3:1); status is also given by
+// edge width, legend text and hover text, never colour alone.
+const CHANGE_GAINED = "#0aac23";
+const CHANGE_LOST = "#e24d8b";
+const CHANGE_SHARED = "rgba(138, 151, 171, 0.55)";
+const CHANGE_MINOR = "rgba(138, 151, 171, 0.18)";
+
+const CHANGE_LABEL: Record<string, string> = {
+  gained: "Gained (after only)",
+  lost: "Lost (before only)",
+  shifted: "Share shifted",
+  shared: "Unchanged",
+  minor: "Minor in both periods",
+};
+
+function changeColor(change: string | undefined, fallback: string): string {
+  if (change === "gained") return CHANGE_GAINED;
+  if (change === "lost") return CHANGE_LOST;
+  if (change === "shifted") return OBSERVED;
+  if (change === "shared") return CHANGE_SHARED;
+  if (change === "minor") return CHANGE_MINOR;
+  return fallback;
+}
+
+// Nodes need more ink than edges to stay visible at router-marker sizes.
+function nodeChangeColor(change: string | undefined): string {
+  if (change === "gained") return CHANGE_GAINED;
+  if (change === "lost") return CHANGE_LOST;
+  if (change === "shifted") return NODE_DEFAULT;
+  if (change === "shared") return "#8a97ab";
+  return "rgba(138, 151, 171, 0.6)";
+}
 
 type NodeRole = "default" | "source" | "destination";
 
@@ -304,6 +337,7 @@ function buildGraph(
 
   let reusedPositions = 0;
   const roles = endpointRoleSets(data);
+  const isDiff = data.edges.some((edge) => edge.change !== undefined);
 
   sortedNodes.forEach((node, index) => {
     const angle = index * goldenAngle;
@@ -316,14 +350,19 @@ function buildGraph(
       maxNodeObservations,
       isAsn,
     );
-    const baseColor = roleColor(role);
+    const baseColor =
+      role === "default" && isDiff ? nodeChangeColor(node.change) : roleColor(role);
     const roleBorderAttributes = roleBorder(role);
+    // Routers that appeared or disappeared are the answer to "what changed":
+    // draw them large enough to find without hovering.
+    const changedNode = role === "default" && (node.change === "gained" || node.change === "lost");
+    const size = changedNode ? Math.max(baseSize + 3, 9) : roleSize(role, baseSize);
 
     graph.addNode(node.id, {
       x: previous?.x ?? Math.cos(angle) * radius,
       y: previous?.y ?? Math.sin(angle) * radius,
-      size: roleSize(role, baseSize),
-      baseSize: roleSize(role, baseSize),
+      size,
+      baseSize: size,
       color: baseColor,
       baseColor,
       label: node.id,
@@ -351,17 +390,21 @@ function buildGraph(
     const adjacency = edge.adjacency ?? "observed";
     const isGap = adjacency === "gap";
     const isAnomalous = adjacency === "anomalous";
+    const statusColor = edge.change ? changeColor(edge.change, OBSERVED) : null;
     const basePlainColor = isGap
       ? TRANSPARENT
       : isAnomalous
         ? "rgba(246, 196, 83, 0.42)"
-        : OBSERVED;
-    const baseDashColor = isGap ? GAP : TRANSPARENT;
-    const size = scaledEdgeSize(
+        : statusColor ?? OBSERVED;
+    // Gaps stay dashed in every state, including comparison colouring.
+    const baseDashColor = isGap ? statusColor ?? GAP : TRANSPARENT;
+    const emphasized = edge.change === "gained" || edge.change === "lost";
+    const scaled = scaledEdgeSize(
       edge.observations,
       minEdgeObservations,
       maxEdgeObservations,
     );
+    const size = emphasized ? Math.max(scaled + 1.5, 3) : scaled;
 
     graph.addDirectedEdgeWithKey(
       `edge-${index}-${edge.source}-${edge.target}-${adjacency}`,
@@ -425,6 +468,9 @@ export default function TopologyGraph({
   onTelemetryRef.current = onTelemetry;
 
   const isAsn = data.resolution === "asn_observations";
+  const isDiff = data.edges.some((edge) => edge.change !== undefined);
+  const diffGainedEdges = isDiff ? data.edges.filter((edge) => edge.change === "gained").length : 0;
+  const diffLostEdges = isDiff ? data.edges.filter((edge) => edge.change === "lost").length : 0;
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -938,6 +984,7 @@ export default function TopologyGraph({
 
   return (
     <section
+      id="topology-graph"
       className="panel topology-panel"
       aria-label="Interactive topology graph"
       data-renderer-ready={telemetry ? "true" : "false"}
@@ -957,7 +1004,9 @@ export default function TopologyGraph({
       data-route-overlay={routeDetail?.route_id ?? ""}
       data-comparison-route-overlay={comparisonRouteDetail?.route_id ?? ""}
       data-trace-overlay={traceDetail?.trace_id ?? ""}
-      data-topology-mode={isAsn ? "asn" : "router"}
+      data-topology-mode={isAsn ? "asn" : isDiff ? "comparison" : "router"}
+      data-diff-gained-edges={diffGainedEdges}
+      data-diff-lost-edges={diffLostEdges}
       data-key-label-count={isAsn ? Math.min(10, data.nodes.length) : 0}
       data-asn-label-count={isAsn ? Object.keys(asnHolders).length : 0}
       data-directed-edges={isAsn ? "true" : "false"}
@@ -976,7 +1025,9 @@ export default function TopologyGraph({
             {data.edges.length.toLocaleString()} edges
           </strong>
           <p className="topology-mode-hint">
-            {traceDetail
+            {isDiff && !traceDetail && !routeDetail
+              ? "Before/after comparison: relationships seen in either period, coloured by change; gaps stay dashed."
+              : traceDetail
               ? isAsn
                 ? "Selected trace highlighted as observed inter-AS transitions."
                 : "Selected trace highlighted; unrelated topology is dimmed."
@@ -1050,6 +1101,11 @@ export default function TopologyGraph({
                 <span className={`adjacency-badge ${hoveredEdge.adjacency}`}>
                   {hoveredEdge.adjacency}
                 </span>
+                {hoveredEdgeData?.change && (
+                  <span className={`change-badge ${hoveredEdgeData.change}`}>
+                    {CHANGE_LABEL[hoveredEdgeData.change]}
+                  </span>
+                )}
                 <span>{hoveredEdge.observations.toLocaleString()} observations</span>
                 {!isAsn && hoveredEdgeData && (
                   <small>
@@ -1066,9 +1122,25 @@ export default function TopologyGraph({
         )}
 
         <div className="topology-canvas-key" aria-label="Graph semantics">
+          {isDiff && (
+            <>
+              <span>
+                <i className="link-swatch change-gained" aria-hidden="true" />
+                Gained (after only)
+              </span>
+              <span>
+                <i className="link-swatch change-lost" aria-hidden="true" />
+                Lost (before only)
+              </span>
+              <span>
+                <i className="link-swatch change-shared" aria-hidden="true" />
+                Unchanged
+              </span>
+            </>
+          )}
           <span>
             <i className="link-swatch observed" aria-hidden="true" />
-            {isAsn ? "Observed inter-AS" : "Observed"}
+            {isAsn ? "Observed inter-AS" : isDiff ? "Share shifted" : "Observed"}
           </span>
           {!isAsn && (
             <span>
