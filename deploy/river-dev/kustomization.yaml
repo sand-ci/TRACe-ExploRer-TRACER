@@ -11,4 +11,4 @@ resources:
 # every new build. Do not edit by hand except to roll back.
 images:
   - name: ivukotic/tracer
-    newTag: sha-42468b4
+    newTag: sha-9f335fe
