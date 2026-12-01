@@ -80,12 +80,15 @@ created and verified.
 1. Create the four roles from the JSON files in this directory.
 2. Create users or API keys bound to the appropriate roles.
 3. Verify each identity with `/_security/user/_has_privileges`.
-4. Put the worker secret only in `/etc/tracer/edge-worker.env`.
-5. Put the API secret only in `/etc/tracer/api.env`.
-6. Restart one component at a time and verify:
-   - worker one-shot succeeds and advances its watermark;
-   - `/api/v2/status`, router topology, ASN topology, route list, trace list,
-     and raw trace detail succeed.
+4. Cut over the API or worker independently with
+   `deploy/capsrv3/bin/cutover-es-runtime-identity.sh`; the helper verifies the
+   candidate, backs up the current env, validates the component, and rolls back
+   automatically on failure.
+5. Verify:
+   - worker one-shot succeeds and leaves an idle checkpoint with a valid watermark;
+   - `/api/v2/status`, router topology, and ASN topology succeed under the API
+     identity; raw/route/trace read privilege is independently guaranteed by the
+     pre-cutover `_has_privileges` check.
 7. Update the transform as `tracer-transform-owner`, then confirm it remains
    started/green and advances checkpoints without index/search failures.
 8. Split health into its own env only after the systemd service and AGLT2 CheckMK
