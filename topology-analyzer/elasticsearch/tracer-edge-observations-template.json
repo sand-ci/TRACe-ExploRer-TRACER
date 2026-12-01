@@ -1,5 +1,7 @@
 {
-  "index_patterns": ["tracer-edge-observations*"],
+  "index_patterns": [
+    "tracer-edge-observations*"
+  ],
   "priority": 500,
   "data_stream": {},
   "_meta": {
@@ -9,29 +11,94 @@
     "mappings": {
       "dynamic": "strict",
       "properties": {
-        "@timestamp": {"type": "date"},
+        "@timestamp": {
+          "type": "date"
+        },
         "event": {
           "properties": {
-            "ingested": {"type": "date"}
+            "ingested": {
+              "type": "date"
+            }
           }
         },
-        "source_trace_id": {"type": "keyword"},
-        "src": {"type": "keyword"},
-        "dest": {"type": "keyword"},
-        "route_sha1": {"type": "keyword"},
-        "canonical_route_id": {"type": "keyword"},
-        "from_ip": {"type": "ip"},
-        "to_ip": {"type": "ip"},
-        "from_ttl": {"type": "integer"},
-        "to_ttl": {"type": "integer"},
-        "ttl_delta": {"type": "integer"},
-        "adjacency": {"type": "keyword"},
-        "missing_hops": {"type": "integer"},
-        "from_asn": {"type": "long"},
-        "to_asn": {"type": "long"},
-        "to_rtt_ms": {"type": "float"},
-        "destination_reached": {"type": "boolean"},
-        "ipv6": {"type": "boolean"}
+        "source_trace_id": {
+          "type": "keyword"
+        },
+        "src": {
+          "type": "keyword"
+        },
+        "dest": {
+          "type": "keyword"
+        },
+        "route_sha1": {
+          "type": "keyword"
+        },
+        "canonical_route_id": {
+          "type": "keyword"
+        },
+        "from_ip": {
+          "type": "ip"
+        },
+        "to_ip": {
+          "type": "ip"
+        },
+        "from_ttl": {
+          "type": "integer"
+        },
+        "to_ttl": {
+          "type": "integer"
+        },
+        "ttl_delta": {
+          "type": "integer"
+        },
+        "adjacency": {
+          "type": "keyword"
+        },
+        "missing_hops": {
+          "type": "integer"
+        },
+        "from_asn": {
+          "type": "long"
+        },
+        "to_asn": {
+          "type": "long"
+        },
+        "to_rtt_ms": {
+          "type": "float"
+        },
+        "destination_reached": {
+          "type": "boolean"
+        },
+        "ipv6": {
+          "type": "boolean"
+        },
+        "src_host": {
+          "type": "keyword"
+        },
+        "dest_host": {
+          "type": "keyword"
+        },
+        "src_site": {
+          "type": "keyword"
+        },
+        "dest_site": {
+          "type": "keyword"
+        },
+        "src_netsite": {
+          "type": "keyword"
+        },
+        "dest_netsite": {
+          "type": "keyword"
+        },
+        "src_rcsite": {
+          "type": "keyword"
+        },
+        "dest_rcsite": {
+          "type": "keyword"
+        },
+        "measurement_agent": {
+          "type": "keyword"
+        }
       }
     }
   }
