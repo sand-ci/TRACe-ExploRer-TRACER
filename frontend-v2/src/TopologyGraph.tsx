@@ -9,7 +9,6 @@ import type { SigmaOptions } from "sigma/types";
 import {
   extremityArrow,
   layerDashed,
-  layerFill,
   layerPlain,
   sdfCircle,
   sdfDiamond,
@@ -92,7 +91,6 @@ const rendererPrimitives = {
           { size: 0, color: { attribute: "color" }, fill: true },
         ],
       }),
-      layerFill(),
     ],
   },
   edges: {
