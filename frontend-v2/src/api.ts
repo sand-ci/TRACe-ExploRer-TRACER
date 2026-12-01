@@ -1,5 +1,6 @@
 import type {
   AddressFamily,
+  CorridorCompareResponse,
   CorridorSummaryResponse,
   CorridorsResponse,
   HealthResponse,
@@ -235,5 +236,34 @@ export async function fetchCorridorSummary(
   return getJson<CorridorSummaryResponse>(
     `/api/v2/corridor/summary?${params.toString()}`,
     "Corridor summary request",
+  );
+}
+
+export interface ComparePeriods {
+  beforeStart: string;
+  beforeEnd: string;
+  afterStart: string;
+  afterEnd: string;
+}
+
+export interface CorridorCompareQuery extends ComparePeriods {
+  family: AddressFamily;
+  srcSite: string;
+  destSite: string;
+}
+
+export async function fetchCorridorCompare(query: CorridorCompareQuery): Promise<CorridorCompareResponse> {
+  const params = new URLSearchParams({
+    src_site: query.srcSite,
+    dest_site: query.destSite,
+    before_start: query.beforeStart,
+    before_end: query.beforeEnd,
+    after_start: query.afterStart,
+    after_end: query.afterEnd,
+  });
+  familyParam(params, query.family);
+  return getJson<CorridorCompareResponse>(
+    `/api/v2/corridor/compare?${params.toString()}`,
+    "Corridor comparison request",
   );
 }

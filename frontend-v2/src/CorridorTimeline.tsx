@@ -22,6 +22,9 @@ interface CorridorTimelineProps {
   groupKeys: string[];
   groupLabel: (key: string) => string;
   selectedGroupKey: string | null;
+  /** When set, columns become "split comparison here" controls. */
+  onSplit?: (bucketStart: string) => void;
+  splitAt?: string | null;
 }
 
 interface Segment {
@@ -42,6 +45,8 @@ export default function CorridorTimeline({
   groupKeys,
   groupLabel,
   selectedGroupKey,
+  onSplit,
+  splitAt = null,
 }: CorridorTimelineProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -125,13 +130,28 @@ export default function CorridorTimeline({
             {buckets.map(({ bucket, segments }, index) => (
               <div
                 key={bucket.start}
-                className={`timeline-column ${hovered === index ? "hovered" : ""}`}
+                className={`timeline-column ${hovered === index ? "hovered" : ""} ${
+                  onSplit ? "splittable" : ""
+                } ${splitAt && Date.parse(splitAt) === Date.parse(bucket.start) ? "split-marker" : ""}`}
                 tabIndex={0}
-                role="img"
-                aria-label={`${timeLabel(bucket.start)}: ${bucket.traces} traces; ${segments
+                role={onSplit ? "button" : "img"}
+                aria-label={`${onSplit ? `Split comparison at ${timeLabel(bucket.start)}. ` : ""}${timeLabel(
+                  bucket.start,
+                )}: ${bucket.traces} traces; ${segments
                   .filter((s) => s.value > 0)
                   .map((s) => `${s.label} ${s.value}`)
                   .join(", ") || "no traces"}`}
+                onClick={onSplit ? () => onSplit(bucket.start) : undefined}
+                onKeyDown={
+                  onSplit
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onSplit(bucket.start);
+                        }
+                      }
+                    : undefined
+                }
                 onMouseEnter={() => setHovered(index)}
                 onFocus={() => setHovered(index)}
                 onBlur={() => setHovered(null)}

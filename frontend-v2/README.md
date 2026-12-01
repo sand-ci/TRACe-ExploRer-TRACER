@@ -402,6 +402,39 @@ starting before the 48 h observation retention are flagged.
 Exact endpoint IPs remain available under **Advanced: endpoint IPs**. A site and an IP
 cannot be combined on the same side.
 
+### Before/after comparison
+
+**Compare periods** in the corridor header answers "did the route change?" using
+`GET /api/v2/corridor/compare`. It opens split at the midpoint of the loaded window;
+presets offer "last 6 h vs previous 6 h" and "last 1 h vs previous 1 h", the four
+period bounds can be edited, and while the comparison is open clicking a timeline
+column (or pressing Enter/Space on it) splits the window at that column.
+
+The panel shows:
+
+- a **verdict**: AS-path change, router-level change inside the same networks,
+  share shift only, or stable, with the counts behind it;
+- caveats (for example when only part of a period's traces come from host pairs
+  measured in both periods) and a table of the compared periods, including excluded
+  host pairs;
+- **Networks (ASNs)**, **AS transitions**, **Routers** (with median source RTT per
+  period), **Links (observed)** and **Gaps (missing replies)**, each listing changed
+  rows first with a "Show unchanged" toggle;
+- raw-evidence buttons per gained/lost item that open the authoritative raw trace and
+  overlay it on the graph.
+
+An item is *gained*/*lost* only when it carries at least 5% of one period's traces and
+under 1% of the other's (hysteresis, so load-balancing jitter around the threshold is
+not reported as a change); otherwise a change of at least 5 points is *shifted*.
+
+While comparing, the topology graph draws exactly the compared evidence: every
+relationship and gap seen in either period, coloured green (gained, after only),
+magenta (lost, before only), blue (share shifted) or grey (unchanged). Gained and lost
+links are also wider, and gained/lost routers are drawn larger, so status never relies
+on colour alone; gaps stay dashed. The green/magenta pair was validated with the
+dataviz palette validator against the canvas (`#06152f`) and panel (`#0a214b`)
+surfaces (worst CVD dE 10.1). **Close comparison** restores the corridor topology.
+
 ### Deep links
 
 The loaded investigation is recorded in the address bar (without adding history
@@ -409,10 +442,15 @@ entries) and links with these parameters load automatically:
 
 ```text
 src_site, dest_site, start, end, family (all|ipv4|ipv6), view (asn|router),
-coverage (90|95|99|100), gaps (1), src, dest
+coverage (90|95|99|100), gaps (1), src, dest,
+before_start, before_end, after_start, after_end
 ```
 
 Example: `/?src_site=AGLT2&dest_site=BNL-ATLAS&start=now-24h&view=router`.
+
+When all four `before_*`/`after_*` bounds are present with both sites, the comparison
+opens and runs once the corridor has loaded (ISO 8601 UTC, for example
+`before_start=2026-12-01T10:00:00Z`).
 
 ### Timeline colours
 

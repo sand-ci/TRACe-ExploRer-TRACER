@@ -1,8 +1,10 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  type ComparePeriods,
   fetchAsnLabels,
   fetchAsnTopology,
+  fetchCorridorCompare,
   fetchCorridorSummary,
   fetchCorridors,
   fetchHealth,
@@ -10,7 +12,9 @@ import {
   fetchTopology,
   fetchTraceDetail,
 } from "./api";
+import { compareTopology, splitPeriods, timelineBounds, trailingPeriods } from "./compareTopology";
 import ContextInspector from "./ContextInspector";
+import CorridorComparePanel from "./CorridorComparePanel";
 import CorridorPanel from "./CorridorPanel";
 import { corridorRouteOverlay } from "./corridorOverlay";
 import DrilldownPanel from "./DrilldownPanel";
@@ -19,10 +23,12 @@ import HelpDrawer from "./HelpDrawer";
 import { provenance } from "./siteIdentity";
 import type { SiteOption } from "./SitePicker";
 import TopologyGraph from "./TopologyGraph";
-import { readInvestigationState, writeInvestigationState } from "./urlState";
+import { type InvestigationState, readInvestigationState, writeInvestigationState } from "./urlState";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
+  CompareEvidence,
+  CorridorCompareResponse,
   CorridorRecentTrace,
   CorridorRoute,
   CorridorRow,
@@ -113,6 +119,18 @@ function asnsFromCorridor(summary: CorridorSummaryResponse | null): number[] {
   return [...values];
 }
 
+function asnsFromComparison(compare: CorridorCompareResponse | null): number[] {
+  if (!compare) return [];
+  const values = new Set<number>();
+  for (const row of compare.asns) values.add(row.asn);
+  for (const row of compare.as_transitions) {
+    values.add(row.from_asn);
+    values.add(row.to_asn);
+  }
+  for (const row of compare.routers) if (row.asn !== null) values.add(row.asn);
+  return [...values];
+}
+
 function siteContextLabel(side: SiteResolutionSide | null | undefined, fallback: string | null): string {
   if (!side) return fallback || "";
   const label = provenance(side.identity_source);
@@ -166,6 +184,19 @@ export default function App() {
   const [corridorTraceError, setCorridorTraceError] = useState<string | null>(null);
   const corridorTraceGeneration = useRef(0);
   const autoLoaded = useRef(false);
+
+  // Before/after comparison.
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [comparePeriods, setComparePeriods] = useState<ComparePeriods | null>(initial.state.compare ?? null);
+  const [comparison, setComparison] = useState<CorridorCompareResponse | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareTraceId, setCompareTraceId] = useState<string | null>(null);
+  const [compareTraceDetail, setCompareTraceDetail] = useState<TraceDetailResponse | null>(null);
+  const [compareTraceLoading, setCompareTraceLoading] = useState(false);
+  const [compareTraceError, setCompareTraceError] = useState<string | null>(null);
+  const compareGeneration = useRef(0);
+  const pendingCompare = useRef<ComparePeriods | null>(initial.state.compare ?? null);
 
   async function refreshHealth() {
     setHealthLoading(true);
@@ -298,9 +329,145 @@ export default function App() {
     setActiveTraceDetail(null);
   }
 
+  function clearCompareEvidence() {
+    compareGeneration.current += 1;
+    setCompareTraceId(null);
+    setCompareTraceDetail(null);
+    setCompareTraceLoading(false);
+    setCompareTraceError(null);
+  }
+
   function clearExploration() {
     clearGraphSelection();
     clearCorridorSelection();
+    clearCompareEvidence();
+  }
+
+  function investigationState(compare: ComparePeriods | null): InvestigationState {
+    const srcSite = sourceSite.trim();
+    const destSite = destinationSite.trim();
+    return {
+      start,
+      end,
+      coverage,
+      view,
+      family,
+      includeGaps: view === "router" ? includeGaps : false,
+      srcSite,
+      destSite,
+      src: srcSite ? "" : sourceFilter.trim(),
+      dest: destSite ? "" : destinationFilter.trim(),
+      compare,
+    };
+  }
+
+  async function runComparison(periods: ComparePeriods, corridorSummary: CorridorSummaryResponse | null = corridor) {
+    if (!corridorSummary) return;
+    const generation = ++compareGeneration.current;
+    clearGraphSelection();
+    clearCorridorSelection();
+    setCompareTraceId(null);
+    setCompareTraceDetail(null);
+    setCompareTraceError(null);
+    setComparePeriods(periods);
+    setCompareOpen(true);
+    setCompareLoading(true);
+    setCompareError(null);
+    writeInvestigationState(investigationState(periods));
+    try {
+      const result = await fetchCorridorCompare({
+        ...periods,
+        family,
+        srcSite: corridorSummary.filters.src_site,
+        destSite: corridorSummary.filters.dest_site,
+      });
+      if (compareGeneration.current !== generation) return;
+      setComparison(result);
+      const missing = asnsFromComparison(result).filter((asn) => !asnHolders[`AS${asn}`]);
+      if (missing.length > 0) {
+        void fetchAsnLabels(missing.slice(0, 100))
+          .then((response) => {
+            const holders = Object.fromEntries(
+              response.labels
+                .filter((label) => Boolean(label.holder))
+                .map((label) => [`AS${label.asn}`, label.holder as string]),
+            );
+            setAsnHolders((current) => ({ ...current, ...holders }));
+          })
+          .catch(() => {
+            // Holder names are supplementary.
+          });
+      }
+    } catch (err) {
+      if (compareGeneration.current !== generation) return;
+      setComparison(null);
+      setCompareError(err instanceof Error ? err.message : "Corridor comparison failed");
+    } finally {
+      if (compareGeneration.current === generation) setCompareLoading(false);
+    }
+  }
+
+  function comparePresets(summary: CorridorSummaryResponse | null) {
+    const bounds = timelineBounds(summary?.timeline?.buckets ?? []);
+    const endMs = bounds?.end ?? Date.now();
+    const presets: { label: string; periods: ComparePeriods }[] = [];
+    if (bounds) {
+      presets.push({
+        label: "Split at midpoint",
+        periods: splitPeriods(bounds.start, bounds.end, (bounds.start + bounds.end) / 2),
+      });
+    }
+    presets.push({ label: "Last 6 h vs previous 6 h", periods: trailingPeriods(endMs, 6) });
+    presets.push({ label: "Last 1 h vs previous 1 h", periods: trailingPeriods(endMs, 1) });
+    return presets;
+  }
+
+  function openComparison() {
+    if (compareOpen) {
+      closeComparison();
+      return;
+    }
+    const periods = comparePeriods ?? comparePresets(corridor)[0].periods;
+    setComparePeriods(periods);
+    void runComparison(periods);
+  }
+
+  function closeComparison() {
+    compareGeneration.current += 1;
+    setCompareOpen(false);
+    setComparison(null);
+    setCompareLoading(false);
+    setCompareError(null);
+    clearCompareEvidence();
+    writeInvestigationState(investigationState(null));
+  }
+
+  function splitComparisonAt(bucketStart: string) {
+    const bounds = timelineBounds(corridor?.timeline?.buckets ?? []);
+    if (!bounds) return;
+    void runComparison(splitPeriods(bounds.start, bounds.end, Date.parse(bucketStart)));
+  }
+
+  async function selectCompareEvidence(evidence: CompareEvidence | null) {
+    const generation = ++compareGeneration.current;
+    setCompareTraceId(evidence?.trace_id ?? null);
+    setCompareTraceDetail(null);
+    setCompareTraceError(null);
+    if (!evidence) {
+      setCompareTraceLoading(false);
+      return;
+    }
+    setCompareTraceLoading(true);
+    try {
+      const detail = await fetchTraceDetail(evidence.trace_id);
+      if (compareGeneration.current === generation) setCompareTraceDetail(detail);
+    } catch (err) {
+      if (compareGeneration.current === generation) {
+        setCompareTraceError(err instanceof Error ? err.message : "Trace detail request failed");
+      }
+    } finally {
+      if (compareGeneration.current === generation) setCompareTraceLoading(false);
+    }
   }
 
   function focusNode(nodeId: string) {
@@ -362,21 +529,17 @@ export default function App() {
     setError(null);
     setCorridorError(null);
     clearExploration();
+    // A new load replaces any comparison; a deep-linked one is re-run below.
+    compareGeneration.current += 1;
+    setCompareOpen(false);
+    setComparison(null);
+    setCompareError(null);
+    const deepLinkedCompare = pendingCompare.current;
+    pendingCompare.current = null;
 
     const srcSite = sourceSite.trim();
     const destSite = destinationSite.trim();
-    writeInvestigationState({
-      start,
-      end,
-      coverage,
-      view,
-      family,
-      includeGaps: view === "router" ? includeGaps : false,
-      srcSite,
-      destSite,
-      src: srcSite ? "" : sourceFilter.trim(),
-      dest: destSite ? "" : destinationFilter.trim(),
-    });
+    writeInvestigationState(investigationState(srcSite && destSite ? deepLinkedCompare : null));
 
     try {
       const query = {
@@ -404,6 +567,9 @@ export default function App() {
       setData(result);
       setCorridor(corridorResult);
       setAsnHolders({});
+      if (deepLinkedCompare && corridorResult && !corridorResult.empty_reason) {
+        void runComparison(deepLinkedCompare, corridorResult);
+      }
 
       const asns = new Set<number>(asnsFromCorridor(corridorResult));
       if (view === "asn") {
@@ -492,7 +658,12 @@ export default function App() {
 
   const corridorRouteDetail = corridorRoute ? corridorRouteOverlay(corridorRoute) : null;
   const graphRouteDetail = activeRouteDetail ?? corridorRouteDetail;
-  const graphTraceDetail = activeTraceDetail ?? corridorTraceDetail;
+  const graphTraceDetail = activeTraceDetail ?? compareTraceDetail ?? corridorTraceDetail;
+  const comparisonGraph = useMemo(
+    () => (compareOpen && comparison && !comparison.empty_reason ? compareTopology(comparison) : null),
+    [compareOpen, comparison],
+  );
+  const graphData = comparisonGraph ?? data;
   const siteContext = data?.site_resolution ?? null;
 
   function renderWorkspaceRail() {
@@ -725,11 +896,33 @@ export default function App() {
                   traceError={corridorTraceError}
                   onSelectRoute={selectCorridorRoute}
                   onSelectTrace={(trace) => void selectCorridorTrace(trace)}
+                  onCompare={openComparison}
+                  compareOpen={compareOpen}
+                  onTimelineSplit={splitComparisonAt}
+                  compareSplitAt={compareOpen ? comparePeriods?.afterStart ?? null : null}
+                />
+              )}
+              {corridor && compareOpen && comparePeriods && (
+                <CorridorComparePanel
+                  periods={comparePeriods}
+                  presets={comparePresets(corridor)}
+                  result={comparison}
+                  loading={compareLoading}
+                  error={compareError}
+                  asnHolders={asnHolders}
+                  selectedTraceId={compareTraceId}
+                  traceDetail={compareTraceDetail}
+                  traceLoading={compareTraceLoading}
+                  traceError={compareTraceError}
+                  onPeriodsChange={setComparePeriods}
+                  onRun={() => void runComparison(comparePeriods)}
+                  onClose={closeComparison}
+                  onSelectEvidence={(evidence) => void selectCompareEvidence(evidence)}
                 />
               )}
 
               <TopologyGraph
-                data={data}
+                data={graphData!}
                 focusedNodeId={focusedNode}
                 selectedEdge={selectedEdge}
                 routeDetail={graphRouteDetail}
@@ -771,7 +964,7 @@ export default function App() {
             </div>
 
             <ContextInspector
-              data={data}
+              data={graphData!}
               view={view}
               focusedNodeId={focusedNode}
               selectedEdge={selectedEdge}

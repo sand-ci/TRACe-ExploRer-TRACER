@@ -22,6 +22,11 @@ interface CorridorPanelProps {
   traceError: string | null;
   onSelectRoute: (route: CorridorRoute | null) => void;
   onSelectTrace: (trace: CorridorRecentTrace | null) => void;
+  /** Opens the before/after comparison; absent hides the control. */
+  onCompare?: () => void;
+  compareOpen?: boolean;
+  onTimelineSplit?: (bucketStart: string) => void;
+  compareSplitAt?: string | null;
 }
 
 function percent(value: number | null | undefined, digits = 1): string {
@@ -115,6 +120,10 @@ export default function CorridorPanel({
   traceError,
   onSelectRoute,
   onSelectTrace,
+  onCompare,
+  compareOpen = false,
+  onTimelineSplit,
+  compareSplitAt = null,
 }: CorridorPanelProps) {
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   // Collapsing keeps the topology (with any highlighted route) in view; the
@@ -157,6 +166,16 @@ export default function CorridorPanel({
             {summary.filters.ipv6 === true ? " · IPv6" : summary.filters.ipv6 === false ? " · IPv4" : ""}
           </p>
         </div>
+        {!empty && onCompare && (
+          <button
+            className="secondary-button corridor-compare-button"
+            type="button"
+            aria-pressed={compareOpen}
+            onClick={onCompare}
+          >
+            Compare periods
+          </button>
+        )}
         {!empty && (
           <button
             className="secondary-button corridor-toggle"
@@ -280,6 +299,8 @@ export default function CorridorPanel({
                 groupKeys={groups.map((group) => group.as_path_key)}
                 groupLabel={groupLabel}
                 selectedGroupKey={groupFilter}
+                onSplit={compareOpen ? onTimelineSplit : undefined}
+                splitAt={compareOpen ? compareSplitAt : null}
               />
             )}
 

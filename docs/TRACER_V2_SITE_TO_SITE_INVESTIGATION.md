@@ -1,7 +1,7 @@
 # TRACER v2 Site-to-Site Investigation
 
-Status: primary product workflow — API foundation deployed (#162); first
-frontend corridor workflow implemented (see "Implementation status").
+Status: primary product workflow — API foundation deployed (#162); frontend
+corridor workflow and before/after comparison implemented (see "Implementation status").
 
 ## Implementation status
 
@@ -17,7 +17,7 @@ frontend corridor workflow implemented (see "Implementation status").
 | Site-filtered topology / ASN topology / routes / traces | done (`src_site` / `dest_site`) |
 | Distinct-trace route ranking | done (`/routes?sort=observations`, corridor summary) |
 | Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
-| Before/after period comparison | API done (`/corridor/compare`: common host pairs, router/relationship/gap/ASN/AS-transition shares with hysteresis, AS-path vs router-only verdict, raw evidence); frontend next |
+| Before/after period comparison | API done (`/corridor/compare`: common host pairs, router/relationship/gap/ASN/AS-transition shares with hysteresis, AS-path vs router-only verdict, raw evidence) and frontend done (Compare periods: presets, timeline split, verdict, change tables, diff graph, raw evidence, `before_*`/`after_*` deep links) |
 | Frontend site pickers, measured-destination narrowing, corridor panel (AS paths, timeline, ranked variants, recent and raw traces), provenance labels, deep links | done (frontend corridor workflow) |
 | triage_dashboard deep links | URL contract ready (`src_site`, `dest_site`, `start`, `end`, ...); integration not started |
 
