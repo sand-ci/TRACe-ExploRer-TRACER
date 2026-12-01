@@ -372,8 +372,8 @@ def build_corridor_comparison(
     es,
     *,
     index: str,
-    src_site: str,
-    dest_site: str,
+    src_site: Optional[str] = None,
+    dest_site: Optional[str] = None,
     before_start: str,
     before_end: str,
     after_start: str,
@@ -382,6 +382,8 @@ def build_corridor_comparison(
     min_share: float = DEFAULT_MIN_SHARE,
     common_host_pairs: bool = True,
     now: Optional[datetime] = None,
+    src_netsite: Optional[str] = None,
+    dest_netsite: Optional[str] = None,
 ) -> Dict[str, Any]:
     if not MIN_SHARE_RANGE[0] <= min_share <= MIN_SHARE_RANGE[1]:
         raise ValueError(f"min_share must be between {MIN_SHARE_RANGE[0]} and {MIN_SHARE_RANGE[1]}")
@@ -392,8 +394,14 @@ def build_corridor_comparison(
     # One resolution over the span of both periods.
     span_start = before_start if before_window[0] <= after_window[0] else after_start
     span_end = before_end if before_window[1] >= after_window[1] else after_end
-    src = resolve_site(es, index=index, start=span_start, end=span_end, site_id=src_site, direction="source", ipv6=ipv6)
-    dest = resolve_site(es, index=index, start=span_start, end=span_end, site_id=dest_site, direction="destination", ipv6=ipv6)
+    src = resolve_site(
+        es, index=index, start=span_start, end=span_end, site_id=src_site, netsite=src_netsite,
+        direction="source", ipv6=ipv6,
+    )
+    dest = resolve_site(
+        es, index=index, start=span_start, end=span_end, site_id=dest_site, netsite=dest_netsite,
+        direction="destination", ipv6=ipv6,
+    )
 
     result: Dict[str, Any] = {
         "site_resolution": {"source": resolution_summary(src), "destination": resolution_summary(dest)},
