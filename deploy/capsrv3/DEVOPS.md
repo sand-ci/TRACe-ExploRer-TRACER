@@ -109,3 +109,11 @@ Do not replace a working production credential merely because a role descriptor
 has been merged. Create and verify the new identities first, then cut over the
 worker and API independently. The health credential requires a coordinated
 systemd + AGLT2 CheckMK change because both currently inherit the worker env.
+
+
+Candidate identities can be checked without changing production by running
+`deploy/capsrv3/bin/verify-es-identity.sh <role>` with exactly one candidate
+credential loaded in the shell. The dedicated
+`deploy/capsrv3/health.env.example` is staged for the eventual coordinated
+systemd/CheckMK health-credential cutover; merging it does not change the live
+health service.

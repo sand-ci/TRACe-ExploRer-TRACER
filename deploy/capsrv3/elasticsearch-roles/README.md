@@ -70,8 +70,7 @@ updated the transform. After this identity exists, update the existing transform
 while authenticated as `tracer-transform-owner` so its stored authorization is
 replaced by the intended least-privilege role.
 
-The role includes destination `delete` because the transform has a seven-day
-retention policy and must remove expired destination documents.
+The role includes destination `manage` and `delete` because the continuous transform has a seven-day retention policy and must manage/delete expired destination documents.
 
 ## Recommended cutover sequence
 
@@ -161,7 +160,7 @@ tested.
     },
     {
       "names": ["tracer-edges-1m*"],
-      "privileges": ["create_index", "index", "read", "delete"]
+      "privileges": ["create_index", "index", "manage", "read", "delete"]
     }
   ]
 }
@@ -169,6 +168,22 @@ tested.
 
 Every requested privilege should return `true` before the corresponding
 credential is installed on capsrv3.
+
+The checked-in helper builds the same requests:
+
+```bash
+cd /opt/tracer/TRACe-ExploRer-TRACER
+
+# Load exactly one candidate credential into the shell, then:
+bash deploy/capsrv3/bin/verify-es-identity.sh worker
+bash deploy/capsrv3/bin/verify-es-identity.sh api
+bash deploy/capsrv3/bin/verify-es-identity.sh health
+bash deploy/capsrv3/bin/verify-es-identity.sh transform-owner
+```
+
+The helper exits non-zero unless Elasticsearch returns
+`has_all_requested: true`. Run one role at a time with that role's candidate
+credential; do not source multiple service env files into the same shell.
 
 ## Transform authorization handoff
 
