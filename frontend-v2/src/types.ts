@@ -57,12 +57,15 @@ export interface TopologyResponse {
 export interface AsnLabel {
   asn: number;
   holder: string | null;
+  /** "ps_asns" (Elasticsearch), "ripestat" (fallback) or "unresolved". */
+  source?: string;
 }
 
 export interface AsnLabelsResponse {
   source: {
-    name: "RIPEstat";
-    endpoint: "as-overview";
+    name: string;
+    index?: string;
+    fallback?: string;
     semantics: string;
     cache_ttl_seconds: number;
   };

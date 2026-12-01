@@ -11,6 +11,7 @@ class Settings:
     es_index_raw: str = "ps_trace-*"
     es_index_edges: str = "tracer-edge-observations"
     es_index_rollup: str = "tracer-edges-1m"
+    es_index_asn: str = "ps_asns"
     es_api_key: Optional[str] = None
     es_user: Optional[str] = None
     es_password: Optional[str] = None
@@ -56,6 +57,7 @@ class Settings:
             es_index_raw=os.getenv("TRACER_ES_INDEX", "ps_trace-*"),
             es_index_edges=os.getenv("TRACER_ES_EDGE_INDEX", "tracer-edge-observations"),
             es_index_rollup=os.getenv("TRACER_ES_ROLLUP_INDEX", "tracer-edges-1m"),
+            es_index_asn=os.getenv("TRACER_ES_ASN_INDEX", "ps_asns"),
             es_api_key=os.getenv("TRACER_ES_API_KEY") or None,
             es_user=os.getenv("TRACER_ES_USER") or None,
             es_password=os.getenv("TRACER_ES_PASSWORD") or None,
