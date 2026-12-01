@@ -36,6 +36,10 @@ echo "==> Building frontend"
   npm run build
 )
 
+echo "==> Installing managed health-check unit"
+install -m 0644 deploy/capsrv3/systemd/tracer-health-check.service /etc/systemd/system/
+systemctl daemon-reload
+
 echo "==> Validating systemd units"
 systemd-analyze verify /etc/systemd/system/tracer-api.service
 systemd-analyze verify /etc/systemd/system/tracer-edge-worker.service
@@ -55,6 +59,12 @@ for i in $(seq 1 30); do
 done
 
 curl -fsS http://127.0.0.1:8000/api/v2/status | python3 -m json.tool
+
+echo "==> Refreshing production health snapshot"
+# warning/critical health intentionally returns a non-zero service exit status,
+# but still writes the authoritative JSON snapshot before exiting.
+systemctl start tracer-health-check.service || true
+curl -fsS http://127.0.0.1:8000/api/v2/health | python3 -m json.tool
 
 echo "==> Deployment complete at commit"
 git rev-parse HEAD
