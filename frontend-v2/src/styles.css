@@ -1650,9 +1650,15 @@ button:disabled {
     grid-template-columns: minmax(18rem, 21rem) minmax(0, 1fr);
   }
 
+  /* The sticky rail spans both rows so the inspector (below the graph, in the
+     centre column) never slides underneath it while the page scrolls. */
+  .workspace-rail {
+    grid-row: span 2;
+  }
+
   .context-inspector {
     position: static;
-    grid-column: 1 / -1;
+    grid-column: 2;
     max-height: none;
   }
 
@@ -1672,6 +1678,10 @@ button:disabled {
 @media (max-width: 1100px) {
   .topology-workspace {
     grid-template-columns: 1fr;
+  }
+
+  .workspace-rail {
+    grid-row: auto;
   }
 
   .context-inspector {
