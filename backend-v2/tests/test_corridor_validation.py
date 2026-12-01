@@ -48,3 +48,32 @@ class CorridorValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompareValidationTests(unittest.TestCase):
+    def build(self):
+        try:
+            from test_corridor_compare import as_change_world, compare
+        except ImportError:  # pragma: no cover
+            from tests.test_corridor_compare import as_change_world, compare
+        with site_world(as_change_world()) as es:
+            return compare(es)
+
+    def test_real_comparison_passes_every_check(self):
+        from tracer_api.corridor_validation import compare_checks
+
+        failed = [c for c in compare_checks(self.build()) if not c["passed"]]
+        self.assertEqual(failed, [])
+
+    def test_tampered_comparison_is_caught(self):
+        from tracer_api.corridor_validation import compare_checks
+
+        result = self.build()
+        result["routers"][0]["status"] = "shared"
+        result["relationships"].append(dict(result["gaps"][0]))
+        result["verdict"]["kind"] = "stable"
+        gained = next(r for r in result["asns"] if r.get("evidence"))
+        gained["evidence"][0]["period"] = "before"
+        failed = {c["name"] for c in compare_checks(result) if not c["passed"]}
+        self.assertTrue({"compare_status_rule", "compare_gaps_separate", "compare_verdict_rule",
+                         "compare_evidence_period"} <= failed)
