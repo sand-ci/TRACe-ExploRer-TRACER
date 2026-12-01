@@ -28,6 +28,7 @@ service account: tracer
 API bind:        127.0.0.1:8000
 API env:         /etc/tracer/api.env
 worker env:      /etc/tracer/edge-worker.env
+health env:      /etc/tracer/health.env (staged; not active until coordinated CheckMK cutover)
 worker state:    /var/lib/tracer/tracer-edge-worker.json
 health snapshot:  /var/lib/tracer/tracer-health.json
 ```
@@ -73,10 +74,11 @@ Node.js must satisfy the frontend requirement in `frontend-v2/package.json`.
 install -d -m 0750 /etc/tracer
 install -m 0600 deploy/capsrv3/api.env.example /etc/tracer/api.env
 install -m 0600 deploy/capsrv3/edge-worker.env.example /etc/tracer/edge-worker.env
+# Stage only; do not switch tracer-health-check.service yet:
+install -m 0600 deploy/capsrv3/health.env.example /etc/tracer/health.env
 ```
 
-Edit both files and add the production Elasticsearch credentials/API keys.
-Do not commit credentials.
+Edit the API and worker files with their component-specific production Elasticsearch credentials/API keys. The health file may be staged with the `tracer-health` credential, but the running health service must remain on its current env until the checked-in systemd unit and the AGLT2 Ansible CheckMK wrapper are changed together. Do not commit credentials.
 
 The API defaults are intentionally:
 
@@ -293,3 +295,20 @@ role descriptors for:
 The role-definition PR is intentionally non-disruptive. Live credentials remain
 unchanged until the new identities have been created, checked with
 `/_security/user/_has_privileges`, and cut over one service at a time.
+
+
+### Verify candidate Elasticsearch identities
+
+Before replacing any live credential, load only that candidate credential into
+the shell and run:
+
+```bash
+bash deploy/capsrv3/bin/verify-es-identity.sh worker
+bash deploy/capsrv3/bin/verify-es-identity.sh api
+bash deploy/capsrv3/bin/verify-es-identity.sh health
+bash deploy/capsrv3/bin/verify-es-identity.sh transform-owner
+```
+
+Each invocation must report `has_all_requested: true`. The helper only queries
+Elasticsearch authorization; it does not modify roles, users, API keys, indices,
+transforms, or service configuration.
