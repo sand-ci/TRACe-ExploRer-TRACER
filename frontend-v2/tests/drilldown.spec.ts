@@ -1055,7 +1055,7 @@ test("exports the current topology as a bounded JSON snapshot", async ({ page })
 test("help drawer explains topology semantics and closes accessibly", async ({ page }) => {
   await page.goto("/");
 
-  const helpButton = page.getByRole("button", { name: "Help" });
+  const helpButton = page.getByRole("button", { name: "Help", exact: true });
   await expect(helpButton).toBeVisible();
   await expect(helpButton).toHaveAttribute("aria-expanded", "false");
 
