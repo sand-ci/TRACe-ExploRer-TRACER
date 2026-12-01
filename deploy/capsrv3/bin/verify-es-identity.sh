@@ -70,12 +70,13 @@ response=$(
     -d "$payload"
 )
 
-printf "%s\n" "$response" | python3 - "$ROLE" <<'PY'
+RESPONSE="$response" python3 - "$ROLE" <<'PY'
 import json
+import os
 import sys
 
 role = sys.argv[1]
-payload = json.load(sys.stdin)
+payload = json.loads(os.environ["RESPONSE"])
 
 print(json.dumps(payload, indent=2, sort_keys=True))
 
