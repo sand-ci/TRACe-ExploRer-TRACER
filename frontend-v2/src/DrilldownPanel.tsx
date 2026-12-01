@@ -445,6 +445,14 @@ export default function DrilldownPanel({
               <ol className="hop-list">
                 {traceDetail.hops.map((hop, index) => {
                   const relationship = traceDetail.relationships[index];
+                  const missingTtls =
+                    relationship && relationship.missing_hops > 0
+                      ? Array.from(
+                          { length: relationship.missing_hops },
+                          (_, offset) => relationship.from_ttl + offset + 1,
+                        )
+                      : [];
+
                   return (
                     <li key={`${hop.ttl}-${hop.ip}-${index}`}>
                       {relationship && (
@@ -455,6 +463,20 @@ export default function DrilldownPanel({
                           )}
                         </div>
                       )}
+
+                      {missingTtls.map((ttl) => (
+                        <div
+                          className="hop-card missing-hop-card"
+                          key={`missing-${relationship?.from_ttl}-${ttl}`}
+                          aria-label={`TTL ${ttl} no reply`}
+                        >
+                          <strong>TTL {ttl}</strong>
+                          <code>No reply</code>
+                          <span>ASN unknown</span>
+                          <span>Source RTT unavailable</span>
+                        </div>
+                      ))}
+
                       <div className="hop-card">
                         <strong>TTL {hop.ttl}</strong>
                         <code>{hop.ip}</code>
