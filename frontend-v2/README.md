@@ -65,7 +65,7 @@ The initial shell provides:
 - a persistent context inspector for overview, node, relationship, route, and trace selection states, including ranked one-hop connectivity for focused nodes and route-summary metadata for selected routes;
 - edge selection that opens a bounded, collapsible route/trace evidence drawer directly below the topology graph, with ranked route variants and relative observation bars;
 - cursor-paginated route and trace lists;
-- authoritative raw trace detail with ordered TTL replies, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
+- authoritative raw trace detail with ordered TTL replies, explicit no-reply rows for missing TTLs, ASN values, source-to-hop RTTs, and explicit gap/anomalous relationships.
 
 ASN overview/grouping, holder-name enrichment, and selected-route/trace overlay rendering are implemented. Future work may add richer site-aware grouping and navigation.
 
@@ -168,7 +168,7 @@ Route requests use the current topology window plus the selected edge's `source`
 The raw-trace inspector preserves TRACER semantics:
 
 - `observed` means consecutive TTL replies;
-- `gap` means one or more missing TTL replies and is displayed explicitly;
+- `gap` means one or more missing TTL replies and is displayed explicitly, including one `No reply` row for each missing TTL;
 - `anomalous` means a non-positive TTL delta and is never presented as physical adjacency;
 - RTT values are labeled **Source RTT** because traceroute RTT is source-to-hop, not per-link latency;
 - incomplete traces show an explicit warning and do not invent a final hop-to-destination relationship.

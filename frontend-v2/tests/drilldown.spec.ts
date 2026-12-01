@@ -268,6 +268,10 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
     page.getByText("No final hop-to-destination relationship is inferred for this incomplete trace."),
   ).toBeVisible();
   await expect(page.getByText("2 missing hops")).toBeVisible();
+  await expect(page.getByLabel("TTL 3 no reply")).toBeVisible();
+  await expect(page.getByLabel("TTL 4 no reply")).toBeVisible();
+  await expect(page.getByLabel("TTL 3 no reply")).toContainText("No reply");
+  await expect(page.getByLabel("TTL 4 no reply")).toContainText("No reply");
   await expect(page.getByText("Source RTT 10.500 ms")).toBeVisible();
 
   await page.screenshot({
