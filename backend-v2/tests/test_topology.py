@@ -377,12 +377,19 @@ class ApiTests(unittest.TestCase):
         self.assertIsInstance(query.call_args.kwargs["diagnostics"], dict)
 
     def test_asn_labels_returns_registered_holder_names(self):
-        with patch(
-            "tracer_api.main.lookup_asn_holders",
-            return_value={
-                64500: "Example Research Network",
-                64501: None,
-            },
+        from tracer_api.asn_directory import AsnLabel
+
+        diagnostics = {"cache_hits": 0, "ps_asns": {"index": "ps_asns", "requested": 2, "found": 1, "error": None},
+                       "ripestat": {"attempted": 1, "resolved": 0, "skipped_special_purpose": 0, "deferred": 0}}
+        es = MagicMock()
+        with patch("tracer_api.main.es_client", return_value=es), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), patch(
+            "tracer_api.main.lookup_asn_labels",
+            return_value=(
+                {64500: AsnLabel("Example Research Network", "ps_asns"), 64501: AsnLabel(None, "unresolved")},
+                diagnostics,
+            ),
         ) as lookup:
             response = self.client.get(
                 "/api/v2/asn/labels",
@@ -391,16 +398,17 @@ class ApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body["source"]["name"], "RIPEstat")
-        self.assertEqual(body["source"]["endpoint"], "as-overview")
+        self.assertEqual(body["source"]["name"], "ps_asns")
+        self.assertEqual(body["source"]["fallback"], "RIPEstat as-overview")
+        self.assertEqual(body["diagnostics"], diagnostics)
         self.assertEqual(
             body["labels"],
             [
-                {"asn": 64500, "holder": "Example Research Network"},
-                {"asn": 64501, "holder": None},
+                {"asn": 64500, "holder": "Example Research Network", "source": "ps_asns"},
+                {"asn": 64501, "holder": None, "source": "unresolved"},
             ],
         )
-        lookup.assert_called_once_with([64500, 64501])
+        lookup.assert_called_once_with([64500, 64501], es=es, index=self.settings.es_index_asn)
 
     def test_topology_rejects_invalid_coverage(self):
         response = self.client.get(
