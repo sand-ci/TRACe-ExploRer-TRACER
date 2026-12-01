@@ -2326,3 +2326,21 @@ select:focus-visible {
 .route-variant-item.selected .route-variant-bar > i {
   opacity: 1;
 }
+
+
+/* Explicit missing TTL rows */
+.missing-hop-card {
+  margin-bottom: 0.38rem;
+  border-style: dashed;
+  border-color: rgba(126, 166, 211, 0.42);
+  background: rgba(126, 166, 211, 0.06);
+}
+
+.missing-hop-card strong {
+  color: var(--tracer-gap);
+}
+
+.missing-hop-card code {
+  color: var(--tracer-text-muted);
+  font-style: italic;
+}
