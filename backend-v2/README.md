@@ -50,7 +50,10 @@ Example:
 GET /api/v2/endpoints?start=now-1h&end=now&direction=source&q=Michigan&limit=25
 ```
 
-Each profile keeps the currently available identity aliases side by side:
+Each returned profile is one endpoint IP. During metadata migrations, older
+observations may contain only the IP while newer observations contain the
+host/site aliases. The API collapses those historical variants by IP and prefers
+the most complete metadata-bearing identity.
 
 ```text
 ip
@@ -61,7 +64,15 @@ rcsite
 trace_count
 first_seen
 last_seen
+metadata_variants
+historical_null_metadata
 ```
+
+`historical_null_metadata=true` means the requested time range still includes
+older observations written before endpoint metadata was available.
+`metadata_variants` reports how many non-null identity combinations were seen
+for that IP. These fields make rolling migrations visible without allowing an
+older high-volume null bucket to hide newly available endpoint metadata.
 
 The API deliberately reports `canonical_site_id: null`. Historical `site`,
 newer `netsite`, and resource-centre identifiers are not collapsed yet. This
