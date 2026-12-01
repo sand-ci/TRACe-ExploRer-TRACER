@@ -375,3 +375,44 @@ The validator:
 The output records node/edge reduction percentages and per-stage request latency/response size.
 
 Exit status is `0` when every validation check passes and `2` when a semantic check fails.
+
+## Profile endpoint/site identity metadata
+
+Before choosing a canonical site identifier, profile both the authoritative raw
+traceroute fields and the derived edge-observation fields:
+
+```bash
+cd /opt/tracer/TRACe-ExploRer-TRACER/backend-v2
+
+set -a
+source /etc/tracer/api.env
+set +a
+
+.venv/bin/python -m tracer_api.endpoint_identity_profile \
+  --start now-24h \
+  --end now \
+  --profile-limit 5000 \
+  --output /tmp/tracer-endpoint-identity-profile.json
+```
+
+The report measures, separately for source and destination:
+
+- whether each raw identity field is mapped;
+- document coverage for IP, host/FQDN, site, netsite, rcsite, and source MA;
+- approximate unique values for each field;
+- up to the requested number of distinct endpoint profiles;
+- IP-to-alias collisions;
+- host/site/netsite/rcsite many-to-many relationships;
+- representative high-volume profiles;
+- whether the derived observation stream has the corresponding endpoint fields;
+- approximate trace coverage of each derived field.
+
+Use this report to distinguish:
+
+1. raw source metadata that is genuinely absent;
+2. metadata present in `ps_trace-*` but not yet available in the derived stream;
+3. aliases that are one-to-one versus many-to-many;
+4. whether `site`, `netsite`, or `rcsite` is suitable as a stable site key.
+
+The command is analysis-only. It does not write Elasticsearch data and does not
+select a canonical site ID.
