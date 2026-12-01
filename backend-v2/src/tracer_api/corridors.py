@@ -169,7 +169,16 @@ def query_corridors(
 
             src_host = src_identity.get("host") or src_identity.get("ip")
             dest_host = dest_identity.get("host") or dest_identity.get("ip")
-            family = "ipv6" if key.get("ipv6") is True else "ipv4"
+            if key.get("ipv6") is True:
+                family = "ipv6"
+            elif key.get("ipv6") is False:
+                family = "ipv4"
+            else:
+                family = (
+                    src_identity.get("address_family")
+                    or dest_identity.get("address_family")
+                    or "unknown"
+                )
             if src_host and dest_host:
                 row["_host_pairs"].add(
                     (
