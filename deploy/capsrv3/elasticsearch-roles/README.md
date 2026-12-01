@@ -1,0 +1,186 @@
+# TRACER v2 Elasticsearch least-privilege roles
+
+These role descriptors define the intended production Elasticsearch privilege
+boundaries for the TRACER v2 runtime on `capsrv3.aglt2.org`.
+
+They are **role definitions, not credentials**. Do not commit passwords, API keys,
+or generated secret material here.
+
+## Runtime identities
+
+### `tracer-worker`
+
+Used only by `tracer-edge-worker.service`.
+
+Required operations:
+
+- read raw `ps_trace-*` traceroutes;
+- resolve the current backing index for `tracer-edge-observations`;
+- create normalized edge-observation documents.
+
+Role descriptor: [tracer-worker.json](tracer-worker.json)
+
+It intentionally has no transform-management privilege and no write privilege on
+`tracer-edges-1m`.
+
+### `tracer-api`
+
+Used only by `tracer-api.service`.
+
+Required operations:
+
+- read raw traceroutes for authoritative trace detail;
+- read edge observations for filtered/gap/ASN queries;
+- read one-minute rollups for normal router topology;
+- inspect index existence/metadata for `/api/v2/status`.
+
+Role descriptor: [tracer-api.json](tracer-api.json)
+
+It is intentionally read-only.
+
+### `tracer-health`
+
+Intended for the direct Elasticsearch portion of
+`tracer-health-check.service`.
+
+The health command reads transform statistics directly from Elasticsearch, while
+its API/status/topology checks go through localhost FastAPI and therefore use the
+API service's own Elasticsearch identity.
+
+Role descriptor: [tracer-health.json](tracer-health.json)
+
+The intended role has only the cluster-level `monitor_transform` privilege and no
+direct index privileges.
+
+**Current deployment note:** the managed health service and the AGLT2 CheckMK
+wrapper still inherit `/etc/tracer/edge-worker.env`. Do not switch the health
+credential independently until both the checked-in systemd unit and the
+Ansible-managed CheckMK wrapper are changed together.
+
+### `tracer-transform-owner`
+
+Administrative/runtime identity used to create or update the
+`tracer-edges-1m` continuous transform.
+
+Role descriptor:
+[tracer-transform-owner.json](tracer-transform-owner.json)
+
+Elasticsearch transforms remember the roles held by the user that created or last
+updated the transform. After this identity exists, update the existing transform
+while authenticated as `tracer-transform-owner` so its stored authorization is
+replaced by the intended least-privilege role.
+
+The role includes destination `delete` because the transform has a seven-day
+retention policy and must remove expired destination documents.
+
+## Recommended cutover sequence
+
+Do not replace the current working credential until all new identities have been
+created and verified.
+
+1. Create the four roles from the JSON files in this directory.
+2. Create users or API keys bound to the appropriate roles.
+3. Verify each identity with `/_security/user/_has_privileges`.
+4. Put the worker secret only in `/etc/tracer/edge-worker.env`.
+5. Put the API secret only in `/etc/tracer/api.env`.
+6. Restart one component at a time and verify:
+   - worker one-shot succeeds and advances its watermark;
+   - `/api/v2/status`, router topology, ASN topology, route list, trace list,
+     and raw trace detail succeed.
+7. Update the transform as `tracer-transform-owner`, then confirm it remains
+   started/green and advances checkpoints without index/search failures.
+8. Split health into its own env only after the systemd service and AGLT2 CheckMK
+   wrapper have both been updated to use the same health credential.
+9. Re-run `tracer-health-check` and verify CheckMK plus the frontend health
+   drawer remain healthy.
+10. Remove the old broad development credential from capsrv3.
+
+## Verification payloads
+
+Use Elasticsearch's privilege API while authenticated as the identity being
+tested.
+
+### Worker
+
+```json
+{
+  "cluster": [],
+  "index": [
+    {
+      "names": ["ps_trace-*"],
+      "privileges": ["read"]
+    },
+    {
+      "names": ["tracer-edge-observations*"],
+      "privileges": ["create_doc", "view_index_metadata"]
+    }
+  ]
+}
+```
+
+### API
+
+```json
+{
+  "cluster": [],
+  "index": [
+    {
+      "names": ["ps_trace-*"],
+      "privileges": ["read", "view_index_metadata"]
+    },
+    {
+      "names": ["tracer-edge-observations*"],
+      "privileges": ["read", "view_index_metadata"]
+    },
+    {
+      "names": ["tracer-edges-1m*"],
+      "privileges": ["read", "view_index_metadata"]
+    }
+  ]
+}
+```
+
+### Health
+
+```json
+{
+  "cluster": ["monitor_transform"],
+  "index": []
+}
+```
+
+### Transform owner
+
+```json
+{
+  "cluster": ["manage_transform"],
+  "index": [
+    {
+      "names": ["tracer-edge-observations*"],
+      "privileges": ["read", "view_index_metadata"]
+    },
+    {
+      "names": ["tracer-edges-1m*"],
+      "privileges": ["create_index", "index", "read", "delete"]
+    }
+  ]
+}
+```
+
+Every requested privilege should return `true` before the corresponding
+credential is installed on capsrv3.
+
+## Transform authorization handoff
+
+After the role/user exists, authenticate as `tracer-transform-owner` and issue an
+update for the existing transform (for example, an update of its description).
+Elasticsearch records the updater's roles for subsequent transform execution.
+Then verify:
+
+- state = `started`;
+- health = `green`;
+- checkpoint advances;
+- index failures = 0;
+- search failures = 0.
+
+Do not grant privileges on Elasticsearch internal `.transform-internal*` indices.

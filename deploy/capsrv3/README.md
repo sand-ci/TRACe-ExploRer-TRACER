@@ -277,3 +277,19 @@ the local status endpoint. It intentionally does not modify the worker
 checkpoint or timer.
 
 Do not use `umansb` for routine TRACER v2 deployment or validation.
+
+
+## Elasticsearch production identities
+
+The target least-privilege model is documented in
+[`elasticsearch-roles/README.md`](elasticsearch-roles/README.md) with checked-in
+role descriptors for:
+
+- `tracer-worker`;
+- `tracer-api`;
+- `tracer-health`;
+- `tracer-transform-owner`.
+
+The role-definition PR is intentionally non-disruptive. Live credentials remain
+unchanged until the new identities have been created, checked with
+`/_security/user/_has_privileges`, and cut over one service at a time.

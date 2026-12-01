@@ -1,0 +1,22 @@
+{
+  "cluster": [],
+  "indices": [
+    {
+      "names": [
+        "ps_trace-*"
+      ],
+      "privileges": [
+        "read"
+      ]
+    },
+    {
+      "names": [
+        "tracer-edge-observations*"
+      ],
+      "privileges": [
+        "create_doc",
+        "view_index_metadata"
+      ]
+    }
+  ]
+}
