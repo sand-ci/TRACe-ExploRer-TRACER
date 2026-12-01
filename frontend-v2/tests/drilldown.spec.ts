@@ -560,6 +560,10 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
 
   const graph = page.locator('.topology-panel[aria-label="Interactive topology graph"]');
   await expect(graph).toBeVisible();
+  const topologySummary = graph.getByLabel("Topology summary");
+  await expect(topologySummary).toBeVisible();
+  await expect(topologySummary).toContainText("Coverage");
+  await expect(topologySummary).toContainText("Resolution");
   const rail = page.getByRole("complementary", {
     name: "Query and topology exploration controls",
   });

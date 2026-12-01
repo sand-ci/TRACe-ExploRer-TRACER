@@ -2007,3 +2007,46 @@ select:focus-visible {
     display: contents;
   }
 }
+
+
+/* Consolidated topology status strip */
+.topology-status {
+  gap: 0.45rem 0.9rem;
+  padding: 0.62rem 0.9rem;
+}
+
+.topology-status span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  white-space: nowrap;
+}
+
+.topology-status strong {
+  color: #9fbfe0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .topology-status {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topology-status span {
+    white-space: normal;
+  }
+
+  .topology-status span + span::before {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .topology-status {
+    grid-template-columns: 1fr;
+  }
+}
