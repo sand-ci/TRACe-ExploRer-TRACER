@@ -408,8 +408,8 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
         summary: {
           total_observations: 1000,
           returned_observations: 900,
-          total_edges: 3,
-          returned_edges: 3,
+          total_edges: 4,
+          returned_edges: 4,
           returned_nodes: 4,
         },
         nodes: [
@@ -437,6 +437,12 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
             observations: 75,
             rtt_to_ms: { min: 3, max: 4 },
           },
+          {
+            source: "192.0.2.2",
+            target: "192.0.2.4",
+            observations: 60,
+            rtt_to_ms: { min: 2.5, max: 4.5 },
+          },
         ],
       }),
     });
@@ -461,7 +467,7 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
           ipv6: null,
           route_id: null,
         },
-        summary: { returned_routes: 1 },
+        summary: { returned_routes: 2 },
         routes: [
           {
             route_id: "route-explore",
@@ -473,6 +479,17 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
             first_seen: "2026-11-29T21:00:00Z",
             last_seen: "2026-11-29T21:59:00Z",
             representative_trace_id: "trace-explore",
+          },
+          {
+            route_id: "route-compare",
+            legacy_route_sha1: "legacy-compare",
+            src: "192.0.2.10",
+            dest: "192.0.2.4",
+            ipv6: false,
+            observations: 18,
+            first_seen: "2026-11-29T21:10:00Z",
+            last_seen: "2026-11-29T21:45:00Z",
+            representative_trace_id: "trace-compare",
           },
         ],
         next_cursor: null,
@@ -513,6 +530,61 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
           },
         ],
         next_cursor: null,
+      }),
+    });
+  });
+
+  await page.route("**/api/v2/traces/trace-compare", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        trace_id: "trace-compare",
+        timestamp: "2026-11-29T21:45:00Z",
+        route_id: "route-compare",
+        legacy_route_sha1: "legacy-compare",
+        src: "192.0.2.10",
+        dest: "192.0.2.4",
+        ipv6: false,
+        destination_reached: true,
+        source: {
+          name: "raw_ps_trace",
+          index_pattern: "ps_trace-*",
+          authoritative: true,
+        },
+        hops: [
+          { ttl: 1, ip: "192.0.2.1", asn: 64500, rtt_ms: 1.0 },
+          { ttl: 2, ip: "192.0.2.2", asn: 64500, rtt_ms: 2.0 },
+          { ttl: 3, ip: "192.0.2.4", asn: 64502, rtt_ms: 4.0 },
+        ],
+        relationships: [
+          {
+            from_ip: "192.0.2.10",
+            to_ip: "192.0.2.1",
+            from_ttl: 0,
+            to_ttl: 1,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.1",
+            to_ip: "192.0.2.2",
+            from_ttl: 1,
+            to_ttl: 2,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+          {
+            from_ip: "192.0.2.2",
+            to_ip: "192.0.2.4",
+            from_ttl: 2,
+            to_ttl: 3,
+            ttl_delta: 1,
+            adjacency: "observed",
+            missing_hops: 0,
+          },
+        ],
       }),
     });
   });
@@ -628,7 +700,21 @@ test("exploration workspace drives router focus and raw trace overlay", async ({
     graph.getByText("Selected route highlighted using its representative raw trace."),
   ).toBeVisible();
 
+  const compareRow = drilldown.locator(".route-variant-row").filter({
+    hasText: "route-compare",
+  });
+  await compareRow.getByRole("button", { name: "Compare route" }).click();
+  await expect(graph).toHaveAttribute(
+    "data-comparison-route-overlay",
+    "route-compare",
+  );
+  await expect(graph.getByText("Comparison route", { exact: true })).toBeVisible();
+  await expect(
+    compareRow.getByRole("button", { name: "Clear comparison" }),
+  ).toBeVisible();
+
   await drilldown.getByRole("button", { name: /Destination not reached/ }).click();
+  await expect(graph).toHaveAttribute("data-comparison-route-overlay", "");
 
   await expect(drilldown.getByText("Raw source authoritative")).toBeVisible();
   await expect(graph).toHaveAttribute("data-trace-overlay", "trace-explore");
