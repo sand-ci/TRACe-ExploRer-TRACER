@@ -3,9 +3,11 @@ import { expect, test } from "@playwright/test";
 test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, testInfo) => {
   const pageErrors: Error[] = [];
   page.on("pageerror", (error) => pageErrors.push(error));
+  const routeRequests: URL[] = [];
 
   await page.route("**/api/v2/routes?**", async (route) => {
     const url = new URL(route.request().url());
+    routeRequests.push(url);
     const cursor = url.searchParams.get("cursor");
 
     if (cursor === "route-next") {
@@ -71,21 +73,45 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
           ipv6: null,
           route_id: null,
         },
-        summary: { returned_routes: 1 },
+        ordering: "ranked by distinct-trace count across the bounded result; see ranking.complete",
+        ranking: {
+          basis: "distinct_traces",
+          complete: true,
+          traces_scanned: 339,
+          routes_found: 2,
+          scan_limit: 20000,
+          scan_truncated: false,
+        },
+        summary: { returned_routes: 2 },
         routes: [
           {
+            rank: 1,
             route_id: "route-a",
             legacy_route_sha1: "legacy-a",
             src: "192.0.2.10",
             dest: "192.0.2.99",
             ipv6: false,
             observations: 318,
+            share_of_scanned_traces: 0.938053,
             first_seen: "2026-11-29T19:02:01Z",
             last_seen: "2026-11-29T19:59:48Z",
             representative_trace_id: "trace-a",
           },
+          {
+            rank: 2,
+            route_id: "route-b",
+            legacy_route_sha1: "legacy-b",
+            src: "192.0.2.10",
+            dest: "192.0.2.88",
+            ipv6: false,
+            observations: 21,
+            share_of_scanned_traces: 0.061947,
+            first_seen: "2026-11-29T19:10:00Z",
+            last_seen: "2026-11-29T19:50:00Z",
+            representative_trace_id: "trace-b",
+          },
         ],
-        next_cursor: "route-next",
+        next_cursor: null,
       }),
     });
   });
@@ -236,10 +262,17 @@ test("edge drill-down: routes -> traces -> raw trace detail", async ({ page }, t
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: /192\.0\.2\.1.*192\.0\.2\.2/ })).toBeVisible();
 
-  await expect(page.getByText("318 trace observations")).toBeVisible();
+  await expect(page.getByText(/318 trace observations/)).toBeVisible();
+  await expect(page.getByText(/21 trace observations/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Load more routes" }).click();
-  await expect(page.getByText("21 trace observations")).toBeVisible();
+  // Routes are a real ranking (distinct traces across the bounded result),
+  // not the busiest row of a route-ID-ordered page.
+  expect(routeRequests[0].searchParams.get("sort")).toBe("observations");
+  expect(routeRequests[0].searchParams.get("cursor")).toBeNull();
+  await expect(page.getByLabel("Route ranking basis")).toContainText(
+    "Ranked by distinct traces across all 339 matching traces",
+  );
+  await expect(page.getByRole("button", { name: "Load more routes" })).toHaveCount(0);
 
   const routesPanel = page.getByRole("region", { name: "Routes" });
   await expect(routesPanel.getByLabel("Route rank 1")).toBeVisible();
@@ -925,6 +958,7 @@ test("ASN overview drills into routes using ASN transition filters", async ({ pa
   await expect(
     page.getByText("Observed inter-AS transition", { exact: true }),
   ).toBeVisible();
+  await page.getByText("Advanced: endpoint IPs").click();
   await page.getByLabel("Source IP").fill("192.0.2.10");
   await page.getByLabel("Destination IP").fill("192.0.2.99");
   await page.getByRole("button", { name: /load topology/i }).click();
