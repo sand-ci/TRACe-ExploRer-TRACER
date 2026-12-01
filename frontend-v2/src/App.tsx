@@ -44,6 +44,12 @@ function selectValidationEdge(
     : null;
 }
 
+
+function topologySnapshotFilename(view: TopologyView): string {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  return `tracer-topology-${view}-${timestamp}.json`;
+}
+
 export default function App() {
   const [start, setStart] = useState("now-1h");
   const [end, setEnd] = useState("now");
@@ -142,6 +148,45 @@ export default function App() {
     }
   }
 
+  function exportTopologySnapshot() {
+    if (!data) return;
+
+    const snapshot = {
+      format: "tracer-topology-snapshot",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      query: {
+        start,
+        end,
+        coverage,
+        view,
+        family,
+        include_gaps: view === "router" ? includeGaps : false,
+        source: sourceFilter.trim() || null,
+        destination: destinationFilter.trim() || null,
+      },
+      selection: {
+        focused_node: focusedNode,
+        edge: selectedEdge,
+        route_id: activeRouteDetail?.route_id ?? null,
+        trace_id: activeTraceDetail?.trace_id ?? null,
+      },
+      topology: data,
+    };
+
+    const blob = new Blob([JSON.stringify(snapshot, null, 2) + "\n"], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = topologySnapshotFilename(view);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function renderWorkspaceRail() {
     return (
       <WorkspaceRail
@@ -200,27 +245,44 @@ export default function App() {
             </div>
           </div>
         </div>
-        <div className="semantic-key" aria-label="Network link semantics">
-          {view === "asn" ? (
-            <>
-              <span>
-                <i className="link-swatch observed" aria-hidden="true" />
-                Observed inter-AS transition
-              </span>
-              <span>Arrows show direction</span>
-            </>
-          ) : (
-            <>
-              <span>
-                <i className="link-swatch observed" aria-hidden="true" />
-                Observed link
-              </span>
-              <span>
-                <i className="link-swatch gap" aria-hidden="true" />
-                Gap relationship
-              </span>
-            </>
-          )}
+        <div className="header-meta">
+          <div className="semantic-key" aria-label="Network link semantics">
+            {view === "asn" ? (
+              <>
+                <span>
+                  <i className="link-swatch observed" aria-hidden="true" />
+                  Observed inter-AS transition
+                </span>
+                <span>Arrows show direction</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  <i className="link-swatch observed" aria-hidden="true" />
+                  Observed link
+                </span>
+                <span>
+                  <i className="link-swatch gap" aria-hidden="true" />
+                  Gap relationship
+                </span>
+              </>
+            )}
+          </div>
+          <div className="header-actions" aria-label="Workspace actions">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={!data}
+              title={
+                data
+                  ? "Download the current query and returned topology as JSON"
+                  : "Load topology before exporting"
+              }
+              onClick={exportTopologySnapshot}
+            >
+              Export JSON
+            </button>
+          </div>
         </div>
       </header>
 
