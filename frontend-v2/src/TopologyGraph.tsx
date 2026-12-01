@@ -766,7 +766,9 @@ export default function TopologyGraph({
           {data.summary.returned_nodes.toLocaleString()}
         </span>
         <span>
-          <strong>Observations</strong>{" "}
+          <strong>
+            {isAsn ? "Inter-AS observations shown" : "Observations shown"}
+          </strong>{" "}
           {data.summary.returned_observations.toLocaleString()}
         </span>
         <span>
