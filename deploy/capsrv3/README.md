@@ -346,3 +346,36 @@ After a successful cutover, retain the timestamped backup until the component ha
 remained healthy through at least one normal monitoring/worker interval. Then
 remove obsolete candidate/backup secret files according to local credential
 handling policy.
+
+
+### Transform-owner authorization handoff
+
+The transform credential is not a runtime env-file swap. Elasticsearch stores the
+roles of the identity that most recently creates or updates a transform, so use
+the guarded helper:
+
+```bash
+# Read-only verification/inspection:
+bash deploy/capsrv3/bin/handoff-es-transform-owner.sh \
+  --candidate /root/tracer-transform-owner.env.candidate
+
+# Apply only after reviewing the dry-run output:
+bash deploy/capsrv3/bin/handoff-es-transform-owner.sh \
+  --candidate /root/tracer-transform-owner.env.candidate \
+  --apply
+```
+
+The apply path refuses to proceed unless the transform is already
+`started`/`green`, performs only a description update, verifies the resulting
+stored authorization and transform health, and writes a timestamped audit snapshot
+under `/var/lib/tracer/`.
+
+After the handoff, wait for the next checkpoint to advance and verify:
+
+```bash
+systemctl start tracer-health-check.service || true
+curl -fsS http://127.0.0.1:8000/api/v2/health | python3 -m json.tool
+```
+
+Do not retire the previous broad credential until the transform has advanced a
+checkpoint with zero index/search failures.
