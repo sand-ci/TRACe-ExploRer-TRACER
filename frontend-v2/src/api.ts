@@ -1,5 +1,6 @@
 import type {
   AddressFamily,
+  HealthResponse,
   AsnLabelsResponse,
   RouteListResponse,
   TopologyAdjacency,
@@ -154,4 +155,9 @@ export async function fetchTraceDetail(traceId: string): Promise<TraceDetailResp
     `/api/v2/traces/${encodeURIComponent(traceId)}`,
     "Trace detail request",
   );
+}
+
+
+export async function fetchHealth(): Promise<HealthResponse> {
+  return getJson<HealthResponse>("/api/v2/health", "Health request");
 }
