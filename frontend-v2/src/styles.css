@@ -2282,3 +2282,47 @@ select:focus-visible {
   color: var(--tracer-cyan-bright);
   font-size: 0.7rem;
 }
+
+
+/* Ranked route variants */
+.route-variant-item {
+  position: relative;
+}
+
+.route-variant-rank {
+  justify-self: start;
+  min-width: 2rem;
+  padding: 0.18rem 0.38rem;
+  border: 1px solid rgba(91, 125, 190, 0.28);
+  border-radius: 999px;
+  color: var(--tracer-text-muted);
+  background: rgba(6, 20, 47, 0.62);
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.route-variant-count {
+  color: var(--tracer-text);
+  font-weight: 750;
+}
+
+.route-variant-bar {
+  display: block;
+  width: 100%;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(91, 125, 190, 0.18);
+}
+
+.route-variant-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tracer-cyan-bright);
+  opacity: 0.72;
+}
+
+.route-variant-item.selected .route-variant-bar > i {
+  opacity: 1;
+}
