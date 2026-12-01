@@ -401,6 +401,7 @@ export default function App() {
               routeDetail={activeRouteDetail}
               traceDetail={activeTraceDetail}
               asnHolders={asnHolders}
+              onSelectRelationship={selectRelationship}
               onClear={clearExploration}
             />
           </section>
