@@ -363,3 +363,17 @@ Pointer hover is intentionally transient and never replaces persistent selection
 - selected node/edge/route/trace state always takes precedence over hover styling.
 
 Essential values remain available through the textual context inspector after selection; hover is an acceleration aid, not the only access path.
+
+
+## Source and destination markers
+
+When a router topology query includes source/destination context, the renderer uses
+non-color shape cues in addition to the canonical palette:
+
+- **source** — cyan circular node with concentric ring treatment;
+- **destination** — orange diamond/terminal node with a contrasting inner border.
+
+The semantic renderer fixture exercises both roles, and the renderer smoke suite records
+the expected marker grammar alongside the visual screenshot evidence. Selection and
+route overlays may increase prominence, but they do not change the source/destination
+role meaning.
