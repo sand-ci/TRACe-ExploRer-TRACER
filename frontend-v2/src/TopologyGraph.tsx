@@ -440,6 +440,13 @@ export default function TopologyGraph({
             shape: { attribute: "shape" },
             label: { attribute: "label" },
             labelVisibility: "hidden",
+            // Every visible label (key ASNs, hover, selected-edge endpoints,
+            // route/trace overlays) uses light text on a dark backing; Sigma's
+            // default black text is unreadable on the dark canvas.
+            labelColor: "#d9ecff",
+            labelSize: 11,
+            labelBackgroundColor: "rgba(7, 20, 46, 0.86)",
+            labelBackgroundPadding: 2,
           },
           {
             matchData: "labelClass",
@@ -447,10 +454,6 @@ export default function TopologyGraph({
               key: {
                 labelVisibility: "visible",
                 labelDepth: "topNodes",
-                labelColor: "#d9ecff",
-                labelSize: 11,
-                labelBackgroundColor: "rgba(7, 20, 46, 0.78)",
-                labelBackgroundPadding: 2,
               },
             },
           },
@@ -468,6 +471,7 @@ export default function TopologyGraph({
               color: "#f5f8ff",
               labelVisibility: "visible",
               depth: "topNodes",
+              labelDepth: "topNodes",
             },
           },
         ],
