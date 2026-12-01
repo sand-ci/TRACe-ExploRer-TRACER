@@ -51,7 +51,7 @@ The initial shell provides:
 - combined, IPv4-only, and IPv6-only views;
 - typed `/api/v2/topology` requests;
 - loading and error states;
-- a compact analysis-oriented application header with a bounded JSON topology-snapshot export action;
+- a compact analysis-oriented application header with bounded JSON export and an in-app topology-semantics help drawer;
 - a persistent left query/exploration rail with time, coverage, topology-level, address-family, gap, and path-context controls;
 - responsive filter and context drawers below 1100px so the topology canvas remains the primary surface;
 - a compact canvas status strip for coverage, resolution, graph size, observations, and semantics;
@@ -330,3 +330,10 @@ After a topology query is loaded, **Export JSON** downloads a bounded investigat
 - the returned topology API response.
 
 The export intentionally does not embed raw trace-detail payloads. Raw traceroutes remain authoritative drill-down data rather than part of every topology snapshot.
+
+
+## In-app help
+
+The header **Help** action opens an accessible semantics drawer without leaving the topology workspace. It summarizes coverage behavior, observed-vs-gap relationships, route/trace investigation flow, RTT interpretation, incomplete-trace rules, ASN direction semantics, and the bounded JSON export model.
+
+The drawer supports explicit close controls, Escape-to-close behavior, and conventional keyboard focus styling.
