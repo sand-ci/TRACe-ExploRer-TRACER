@@ -27,7 +27,7 @@ from .sites import DIRECTORY_DEFAULT_START, DIRECTORY_MAX_LIMIT, SITE_ID_PRECEDE
 from .topology import build_nodes, query_asn_edges, query_observation_edges, query_rollup_edges, select_edges
 from .trace_detail import DuplicateTraceIdError, fetch_raw_trace, normalize_raw_trace
 from .traces import query_trace_summaries
-from .window import retention_status
+from .window import observation_retention, retention_status, retention_value
 
 
 app = FastAPI(
@@ -47,11 +47,21 @@ def es_client():
     return build_client(settings())
 
 
-OBSERVATION_SOURCE = {
-    "name": "edge_observations",
-    "retention": "48h",
-    "historical_completeness": "bounded_by_retention",
-}
+def _retention() -> dict:
+    """Effective observation-stream retention, read from the data stream (cached)."""
+    return observation_retention(es_client(), settings().es_index_edges)
+
+
+def _retention_value() -> Optional[str]:
+    return retention_value(_retention()["retention_hours"])
+
+
+def _observation_source() -> dict:
+    return {
+        "name": "edge_observations",
+        "retention": _retention_value(),
+        "historical_completeness": "bounded_by_retention",
+    }
 
 
 def _one_selector_per_side(**selectors: Optional[str]) -> None:
@@ -125,7 +135,7 @@ def _site_selection(
             status_code=503,
             detail="Required edge-observation index is not available for site resolution",
         ) from exc
-    resolution["retention"] = retention_status(start, end)
+    resolution["retention"] = retention_status(start, end, retention=_retention())
     return src_ips, dest_ips, resolution
 
 
@@ -198,7 +208,7 @@ def sites(
         "window": {"start": start, "end": end},
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
             "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot plus reviewed overrides",
         },
@@ -221,7 +231,7 @@ def sites(
         "cache": result["cache"],
         "cric_source": result["cric_source"],
         "override_source": result["override_source"],
-        "retention": retention_status(start, end),
+        "retention": retention_status(start, end, retention=_retention()),
         "sites": result["sites"],
     }
 
@@ -268,7 +278,7 @@ def corridors(
         "window": {"start": start, "end": end},
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
             "site_enrichment": "bundled CRIC perfSONAR host/resource-centre snapshot",
         },
@@ -291,7 +301,7 @@ def corridors(
             "returned_corridors": len(result["corridors"]),
         },
         "site_resolution": result["site_resolution"],
-        "retention": retention_status(start, end),
+        "retention": retention_status(start, end, retention=_retention()),
         "diagnostics": result["diagnostics"],
         "corridors": result["corridors"],
     }
@@ -307,7 +317,7 @@ def corridor_summary(
     dest_netsite: Optional[str] = Query(
         None, max_length=253, description="Raw destination netsite (case-insensitive); alternative to dest_site"
     ),
-    start: str = Query(..., description="Elasticsearch date math or ISO timestamp (within 48h retention)"),
+    start: str = Query(..., description="Elasticsearch date math or ISO timestamp (within the observation retention)"),
     end: str = Query("now"),
     ipv6: Optional[bool] = Query(None),
     route_limit: int = Query(10, ge=1, le=25),
@@ -341,7 +351,7 @@ def corridor_summary(
 
     return {
         "window": {"start": start, "end": end},
-        "source": {**OBSERVATION_SOURCE, "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
+        "source": {**_observation_source(), "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
         "filters": {
             "src_site": src_site,
             "dest_site": dest_site,
@@ -418,7 +428,7 @@ def corridor_compare(
         ) from exc
 
     return {
-        "source": {**OBSERVATION_SOURCE, "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
+        "source": {**_observation_source(), "site_enrichment": "bundled CRIC snapshot plus reviewed overrides"},
         "filters": {
             "src_site": src_site,
             "dest_site": dest_site,
@@ -475,7 +485,7 @@ def endpoints(
         "window": {"start": start, "end": end},
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
         },
         "filters": {
@@ -675,7 +685,7 @@ def topology_asn(
         "edges": selected,
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
             "semantics": "observed inter-AS transitions with both endpoint ASNs known",
         },
@@ -816,7 +826,7 @@ def routes(
         "window": {"start": start, "end": end},
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
         },
         "filters": {
@@ -924,7 +934,7 @@ def traces(
         "window": {"start": start, "end": end},
         "source": {
             "name": "edge_observations",
-            "retention": "48h",
+            "retention": _retention_value(),
             "historical_completeness": "bounded_by_retention",
         },
         "filters": {
