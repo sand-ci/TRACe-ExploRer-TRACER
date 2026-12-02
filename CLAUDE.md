@@ -98,8 +98,10 @@ ps_trace-* (raw, authoritative)
 - `site_id` precedence: CRIC host -> raw rcsite -> raw netsite -> raw site ->
   host -> IP. Every result exposes `identity_source`; fallbacks must never look
   like CRIC matches.
-- CRIC snapshot: `backend-v2/src/tracer_api/data/cric_sites.json`. If it fails to
-  load, `load_cric_bundle()` silently returns an empty bundle, so check
+- CRIC snapshot: `backend-v2/src/tracer_api/data/cric_sites.json`, built by
+  `python -m tracer_api.cric_snapshot --fetch --cacert <CERN Root CA 2 PEM>`
+  (`--diff` reports drift only; see backend README). If it fails to load,
+  `load_cric_bundle()` silently returns an empty bundle, so check
   `diagnostics.cric_host_mappings` after any deploy.
 - Never infer a site from reverse DNS or domain suffix. Mappings CRIC lacks must
   be explicit, reviewed data with their own provenance (e.g. `override`).
