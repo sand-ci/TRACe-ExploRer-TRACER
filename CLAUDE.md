@@ -114,10 +114,9 @@ Work in `/root/Git-Repositories/TRACe-ExploRer-TRACER`. The root `.gitignore`
 covers generated artifacts (venvs, caches, `node_modules/`, `dist/`, Playwright
 output). Still **never `git add -A` or `git add .`**; stage explicit paths.
 
-Known follow-up: `frontend-v2/package-lock.json` is not tracked, so frontend
-builds are not reproducible from the repository alone (production relies on an
-untracked local lockfile). It is deliberately not ignored; tracking it is a
-separate decision.
+`frontend-v2/package-lock.json` is tracked: CI, the Docker image and
+`deploy-master.sh` install with `npm ci`. Change dependencies with
+`npm install <package>` and commit the lockfile together with `package.json`.
 
 ```bash
 # backend (Python 3.12; plain `python3` on capsrv3 is 3.9)
@@ -129,7 +128,7 @@ cd topology-analyzer && python3.12 -m venv .venv && .venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests -v
 
 # frontend (all specs in tests/ use mocked API routes)
-cd frontend-v2 && npm install && npm run build
+cd frontend-v2 && npm ci && npm run build
 npx playwright install chromium && CI=1 npm run test:renderer
 ```
 

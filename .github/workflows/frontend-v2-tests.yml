@@ -22,8 +22,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22.12"
+          cache: npm
+          cache-dependency-path: frontend-v2/package-lock.json
       - working-directory: frontend-v2
-        run: npm install
+        run: npm ci
       - working-directory: frontend-v2
         run: npm run build
 
@@ -35,8 +37,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22.12"
+          cache: npm
+          cache-dependency-path: frontend-v2/package-lock.json
       - working-directory: frontend-v2
-        run: npm install
+        run: npm ci
       - working-directory: frontend-v2
         run: npx playwright install --with-deps chromium
       - working-directory: frontend-v2
