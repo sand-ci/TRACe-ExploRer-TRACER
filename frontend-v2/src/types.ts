@@ -271,10 +271,16 @@ export interface SiteDirectoryEntry {
 }
 
 export interface RetentionStatus {
-  retention_hours: number;
+  /** Effective observation-stream retention read from Elasticsearch (null = unbounded). */
+  retention_hours: number | null;
+  /** Human form, e.g. "10 days". */
+  retention_label?: string;
+  retention_source?: "data_stream_lifecycle" | "default";
   window_parsed: boolean;
   exceeds_retention: boolean | null;
   retention_horizon?: string;
+  /** Where evidence actually starts (later than the horizon while retention fills up). */
+  evidence_from?: string;
   message: string;
 }
 

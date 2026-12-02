@@ -744,6 +744,7 @@ export default function App() {
         directoryStatus={directoryStatus}
         destinationStatus={destinationStatus}
         measuredDestinationsOnly={measuredOnly}
+        observationRetention={directory?.retention?.retention_label ?? null}
         includeGaps={includeGaps}
         loading={loading}
         data={data}
@@ -1052,7 +1053,11 @@ export default function App() {
         onClose={() => setHealthOpen(false)}
         onRefresh={() => void refreshHealth()}
       />
-      <HelpDrawer open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpDrawer
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        retention={directory?.retention?.retention_label ?? null}
+      />
     </main>
   );
 }

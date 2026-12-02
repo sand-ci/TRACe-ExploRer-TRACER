@@ -15,7 +15,7 @@ and checks semantic consistency between them. Every stage is requested
 Exit status: 0 when every check passes, 2 when a semantic check fails, and
 3 when the corridor has no measured evidence in the window (for example a
 site that never sources traceroutes); that is a data fact, not a failure.
-Prefer fixed ISO windows inside the 48h observation retention so counts
+Prefer fixed ISO windows inside the observation retention so counts
 across endpoints are comparable.
 """
 

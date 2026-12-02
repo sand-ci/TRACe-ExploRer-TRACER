@@ -42,6 +42,14 @@ export const DIRECTORY = {
   window: { start: "now-2h", end: "now" },
   diagnostics: { scan_truncated: false, matched_sites: 4, limit_truncated: false },
   cache: { hit: true, age_seconds: 3, ttl_seconds: 120 },
+  retention: {
+    retention_hours: 240,
+    retention_label: "10 days",
+    retention_source: "data_stream_lifecycle",
+    window_parsed: true,
+    exceeds_retention: false,
+    message: "Requested window is inside the 10 days observation retention.",
+  },
   sites: [
     site("AGLT2", "Michigan, United States", "cric_host", ["psum01.aglt2.org", "psmsu01.aglt2.org"], 4800),
     site("BNL-ATLAS", "Brookhaven National Laboratory, United States", "cric_host", ["lhcmon.bnl.gov"], 0),

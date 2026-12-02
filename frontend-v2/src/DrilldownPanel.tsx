@@ -308,7 +308,7 @@ export default function DrilldownPanel({
             <span className={`adjacency-badge ${edge.adjacency}`}>{edge.adjacency}</span>
             {" "}
             {edge.observations.toLocaleString()} topology observations · routes and trace
-            summaries are limited by the 48-hour observation retention window.
+            summaries are limited by the observation retention window.
           </p>
         </div>
         <div className="drilldown-header-actions">

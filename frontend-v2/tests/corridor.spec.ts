@@ -65,6 +65,8 @@ test("site pickers build a corridor investigation and record it in the URL", asy
   expect(params.get("start")).toBe("now-24h");
   expect(params.get("view")).toBe("router");
   await expect(page.getByLabel("Active path context")).toContainText("Michigan, United States (CRIC)");
+  // The retention comes from the API (the data stream lifecycle), not a constant.
+  await expect(page.getByText("comes from the observation stream, which keeps the last 10 days")).toBeVisible();
 });
 
 test("corridor panel leads with AS paths, ranks variants and drills to raw evidence", async ({ page }) => {
@@ -159,7 +161,13 @@ test("empty, fallback, retention and incomplete-ranking states are explained", a
   await mockApi(
     page,
     summary({
-      retention: { retention_hours: 48, window_parsed: true, exceeds_retention: true, message: "exceeds" },
+      retention: {
+        retention_hours: 240,
+        retention_label: "10 days",
+        window_parsed: true,
+        exceeds_retention: true,
+        message: "Requested window starts before the oldest observation (2026-11-29T23:30:00Z); the 10 days retention is still filling, so earlier evidence is unavailable.",
+      },
       ranking: { basis: "distinct_traces", complete: false, traces_scanned: 20000, scan_limit: 20000, scan_truncated: true, oldest_scanned: "2026-12-01T10:00:00Z", routes_returned: 3 },
       site_resolution: {
         ...RESOLUTION,
@@ -168,7 +176,8 @@ test("empty, fallback, retention and incomplete-ranking states are explained", a
     }),
   );
   await page.goto("/?src_site=psonar9.fnal.gov&dest_site=OLD-SITE&start=now-3d&view=router");
-  await expect(panel).toContainText("before the 48 h observation retention");
+  // The API's retention message is shown as-is (it knows the effective retention).
+  await expect(panel).toContainText("the 10 days retention is still filling");
   await expect(panel).toContainText("Ranking incomplete: only the newest 20,000 traces");
   await expect(panel).toContainText("identified only by host name or IP");
   await expect(panel.locator(".provenance-badge.fallback").first()).toHaveText("Host name only");

@@ -35,7 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .endpoints import FIRST_HOP_FILTER
 from .site_resolution import resolution_summary, resolve_site
 from .sites import canonical_ip
-from .window import isoformat_z, parse_time, resolve_window, retention_status
+from .window import isoformat_z, observation_retention, parse_time, resolve_window, retention_status
 
 
 TRACE_SCAN_LIMIT = 20000
@@ -382,7 +382,7 @@ def build_corridor_summary(
         "source": resolution_summary(src_resolution),
         "destination": resolution_summary(dest_resolution),
     }
-    retention = retention_status(start, end, now=now)
+    retention = retention_status(start, end, now=now, retention=observation_retention(es, index))
 
     empty_reason = None
     if not src_resolution["resolved"]:

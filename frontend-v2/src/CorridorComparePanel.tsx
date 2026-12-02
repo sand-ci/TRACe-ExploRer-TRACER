@@ -288,11 +288,13 @@ export default function CorridorComparePanel({
                   {caveat.message}
                 </p>
               ))}
-              {(result.retention.before.exceeds_retention || result.retention.after.exceeds_retention) && (
-                <p className="corridor-note warning" role="note">
-                  A period starts before the 48 h observation retention; older evidence is not available.
-                </p>
-              )}
+              {(["before", "after"] as const)
+                .filter((name) => result.retention[name].exceeds_retention)
+                .map((name) => (
+                  <p key={name} className="corridor-note warning" role="note">
+                    {name === "before" ? "Before" : "After"} period: {result.retention[name].message}
+                  </p>
+                ))}
 
               <div className="timeline-table-wrap">
                 <table className="timeline-table" aria-label="Compared periods">

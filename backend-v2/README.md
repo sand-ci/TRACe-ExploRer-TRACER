@@ -150,7 +150,7 @@ site_resolution.source / .destination
     endpoints[]: ip, ip_canonical, host, identity_source, override, raw{...},
                  trace_count, historical_null_metadata, first/last seen
     diagnostics: candidate_ips, excluded_candidates, scan_truncated
-site_resolution.retention: 48h observation retention status for the window
+site_resolution.retention: observation retention status for the window
 ```
 
 (`/topology` keeps its existing top-level `resolution` field, which names the
@@ -324,10 +324,26 @@ chronological). The corridor summary provides the most recent traces per route.
 
 ### Retention
 
-Everything site-, route- and trace-related is served from the 48 h
-`tracer-edge-observations` stream. Responses include `retention` /
-`site_resolution.retention` with `exceeds_retention` when the window starts
-before the retention horizon.
+Everything site-, route- and trace-related is served from the
+`tracer-edge-observations` stream (retention target 10 days). The API reads the
+**effective** retention from the data stream lifecycle
+(`GET _data_stream/tracer-edge-observations/_lifecycle`, allowed by the API
+role's `view_index_metadata`) and the oldest observation, cached for 10 minutes
+(`tracer_api/window.py`). If either cannot be read it assumes 48 h, never more.
+
+Responses include `retention` / `site_resolution.retention`:
+
+```text
+retention_hours, retention_label ("10 days"), retention_source
+    (data_stream_lifecycle | default)
+retention_horizon     now - retention
+evidence_from         where evidence actually starts: the horizon, or the
+                      oldest observation while a longer retention is filling
+exceeds_retention     window starts before evidence_from
+message               human explanation shown by the UI
+```
+
+`source.retention` keeps its compact form (`"240h"`).
 
 ### ASN holder names (`/api/v2/asn/labels`)
 
@@ -364,7 +380,7 @@ The first drill-down stage, `/api/v2/routes`, is implemented against `tracer-edg
 
 Relationship lookup requires `from_ip` and `to_ip` together. When those are supplied without `adjacency`, the endpoint defaults to `observed`.
 
-The observation stream currently has 48-hour retention. Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
+The observation stream has a bounded retention (target 10 days; see Retention). Route responses therefore include explicit source/retention metadata; the longer-retention topology rollup remains independently usable beyond the route-drill-down window.
 
 The second drill-down stage, `/api/v2/traces`, returns bounded trace summaries from the same observation stream. It accepts `route_id`, a selected `from_ip`/`to_ip` relationship, `src`, `dest`, `src_site`, or `dest_site` as the required bounded selector and returns one summary per distinct `source_trace_id`.
 
@@ -390,7 +406,7 @@ python -m tracer_api.corridor_validation \
   --output /tmp/tracer-corridor-validation.json
 ```
 
-Use fixed ISO windows inside the 48 h retention so counts are comparable across
+Use fixed ISO windows inside the observation retention so counts are comparable across
 endpoints. Exit status: `0` passed, `2` semantic failure, `3` no measured
 evidence for the corridor in the window (a data fact, e.g. a site that never
 sources traceroutes).
@@ -549,7 +565,7 @@ whether a continuation cursor was observed
 
 The raw rows also retain returned route observation counts and the route source/retention metadata.
 
-The normal UI-oriented validation should use a one-hour fixed window inside the current 48-hour edge-observation retention period. If route aggregation is comfortably interactive at `limit=25` and pagination remains bounded, proceed to the `/api/v2/traces` implementation. Do not treat this benchmark as a reason to extend observation retention without separately measuring storage and operational impact.
+The normal UI-oriented validation should use a one-hour fixed window inside the current edge-observation retention period. If route aggregation is comfortably interactive at `limit=25` and pagination remains bounded, proceed to the `/api/v2/traces` implementation. Do not treat this benchmark as a reason to extend observation retention without separately measuring storage and operational impact.
 
 
 ## Validate raw trace detail
@@ -610,7 +626,7 @@ python -m tracer_api.drilldown_validation \
   --output /tmp/tracer-live-drilldown-validation.json
 ```
 
-For reproducible evidence, prefer fixed ISO timestamps inside the current 48-hour observation retention window:
+For reproducible evidence, prefer fixed ISO timestamps inside the current observation retention window:
 
 ```bash
 python -m tracer_api.drilldown_validation \
@@ -661,7 +677,7 @@ python -m tracer_api.asn_validation \
   --output /tmp/tracer-live-asn-validation.json
 ```
 
-For reproducible evidence, prefer fixed ISO timestamps inside the 48-hour edge-observation retention window.
+For reproducible evidence, prefer fixed ISO timestamps inside the edge-observation retention window.
 
 The validator:
 

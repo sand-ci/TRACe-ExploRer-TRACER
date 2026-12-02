@@ -337,7 +337,7 @@ dest
 
 When `from_ip` and `to_ip` are supplied without `adjacency`, the endpoint defaults to `observed`.
 
-Like route summaries, trace listing is bounded by the current 48-hour `tracer-edge-observations` retention window.
+Like route summaries, trace listing is bounded by the `tracer-edge-observations` retention window (target 10 days; the effective value is read from the data stream lifecycle).
 
 ## 5. Individual trace detail
 
@@ -531,13 +531,13 @@ The intended UI flow is:
 
 ## 11. Retention and implementation gate
 
-The implemented route endpoint uses the normalized observation stream, which currently has 48-hour retention.
+The implemented route endpoint uses the normalized observation stream, which has a bounded retention (target 10 days).
 
 Every route response identifies:
 
 ```text
 source.name = edge_observations
-source.retention = 48h
+source.retention = <effective retention, e.g. 240h>
 source.historical_completeness = bounded_by_retention
 ```
 
@@ -545,8 +545,8 @@ This makes the drill-down limitation explicit instead of implying route complete
 
 The topology endpoint remains independently usable from long-retention rollups.
 
-The trace-list stage is now implemented from the observation stream and remains bounded by its 48-hour retention.
+The trace-list stage is now implemented from the observation stream and remains bounded by its retention.
 
 The trace-detail stage now uses the authoritative raw source by exact document ID and preserves TTL gaps and incomplete-trace semantics.
 
-The raw source retention duration is intentionally not hard-coded in the API contract because it is managed independently of the 48-hour observation stream and seven-day topology rollup lifecycle. Production validation should use recent trace IDs returned by the trace-list endpoint.
+The raw source retention duration is intentionally not hard-coded in the API contract because it is managed independently of the observation stream and seven-day topology rollup lifecycle. Production validation should use recent trace IDs returned by the trace-list endpoint.

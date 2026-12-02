@@ -62,7 +62,11 @@ All edges emitted from one source trace share the same `event.ingested` value. D
 
 ## Retention
 
-The production observation stream is intentionally short-lived. The initial production target is 48 hours so filtered troubleshooting and transform input remain available without retaining a second long-term copy of raw traceroute data.
+The observation stream is bounded so filtered troubleshooting and transform input remain available without retaining a second long-term copy of raw traceroute data. The production target is **10 days** (initially 48 hours): long enough for a ps-triage finding's 7-day baseline plus its 48-hour analysis window. At about 12.5 M observations a day that is roughly 24 GB of primary storage (about 48 GB with one replica).
+
+The API reads the effective retention from the data stream lifecycle at runtime (cached for 10 minutes) and reports it in every `retention` field, together with `evidence_from` while a longer retention is still filling, so changing the lifecycle needs no code change or deploy.
+
+Changing the lifecycle requires the `manage_data_stream_lifecycle` index privilege on `tracer-edge-observations`. None of the least-privilege TRACER runtime roles (`deploy/capsrv3/elasticsearch-roles/`) has it; use an administrative identity.
 
 Apply the lifecycle to the existing data stream:
 

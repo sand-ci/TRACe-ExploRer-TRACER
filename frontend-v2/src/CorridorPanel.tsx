@@ -268,7 +268,7 @@ export default function CorridorPanel({
 
         {summary.retention.exceeds_retention && (
           <p className="corridor-note warning" role="note">
-            The window starts before the 48 h observation retention; older evidence is not available.
+            {summary.retention.message}
           </p>
         )}
         {fallback && !empty && (

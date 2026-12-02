@@ -34,7 +34,7 @@ from .corridors import scan_host_pairs
 from .endpoints import FIRST_HOP_FILTER
 from .site_resolution import resolution_summary, resolve_site
 from .sites import canonical_ip
-from .window import parse_time, retention_status
+from .window import observation_retention, parse_time, retention_status
 
 
 DEFAULT_MIN_SHARE = 0.05
@@ -403,6 +403,7 @@ def build_corridor_comparison(
         direction="destination", ipv6=ipv6,
     )
 
+    stream_retention = observation_retention(es, index)
     result: Dict[str, Any] = {
         "site_resolution": {"source": resolution_summary(src), "destination": resolution_summary(dest)},
         "resolution_window": {"start": span_start, "end": span_end},
@@ -413,8 +414,8 @@ def build_corridor_comparison(
         },
         "periods_overlap": before_window[0] < after_window[1] and after_window[0] < before_window[1],
         "retention": {
-            "before": retention_status(before_start, before_end, now=now),
-            "after": retention_status(after_start, after_end, now=now),
+            "before": retention_status(before_start, before_end, now=now, retention=stream_retention),
+            "after": retention_status(after_start, after_end, now=now, retention=stream_retention),
         },
         "empty_reason": None,
     }
