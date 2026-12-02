@@ -79,6 +79,24 @@ Raw host, IP, site, netsite and rcsite evidence is always returned alongside the
 assigned identity. A fallback is never presented as a CRIC match, and sites are
 never inferred from reverse DNS or domain suffixes.
 
+### Refreshing the CRIC snapshot
+
+`src/tracer_api/data/cric_sites.json` is built by `tracer_api.cric_snapshot`
+from CRIC's two public queries (perfSONAR services, resource centres), with the
+same reduction ps-triage uses. `source.generated_at` and the counts record when
+and from what it was built. CRIC's certificate chains to *CERN Root
+Certification Authority 2* (from https://cafiles.cern.ch/), which most system
+trust stores lack; pass it explicitly, never disable verification:
+
+```bash
+python -m tracer_api.cric_snapshot --fetch --cacert CERN-Root-2.pem --diff   # drift only
+python -m tracer_api.cric_snapshot --fetch --cacert CERN-Root-2.pem          # rewrite, then commit
+```
+
+A refresh only helps hosts CRIC registers. Hosts it does not register stay
+host/IP fallbacks until the site registers them in CRIC (the durable fix, which
+also names them in ps-triage) or a reviewed override is added.
+
 ### Reviewed overrides
 
 `src/tracer_api/data/site_overrides.json` maps **exact** hostnames or **exact**
