@@ -108,8 +108,11 @@ as `override_source.status = "invalid"` instead of being partially applied. CRIC
 host mappings always win over overrides. Override-derived identities report
 `identity_source: "override"` plus the override's reason and reviewer.
 
-The bundled file currently contains no entries; add mappings only after the
-intended site identity has been verified.
+Add mappings only after the intended site identity has been verified. The
+bundled file maps five AGLT2 perfSONAR hosts that CRIC does not register
+(`psum02-100g`, `psum05`, `psumvm01`-`03` `.aglt2.org`), reviewed by the AGLT2
+site lead. Hosts that CRIC later registers should be removed here, since CRIC
+wins anyway.
 
 ### Endpoint merge rule
 

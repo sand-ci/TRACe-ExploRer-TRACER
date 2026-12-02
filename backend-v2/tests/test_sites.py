@@ -112,13 +112,23 @@ class OverrideValidationTests(unittest.TestCase):
         value.update(changes)
         return value
 
-    def test_bundled_override_file_is_valid_and_has_no_unverified_entries(self):
+    def test_bundled_override_file_is_valid_and_every_entry_is_reviewed(self):
+        # A malformed bundle disables every override, so the committed file must load.
         load_override_bundle.cache_clear()
         bundle = load_override_bundle()
         self.assertEqual(bundle["status"], "loaded", bundle.get("error"))
         payload = json.loads(OVERRIDE_BUNDLE.read_text(encoding="utf-8"))
-        self.assertEqual(payload["hosts"], {})
-        self.assertEqual(payload["ips"], {})
+        self.assertEqual(len(bundle["hosts"]), len(payload["hosts"]))
+        self.assertEqual(len(bundle["ips"]), len(payload["ips"]))
+        from tracer_api.sites import load_cric_bundle
+
+        cric_hosts = load_cric_bundle()["hosts"]
+        for host, entry in {**bundle["hosts"], **bundle["ips"]}.items():
+            with self.subTest(entry=host):
+                for field in ("site_id", "reason", "reviewed_by", "reviewed_at"):
+                    self.assertTrue(entry[field])
+                # CRIC wins over an override, so an entry CRIC already maps would never apply.
+                self.assertNotIn(host, cric_hosts)
 
     def test_patterns_and_suffixes_are_rejected(self):
         for key in ("*.fnal.gov", ".fnal.gov", "fnal.gov*", "PSONAR9.FNAL.GOV", "fnal"):
