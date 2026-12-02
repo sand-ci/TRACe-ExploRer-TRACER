@@ -3,9 +3,11 @@ import { useEffect, useRef } from "react";
 interface HelpDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Observation-stream retention reported by the API, e.g. "10 days". */
+  retention?: string | null;
 }
 
-export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
+export default function HelpDrawer({ open, onClose, retention }: HelpDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -77,7 +79,9 @@ export default function HelpDrawer({ open, onClose }: HelpDrawerProps) {
               hit its scan limit is labelled incomplete.
             </p>
             <p>
-              Site, route and trace evidence comes from the 48-hour observation stream.
+              Site, route and trace evidence comes from TRACER&apos;s observation stream
+              {retention ? `, which keeps the last ${retention}` : ""}; each result says
+              when a window reaches back further than the evidence.
               The page address records the corridor and window, so it can be shared.
             </p>
             <p>

@@ -80,6 +80,8 @@ interface WorkspaceRailProps {
   directoryStatus: string;
   destinationStatus: string;
   measuredDestinationsOnly: boolean;
+  /** Observation-stream retention reported by the API, e.g. "10 days". */
+  observationRetention: string | null;
   includeGaps: boolean;
   loading: boolean;
   data: TopologyResponse | null;
@@ -152,6 +154,7 @@ export default function WorkspaceRail({
   directoryStatus,
   destinationStatus,
   measuredDestinationsOnly,
+  observationRetention,
   includeGaps,
   loading,
   data,
@@ -464,7 +467,8 @@ export default function WorkspaceRail({
 
           {hasSites && (
             <p className="rail-note">
-              Site, route and trace evidence comes from the 48 h observation stream.
+              Site, route and trace evidence comes from the observation stream
+              {observationRetention ? `, which keeps the last ${observationRetention}` : ""}.
             </p>
           )}
 
