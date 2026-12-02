@@ -9,6 +9,37 @@
     "reviewed_at": "required: ISO date of review (YYYY-MM-DD)",
     "reference": "optional: ticket, mesh config, or documentation link"
   },
-  "hosts": {},
+  "hosts": {
+    "psum02-100g.aglt2.org": {
+      "site_id": "AGLT2",
+      "reason": "AGLT2 perfSONAR host not registered in CRIC and publishing no site metadata (no netsite, site or rcsite in ps_trace); confirmed as AGLT2 by the AGLT2 site lead.",
+      "reviewed_by": "Shawn McKee",
+      "reviewed_at": "2026-12-01"
+    },
+    "psum05.aglt2.org": {
+      "site_id": "AGLT2",
+      "reason": "AGLT2 perfSONAR host not registered in CRIC and publishing no site metadata (no netsite, site or rcsite in ps_trace); confirmed as AGLT2 by the AGLT2 site lead.",
+      "reviewed_by": "Shawn McKee",
+      "reviewed_at": "2026-12-01"
+    },
+    "psumvm01.aglt2.org": {
+      "site_id": "AGLT2",
+      "reason": "AGLT2 perfSONAR host not registered in CRIC and publishing no site metadata (no netsite, site or rcsite in ps_trace); confirmed as AGLT2 by the AGLT2 site lead.",
+      "reviewed_by": "Shawn McKee",
+      "reviewed_at": "2026-12-01"
+    },
+    "psumvm02.aglt2.org": {
+      "site_id": "AGLT2",
+      "reason": "AGLT2 perfSONAR host not registered in CRIC and publishing no site metadata (no netsite, site or rcsite in ps_trace); confirmed as AGLT2 by the AGLT2 site lead.",
+      "reviewed_by": "Shawn McKee",
+      "reviewed_at": "2026-12-01"
+    },
+    "psumvm03.aglt2.org": {
+      "site_id": "AGLT2",
+      "reason": "AGLT2 perfSONAR host not registered in CRIC and publishing no site metadata (no netsite, site or rcsite in ps_trace); confirmed as AGLT2 by the AGLT2 site lead.",
+      "reviewed_by": "Shawn McKee",
+      "reviewed_at": "2026-12-01"
+    }
+  },
   "ips": {}
 }
