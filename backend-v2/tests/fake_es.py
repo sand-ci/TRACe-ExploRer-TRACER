@@ -107,6 +107,10 @@ class FakeObservationES:
         aggs = kwargs.get("aggs")
         if aggs:
             (name, spec), = aggs.items()
+            if "min" in spec:
+                values = [d.get(spec["min"]["field"]) for d in docs if d.get(spec["min"]["field"]) is not None]
+                oldest = min(values, key=_as_instant) if values else None
+                return {"took": 1, "aggregations": {name: {"value": oldest, "value_as_string": oldest}}}
             if "filters" in spec:
                 return {"took": 1, "aggregations": {name: self._filters(docs, spec)}}
             return {"took": 1, "aggregations": {name: self._composite(docs, spec)}}
