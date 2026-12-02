@@ -23,7 +23,7 @@ import HelpDrawer from "./HelpDrawer";
 import { netsiteParents, provenance } from "./siteIdentity";
 import type { SiteOption } from "./SitePicker";
 import TopologyGraph from "./TopologyGraph";
-import { type InvestigationState, readInvestigationState, writeInvestigationState } from "./urlState";
+import { effectiveCoverage, type InvestigationState, readInvestigationState, writeInvestigationState } from "./urlState";
 import WorkspaceRail from "./WorkspaceRail";
 import type {
   AddressFamily,
@@ -152,7 +152,7 @@ export default function App() {
   const initial = useMemo(() => readInvestigationState(window.location.search), []);
   const [start, setStart] = useState(initial.state.start);
   const [end, setEnd] = useState(initial.state.end);
-  const [coverage, setCoverage] = useState(initial.state.coverage);
+  const [coverage, setCoverage] = useState<number | null>(initial.state.coverage);
   const [view, setView] = useState<TopologyView>(initial.state.view);
   const [family, setFamily] = useState<AddressFamily>(initial.state.family);
   const [sourceFilter, setSourceFilter] = useState(initial.state.src);
@@ -378,6 +378,12 @@ export default function App() {
     };
   }
 
+  /** Whether any side is narrowed to a site, netsite or exact IP (automatic coverage uses 100%). */
+  function topologyScoped(): boolean {
+    const sides = corridorSides();
+    return sides.hasSource || sides.hasDestination || Boolean(sourceFilter.trim() || destinationFilter.trim());
+  }
+
   function investigationState(compare: ComparePeriods | null): InvestigationState {
     const sides = corridorSides();
     return {
@@ -597,7 +603,7 @@ export default function App() {
       const query = {
         start,
         end,
-        coverage,
+        coverage: effectiveCoverage(coverage, topologyScoped()),
         family,
         includeGaps: view === "router" ? includeGaps : false,
         src: sides.hasSource ? undefined : sourceFilter.trim() || undefined,
@@ -678,7 +684,8 @@ export default function App() {
       query: {
         start,
         end,
-        coverage,
+        coverage: data.coverage_requested,
+        coverage_mode: coverage === null ? "auto" : "fixed",
         view,
         family,
         include_gaps: view === "router" ? includeGaps : false,
@@ -727,6 +734,7 @@ export default function App() {
         start={start}
         end={end}
         coverage={coverage}
+        autoCoverage={effectiveCoverage(null, topologyScoped())}
         view={view}
         family={family}
         sourceFilter={sourceFilter}

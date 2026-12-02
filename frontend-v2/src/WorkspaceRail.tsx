@@ -62,7 +62,10 @@ const quickRanges = [
 interface WorkspaceRailProps {
   start: string;
   end: string;
-  coverage: number;
+  /** The fixed coverage choice, or null for automatic. */
+  coverage: number | null;
+  /** What automatic coverage resolves to for the current filters. */
+  autoCoverage: number;
   view: TopologyView;
   family: AddressFamily;
   sourceFilter: string;
@@ -91,7 +94,7 @@ interface WorkspaceRailProps {
   asnHolders: Record<string, string>;
   onStartChange: (value: string) => void;
   onEndChange: (value: string) => void;
-  onCoverageChange: (value: number) => void;
+  onCoverageChange: (value: number | null) => void;
   onViewChange: (value: TopologyView) => void;
   onFamilyChange: (value: AddressFamily) => void;
   onSourceFilterChange: (value: string) => void;
@@ -139,6 +142,7 @@ export default function WorkspaceRail({
   start,
   end,
   coverage,
+  autoCoverage,
   view,
   family,
   sourceFilter,
@@ -325,9 +329,13 @@ export default function WorkspaceRail({
           <label>
             Coverage
             <select
-              value={coverage}
-              onChange={(event) => onCoverageChange(Number(event.target.value))}
+              value={coverage ?? "auto"}
+              onChange={(event) =>
+                onCoverageChange(event.target.value === "auto" ? null : Number(event.target.value))
+              }
+              title="Auto shows every observed link once a site, netsite or IP is selected, and the busiest links carrying 90% of observations for the unscoped overview."
             >
+              <option value="auto">Auto ({autoCoverage}%)</option>
               {coverageOptions.map((value) => (
                 <option key={value} value={value}>
                   {value}%

@@ -6,7 +6,7 @@ import type { AddressFamily, TopologyView } from "./types";
  *
  * Stable parameter names (also intended for ps-triage / triage_dashboard links):
  *   src_site, dest_site, src_netsite, dest_netsite, start, end, family, view,
- *   coverage, gaps, src, dest,
+ *   coverage (omitted = automatic), gaps, src, dest,
  *   before_start, before_end, after_start, after_end (corridor comparison)
  *
  * Each side takes one selector; precedence is site > netsite > IP.
@@ -14,7 +14,8 @@ import type { AddressFamily, TopologyView } from "./types";
 export interface InvestigationState {
   start: string;
   end: string;
-  coverage: number;
+  /** A fixed coverage percentage, or null for automatic (see effectiveCoverage). */
+  coverage: number | null;
   view: TopologyView;
   family: AddressFamily;
   includeGaps: boolean;
@@ -32,7 +33,7 @@ export interface InvestigationState {
 export const DEFAULT_STATE: InvestigationState = {
   start: "now-1h",
   end: "now",
-  coverage: 90,
+  coverage: null,
   view: "asn",
   family: "all",
   includeGaps: false,
@@ -45,6 +46,18 @@ export const DEFAULT_STATE: InvestigationState = {
 };
 
 const COVERAGES = new Set([90, 95, 99, 100]);
+
+/** Automatic coverage for the unscoped overview: the long tail of rare links is trimmed. */
+export const OVERVIEW_COVERAGE = 90;
+/** Automatic coverage once a site, netsite or IP is selected: the graph is small, and
+ * rare links (a minority route, a reroute) are often what is being investigated. */
+export const SCOPED_COVERAGE = 100;
+
+/** The coverage to request: the fixed choice, else the automatic one for the scope. */
+export function effectiveCoverage(choice: number | null, scoped: boolean): number {
+  if (choice !== null) return choice;
+  return scoped ? SCOPED_COVERAGE : OVERVIEW_COVERAGE;
+}
 const MAX_PARAM_LENGTH = 253;
 
 function text(params: URLSearchParams, name: string): string | null {
@@ -115,7 +128,7 @@ export function investigationSearch(state: InvestigationState, current: string):
   params.set("end", state.end);
   if (state.family !== DEFAULT_STATE.family) params.set("family", state.family);
   params.set("view", state.view);
-  if (state.coverage !== DEFAULT_STATE.coverage) params.set("coverage", String(state.coverage));
+  if (state.coverage !== null) params.set("coverage", String(state.coverage));
   if (state.includeGaps && state.view === "router") params.set("gaps", "1");
   if (state.compare && (state.srcSite || state.srcNetsite) && (state.destSite || state.destNetsite)) {
     params.set("before_start", state.compare.beforeStart);
