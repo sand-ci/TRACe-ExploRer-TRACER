@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from unittest.mock import patch
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tracer_topology.health import (
@@ -177,6 +177,52 @@ class HealthCheckTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["checkpoint"], 70)
+
+    def test_transform_indexing_a_checkpoint_is_healthy(self):
+        # Seen in production: a snapshot taken while the transform processed
+        # a checkpoint was reported critical although it was green and current.
+        result = evaluate_transform_stats(
+            {
+                "state": "indexing",
+                "health": {"status": "green"},
+                "stats": {"index_failures": 0, "search_failures": 0},
+                "checkpointing": {"last": {"checkpoint": 70, "time_upper_bound_millis": 1795982280000}},
+            },
+            now=self.now,
+            warning_lag_seconds=300,
+            critical_lag_seconds=900,
+        )
+        self.assertEqual(result["status"], "ok")
+
+    def test_transform_stuck_indexing_is_caught_by_checkpoint_lag(self):
+        result = evaluate_transform_stats(
+            {
+                "state": "indexing",
+                "health": {"status": "green"},
+                "stats": {},
+                "checkpointing": {"last": {"checkpoint": 70, "time_upper_bound_millis": 1795982280000}},
+            },
+            now=self.now + timedelta(hours=1),
+            warning_lag_seconds=300,
+            critical_lag_seconds=900,
+        )
+        self.assertEqual(result["status"], "critical")
+
+    def test_transform_non_running_states_are_critical(self):
+        for state in ("stopping", "aborting", "failed", ""):
+            with self.subTest(state=state):
+                result = evaluate_transform_stats(
+                    {
+                        "state": state,
+                        "health": {"status": "green"},
+                        "stats": {},
+                        "checkpointing": {"last": {"checkpoint": 70, "time_upper_bound_millis": 1795982280000}},
+                    },
+                    now=self.now,
+                    warning_lag_seconds=300,
+                    critical_lag_seconds=900,
+                )
+                self.assertEqual(result["status"], "critical")
 
     def test_transform_bad_state_is_critical(self):
         result = evaluate_transform_stats(
