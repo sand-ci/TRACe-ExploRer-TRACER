@@ -54,8 +54,13 @@ export default function HelpDrawer({ open, onClose, retention }: HelpDrawerProps
             <h3>Start with the query rail</h3>
             <p>
               Choose the time window, coverage, topology level, address family, and
-              optional source/destination context. Coverage changes which edges are
-              returned; excluded edges are not kept as faded geometry.
+              optional source/destination context. Coverage keeps the busiest links
+              until they carry that share of all observations; excluded edges are not
+              kept as faded geometry. <strong>Auto</strong> (the default) shows every
+              observed link (100%) once a site, netsite or IP is selected, because
+              rare links such as a minority route or a reroute are often what you are
+              looking for, and 90% for the unscoped overview, where the last 10% of
+              observations add roughly two thirds of the links.
             </p>
           </section>
 

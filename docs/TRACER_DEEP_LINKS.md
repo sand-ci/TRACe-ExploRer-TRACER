@@ -22,7 +22,8 @@ Production is `https://tracer.aglt2.org/`; the river-dev deployment is
 | `before_start`, `before_end`, `after_start`, `after_end` | Optional. All four, with both sides set, open the before/after comparison and run it once the corridor loads. Same time formats. |
 | `view` | `router` (router-level topology, recommended for route questions) or `asn`. |
 | `family` | Optional `ipv4` or `ipv6` (default: both). ps-triage's routing detector is IPv6-only, so pass `family=ipv6` to match it. |
-| `coverage`, `gaps`, `src`, `dest` | Optional topology options and exact endpoint IPs (advanced). |
+| `coverage` | Optional: `90`, `95`, `99` or `100`. Omit it for Auto, which shows every observed link (100%) when a site, netsite or IP is selected, and 90% for the unscoped overview. |
+| `gaps`, `src`, `dest` | Optional topology option and exact endpoint IPs (advanced). |
 
 Each side takes one selector. If a link gives several, `*_site` wins over
 `*_netsite`, which wins over the exact IP.

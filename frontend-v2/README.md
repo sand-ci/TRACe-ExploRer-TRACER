@@ -47,7 +47,11 @@ The initial shell provides:
 
 - start/end time inputs using Elasticsearch-compatible date math or ISO timestamps;
 - 15m / 1h / 6h / 24h quick-range controls for common investigations;
-- coverage choices of 90%, 95%, 99%, and 100%;
+- coverage choices of Auto (the default), 90%, 95%, 99%, and 100%. Coverage keeps the
+  busiest links until they carry that share of observations. Auto uses 90% for the
+  unscoped overview (the last 10% of observations add roughly two thirds of the links)
+  and 100% once a site, netsite or IP is selected, where the graph is small and rare
+  links such as a minority route are often the point;
 - combined, IPv4-only, and IPv6-only views;
 - typed `/api/v2/topology` requests;
 - loading and error states;
@@ -455,7 +459,7 @@ entries) and links with these parameters load automatically:
 
 ```text
 src_site, dest_site, src_netsite, dest_netsite, start, end,
-family (all|ipv4|ipv6), view (asn|router), coverage (90|95|99|100), gaps (1),
+family (all|ipv4|ipv6), view (asn|router), coverage (90|95|99|100; omit for Auto), gaps (1),
 src, dest, before_start, before_end, after_start, after_end
 ```
 
