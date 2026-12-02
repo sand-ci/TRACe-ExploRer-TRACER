@@ -1,7 +1,11 @@
 {
 "source": {
 "rcsite": "https://wlcg-cric.cern.ch/api/core/rcsite/query/?json",
-"services": "https://wlcg-cric.cern.ch/api/core/service/query/?json"
+"services": "https://wlcg-cric.cern.ch/api/core/service/query/?json",
+"generated_at": "2026-12-02T00:53:35Z",
+"perfsonar_services": 317,
+"hosts": 265,
+"sites": 109
 },
 "hosts": {
 "alice14.spbu.ru": "RU-SPbSU",
