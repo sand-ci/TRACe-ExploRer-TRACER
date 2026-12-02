@@ -12,8 +12,12 @@ Vite 8 requires Node.js 20.19+ or 22.12+.
 
 ```bash
 cd frontend-v2
-npm install
+npm ci
 ```
+
+`package-lock.json` is tracked, so `npm ci` installs exactly the versions CI,
+the Docker image and production build with. Use `npm install <package>` only to
+change dependencies, and commit the updated lockfile with `package.json`.
 
 ## Run locally
 

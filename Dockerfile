@@ -3,8 +3,8 @@
 # ---- Frontend build ----
 FROM node:22.12-slim AS frontend
 WORKDIR /build/frontend-v2
-COPY frontend-v2/package.json ./
-RUN npm install --no-audit --no-fund
+COPY frontend-v2/package.json frontend-v2/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY frontend-v2/ ./
 RUN npm run build
 

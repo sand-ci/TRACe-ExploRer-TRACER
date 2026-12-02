@@ -66,7 +66,7 @@ sudo -u tracer backend-v2/.venv/bin/python -m pip install -e backend-v2
 sudo -u tracer topology-analyzer/.venv/bin/python -m pip install -e topology-analyzer
 
 cd frontend-v2
-sudo -u tracer npm install
+sudo -u tracer npm ci
 sudo -u tracer npm run build
 ```
 

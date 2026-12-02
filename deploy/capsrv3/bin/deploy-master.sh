@@ -34,7 +34,7 @@ echo "==> Running topology-analyzer unit tests as $SERVICE_USER"
 as_tracer bash -c 'cd topology-analyzer && .venv/bin/python -m unittest discover -s tests -v'
 
 echo "==> Building frontend as $SERVICE_USER"
-as_tracer bash -c 'cd frontend-v2 && npm install && npm run build'
+as_tracer bash -c 'cd frontend-v2 && npm ci && npm run build'
 
 echo "==> Installing managed health-check unit"
 if [[ -f /etc/tracer/health-env-cutover.enabled ]]; then
