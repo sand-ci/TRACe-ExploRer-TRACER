@@ -45,15 +45,17 @@ shows the netsite with its parent site(s) and offers **Use whole site** to widen
 
 ## Time windows and retention
 
-TRACER's site, route and trace evidence comes from an observation stream kept
-for **48 hours**. Windows that start earlier are flagged on the page and only
-their last 48 hours have evidence. Triage's 7-day baseline therefore cannot be
-mapped to a TRACER "before" period.
+TRACER's site, route and trace evidence comes from an observation stream with
+a bounded retention: **10 days** (target; initially 48 hours). Every API
+response reports the effective value in `retention` (`retention_label`,
+`evidence_from`), and the page flags windows that reach back further than the
+evidence. Ten days cover a triage finding's 7-day baseline plus its 48-hour
+analysis window.
 
 Recommended recipe for a triage finding:
 
-1. `start` / `end`: the finding's analysis window, clamped to the last 47 hours
-   (an hour inside the retention, so a link is not flagged moments after it is made).
+1. `start` / `end`: the finding's analysis window, clamped to an hour inside
+   the retention, so a link is not flagged moments after it is made.
 2. If the finding has a change time, optionally add a comparison split at it:
    `before_start = start`, `before_end = after_start = change time`,
    `after_end = end`. Without a change time, link the corridor only.
@@ -64,7 +66,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 TRACER_URL = "https://tracer.aglt2.org/"
-USABLE = timedelta(hours=47)  # inside the 48 h retention
+USABLE = timedelta(days=10) - timedelta(hours=1)  # inside the retention
 
 
 def tracer_link(src_netsite, dest_netsite, start, end, change=None, ipv6_only=True):

@@ -60,14 +60,16 @@ docs as part of the related change.
 
 ```text
 ps_trace-* (raw, authoritative)
-  -> tracer-edge-observations   (edge worker; data stream; 48h retention)
+  -> tracer-edge-observations   (edge worker; data stream; 10d retention target)
   -> tracer-edges-1m            (ES continuous transform; 7d retention)
   -> FastAPI /api/v2/*          -> React frontend
 ```
 
 - The rollup keeps only observed edges grouped by minute/from_ip/to_ip/ipv6.
   Anything needing src/dest, site, gaps, ASN, routes or traces is served from
-  the observation stream and is therefore limited to the **48h** retention.
+  the observation stream and is therefore limited to its retention (target
+  **10 days**, initially 48h). The API reads the effective retention from the
+  data stream lifecycle at runtime; never hard-code it.
 - Observation docs carry `src`, `dest`, `ipv6`, `canonical_route_id`,
   `route_sha1`, `source_trace_id`, `from_ip/to_ip`, `from_ttl/to_ttl`,
   `ttl_delta`, `adjacency`, `missing_hops`, `from_asn/to_asn`, `to_rtt_ms`,

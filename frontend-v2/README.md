@@ -175,7 +175,7 @@ The raw-trace inspector preserves TRACER semantics:
 
 Loading a new topology clears any existing edge/route/trace selection so drill-down state cannot silently carry across time-window or coverage changes.
 
-For production validation, use a recent fixed window inside the 48-hour observation retention period, click a high-traffic edge, confirm route and trace cursor continuation, then select a trace and compare its raw detail against the API response.
+For production validation, use a recent fixed window inside the observation retention period, click a high-traffic edge, confirm route and trace cursor continuation, then select a trace and compare its raw detail against the API response.
 
 
 ## Drill-down browser validation
@@ -397,7 +397,8 @@ highlight**. The collapsed body keeps its AS-path filter and chart/table choice.
 Identity provenance is always labelled. Host-name-only and IP-only sites are flagged as
 fallbacks because they may be one endpoint of a larger institution. Empty results
 explain themselves (for example a site that never sources traceroutes), and windows
-starting before the 48 h observation retention are flagged.
+starting before the observation evidence are flagged with the API's retention message
+(the effective retention is read from Elasticsearch; the rail and Help show it).
 
 Exact endpoint IPs remain available under **Advanced: endpoint IPs**. A site and an IP
 cannot be combined on the same side.
