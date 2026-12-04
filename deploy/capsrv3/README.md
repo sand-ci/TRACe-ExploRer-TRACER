@@ -248,6 +248,11 @@ The health service atomically writes the same structured result consumed by moni
 `/api/v2/health`; snapshots older than 660 seconds are returned as `unknown`
 while preserving the last reported status for diagnosis.
 
+The `worker_state` check reports the worker unit's systemd state as
+`worker_service_state`. `tracer-edge-worker.service` is `Type=oneshot`, so it
+reads `activating` for the whole of each run; an `in_progress` interval is
+critical only when the unit is not running (for example `inactive` or `failed`).
+
 Connect the command/exit status to AGLT2 CheckMK after verifying the local
 health result. Exit status is 0 healthy, 1 warning, 2 critical.
 

@@ -140,7 +140,9 @@ topology API latency:
 The check is also critical when:
 
 - the worker timer is inactive
-- the worker has a persisted `in_progress` interval while its service is inactive
+- the worker has a persisted `in_progress` interval while its service is not
+  running (a oneshot run reads `activating`, which counts as running; so do
+  `active`, `deactivating` and `reloading`)
 - the transform is not `started`
 - transform health is not `green`
 - transform index/search failure counters are non-zero
