@@ -10,6 +10,10 @@ requires-python = ">=3.12"
 dependencies = [
   "elasticsearch>=9.1,<10",
   "fastapi>=0.115,<1",
+  # fastapi's telemetry layer (fastapi >= 0.16x) calls opentelemetry._logs.get_logger
+  # with arguments that opentelemetry-api 1.46.0 no longer accepts, so every request
+  # raises TypeError. Lift this once a fastapi release supports 1.46.
+  "opentelemetry-api<1.46",
   "uvicorn>=0.30,<1"
 ]
 
