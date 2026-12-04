@@ -1,7 +1,8 @@
 # TRACER v2 Site-to-Site Investigation
 
-Status: primary product workflow — API foundation deployed (#162); frontend
-corridor workflow and before/after comparison implemented (see "Implementation status").
+Status: primary product workflow, implemented and deployed (#156-#178). Open:
+automatic stable route-period detection, and the ps-triage side of the links
+(see "Implementation status"). Last reviewed 2026-12-04.
 
 ## Implementation status
 
@@ -10,16 +11,19 @@ corridor workflow and before/after comparison implemented (see "Implementation s
 | Endpoint metadata retained in edge observations | done (#156) |
 | Endpoint profile discovery (`/endpoints`) | done (#157, #159) |
 | CRIC-backed normalized site directory (`/sites`) | done (#160); recent-window cached directory |
-| Reviewed site overrides with `identity_source=override` | infrastructure done; no entries yet (FNAL identity to be verified) |
+| Reviewed site overrides with `identity_source=override` | done (#177): five AGLT2 perfSONAR hosts; FNAL identity still to be verified |
+| CRIC snapshot with provenance (`python -m tracer_api.cric_snapshot`) | done (#176) |
 | Shared site -> endpoint-IP resolver | done |
 | Host / IP fallback sites selectable | done |
 | Ordered corridor discovery (`/corridors`) | done; merged-by-IP identity shared with `/sites` |
-| Site-filtered topology / ASN topology / routes / traces | done (`src_site` / `dest_site`) |
+| Site-filtered topology / ASN topology / routes / traces | done (`src_site` / `dest_site`, or `src_netsite` / `dest_netsite`) |
 | Distinct-trace route ranking | done (`/routes?sort=observations`, corridor summary) |
-| Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`) |
+| Corridor summary: host pairs, ranked variants, AS-path groups, timeline, recent traces | done (`/corridor/summary`; the timeline is fixed buckets with route and AS-path counts) |
+| Automatic stable route-period / change-point detection | **open**: the comparison split is chosen by the user (timeline click or presets) or supplied by a ps-triage link |
+| Auto topology coverage (100% when scoped, 90% overview) | done (#178) |
 | Before/after period comparison | API done (`/corridor/compare`: common host pairs, router/relationship/gap/ASN/AS-transition shares with hysteresis, AS-path vs router-only verdict, raw evidence) and frontend done (Compare periods: presets, timeline split, verdict, change tables, diff graph, raw evidence, `before_*`/`after_*` deep links) |
 | Frontend site pickers, measured-destination narrowing, corridor panel (AS paths, timeline, ranked variants, recent and raw traces), provenance labels, deep links | done (frontend corridor workflow) |
-| triage_dashboard deep links | TRACER side done: netsite selectors (`src_netsite`/`dest_netsite`, exact scope, case-insensitive) on every site-aware endpoint and in the UI; contract in `docs/TRACER_DEEP_LINKS.md`. "Open in TRACER" links in triage_dashboard not started |
+| triage_dashboard deep links | TRACER side done: netsite selectors (`src_netsite`/`dest_netsite`, exact scope, case-insensitive) on every site-aware endpoint and in the UI; contract in `docs/TRACER_DEEP_LINKS.md`. triage_dashboard side: "Open in TRACER" links implemented in `sand-ci/triage_dashboard#1` (finding cards and corridor pages, before/after from a detected route move), awaiting review and deployment |
 
 Live observations from the first API validation (2026-12-01, 24 h windows):
 
@@ -31,14 +35,15 @@ Live observations from the first API validation (2026-12-01, 24 h windows):
   the path (for example at private LHCOPN hops), consistent with raw traces;
 - some sites (e.g. BNL-ATLAS) never source traceroutes, so reverse corridors
   have no evidence;
-- ~1/3 of directory sites are host-name fallbacks until CRIC or reviewed
-  overrides cover them.
+- ~1/3 of directory sites were host-name fallbacks; after the CRIC refresh
+  (#176) and AGLT2 overrides (#177) it is 32 of about 105 (2026-12-04), none
+  registered in CRIC.
 
-## Why this is the next milestone
+## Motivation
 
-TRACER v2 now has a capable topology engine, route/trace drill-down, and production
-deployment, but its user-facing endpoint model is still IP-centric. Most real
-perfSONAR troubleshooting starts with questions such as:
+Before this workflow, TRACER v2 had a capable topology engine, route/trace
+drill-down and production deployment, but its user-facing endpoint model was
+IP-centric. Most real perfSONAR troubleshooting starts with questions such as:
 
 - What happened between Site A and Site B?
 - Did the route between those sites change when throughput/loss/latency degraded?
@@ -167,9 +172,9 @@ dest_rcsite
 Not every historical record will have every field. The API should normalize the
 best available site identity without fabricating missing metadata.
 
-The rollup layer should remain topology-oriented. Site/corridor filtering may be
-served from edge observations initially; add a corridor summary only after
-measuring real query cost.
+The rollup layer remains topology-oriented. Site/corridor filtering and the
+corridor summary (`/corridor/summary`) are served from the edge observations;
+no separate summary index has been needed.
 
 ## API milestones
 
@@ -228,6 +233,11 @@ For one corridor over a requested interval, return time-bucketed route state:
 - destination-reached fraction;
 - gap/incomplete-trace fraction;
 - first/last occurrence of each stable route period.
+
+Implemented: fixed time buckets with per-bucket counts for the top routes and AS
+paths, plus destination-reached counts. Not yet implemented: the explicit
+gap/incomplete fraction per bucket and stable route periods (change-point
+detection).
 
 This should support a visualization where a user immediately sees when the path
 changed.
@@ -315,7 +325,10 @@ timeline for the same corridor.
 
 ## Delivery order
 
-### Phase 1: identity and discovery
+Phases 1, 2 and 4 (TRACER side) are done; Phase 3 is done except stable
+route-period detection.
+
+### Phase 1: identity and discovery (done)
 
 - retain host/site metadata in edge observations;
 - add CRIC-backed site-name enrichment;
@@ -323,24 +336,24 @@ timeline for the same corridor.
 - add site-aware source/destination selectors;
 - show FQDN/site labels throughout route/trace context.
 
-### Phase 2: corridor workflow
+### Phase 2: corridor workflow (done)
 
 - add corridor discovery API;
 - make site pair the primary investigation object;
 - show host pairs beneath the corridor;
 - add site-filtered topology/routes/traces.
 
-### Phase 3: route change analysis
+### Phase 3: route change analysis (done except stable periods)
 
 - add route-state timeline;
-- detect stable route periods;
+- detect stable route periods; **(open)**
 - compare before vs after;
 - distinguish AS-path change from router-only change;
 - render gained/lost/shared topology.
 
-### Phase 4: cross-tool integration
+### Phase 4: cross-tool integration (TRACER side done)
 
-- support deep links from `triage_dashboard`;
+- support deep links from `triage_dashboard`; (TRACER contract done; links in `triage_dashboard#1`, not yet merged)
 - optionally consume triage-selected windows/incident metadata;
 - preserve TRACER as the authoritative interactive path-evidence viewer.
 
@@ -357,5 +370,9 @@ not only renderer semantics:
 6. "Show the raw traceroutes supporting the before and after paths."
 7. "Open this exact corridor/time range from a ps-triage finding."
 
-These scenarios should become end-to-end browser tests as the corresponding
-features are implemented.
+Scenarios 1-7 are covered by mocked-API Playwright specs
+(`frontend-v2/tests/corridor.spec.ts`, `compare.spec.ts`, `netsite.spec.ts`,
+`coverage.spec.ts`) and by the live read-only validator
+`python -m tracer_api.corridor_validation` (with `--compare-split`). There is no
+live browser end-to-end test; the ps-triage round trip (scenario 7 from the
+triage side) awaits `triage_dashboard#1`.

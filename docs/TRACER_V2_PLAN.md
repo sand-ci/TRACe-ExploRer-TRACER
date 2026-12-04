@@ -1,7 +1,7 @@
 # TRACER v2 Plan
 
 Status: active design and implementation plan  
-Last updated: 2026-12-01
+Last updated: 2026-12-04
 
 This document is the authoritative high-level plan for TRACER v2. It records the architecture, data semantics, performance evidence, completed work, and remaining milestones. Component-specific operator instructions live in the linked documents.
 
@@ -138,7 +138,7 @@ After enabling the managed worker, a one-hour production baseline on 2026-11-29 
 
 The one-minute rollup used about 164 primary bytes/document and 322 replicated bytes/document. At the observed rollup growth rate, this projects to approximately 0.37 GiB/day primary and 0.72 GiB/day replicated.
 
-At the current 48-hour observation retention and seven-day one-minute-rollup retention, the combined steady-state derived-data estimate is approximately 14 GiB replicated.
+At that rate the 10-day observation retention (#175) and seven-day one-minute-rollup retention give a combined steady-state derived-data estimate of approximately 25 GiB primary, about 50 GiB replicated (the measured 48-hour configuration was approximately 14 GiB replicated). The current estimate is kept in [Edge observation data stream](../topology-analyzer/EDGE_OBSERVATIONS.md#retention); the 10-day size has not yet been measured at steady state.
 
 The managed worker stayed caught up at approximately the configured 120-second safety delay plus normal timer overhead, with zero reported worker errors during the sampled hour. The transform remained green with zero index/search failures.
 
@@ -305,19 +305,18 @@ Implemented today:
 - fixed-window capsrv3-to-UChicago Elasticsearch performance validation
 - production health snapshot API and frontend health drawer
 - automated renderer and drill-down browser smoke tests
+- site-to-site investigation ([TRACER v2 Site-to-Site Investigation](TRACER_V2_SITE_TO_SITE_INVESTIGATION.md)): endpoint metadata through the pipeline and API, CRIC-backed site identity with reviewed overrides, site/corridor discovery, site- and netsite-aware filtering, corridor summary with AS-path-first route ranking and timeline, before/after corridor comparison, and ps-triage deep links (#156-#178)
+- 10-day observation retention, read by the API from the data stream lifecycle at runtime (#175)
+- Python 3.12 runtime (2026-12-01) and the legacy v1 application removed (`bbd9fed`)
 
 Remaining:
 
-- implement the site-to-site investigation workflow in [TRACER v2 Site-to-Site Investigation](TRACER_V2_SITE_TO_SITE_INVESTIGATION.md)
-- retain and expose endpoint metadata (site, host/FQDN, resource-centre/institution labels) through the derived pipeline and API
-- add site/corridor discovery and site-aware filtering
-- add route-change timeline and before/after comparison for a selected corridor
-- support deep links from ps-triage/triage_dashboard into a TRACER corridor and time window
+- automatic stable route-period / change-point detection for a corridor (the comparison split is chosen by the user or supplied by a ps-triage link)
+- ps-triage "Open in TRACER" links: implemented in `sand-ci/triage_dashboard#1`, awaiting review and deployment there
+- complete the least-privilege production Elasticsearch identity cutover (not started on capsrv3 as of 2026-12-04; see §14)
 - investigate remaining Elasticsearch cold-query outliers if they remain operationally significant
-- 3-day and 7-day rollup benchmarks as retention fills
+- 3-day, 7-day and 10-day benchmarks as retention fills (the observation stream is full from about 2026-12-09)
 - optional coarser summary layers only if those later measurements demonstrate a need
-- complete the least-privilege production Elasticsearch identity cutover
-- compare representative v1/v2 workflows before final legacy-retirement decisions
 
 ### Architecture decision gate after storage validation
 
@@ -475,7 +474,20 @@ to_asn
 to_rtt_ms
 
 destination_reached
+
+event.ingested            (time TRACER created the observation; transform sync field)
+
+src_host, dest_host       (endpoint metadata copied from the raw trace when present)
+src_site, dest_site
+src_netsite, dest_netsite
+src_rcsite, dest_rcsite
+measurement_agent
 ```
+
+Endpoint metadata fields are keywords and case-sensitive. Older observations
+without them are folded into the newer metadata-bearing identity of the same IP
+by the API.
+
 Document IDs are deterministic and writes use the Elasticsearch `create` operation so repeated backfills are idempotent: existing documents become duplicate conflicts rather than silent replacements.
 
 Operator details: [Edge observation data stream](../topology-analyzer/EDGE_OBSERVATIONS.md)
@@ -484,11 +496,9 @@ Operator details: [Edge observation data stream](../topology-analyzer/EDGE_OBSER
 
 Edge observations are an intermediate representation, not a replacement for raw `ps_trace-*` data. Their retention should be kept only as long as needed for recent filtered queries, troubleshooting, and rollup generation.
 
-The exact retention period should be chosen after measuring index size and query behavior.
+The production retention is **10 days** (data stream lifecycle `data_retention: 10d`, #175; it was 48 hours until 2026-12-01). Ten days covers a ps-triage finding's 7-day baseline plus its 48-hour analysis window. The API reads the effective retention from the lifecycle at runtime, falls back to 48 hours if it cannot, and reports `evidence_from` while a longer retention is still filling. Changing the lifecycle needs `manage_data_stream_lifecycle`, which no TRACER runtime role has.
 
-The current planning estimate is approximately 9-10M documents/day. Because the cluster administrator estimates 3-5 GB/day for this stream, continuous ingestion must not be enabled indefinitely without an explicit lifecycle policy or another bounded-retention mechanism.
-
-Initial validation should use fixed, bounded backfills (1 minute, then 1 hour, then up to 6 hours if the first measurements look healthy). A temporary short retention such as 24-48 hours is reasonable for validation, but the production retention period remains a measurement-driven decision.
+Operator details and the storage estimate: [Edge observation data stream](../topology-analyzer/EDGE_OBSERVATIONS.md#retention)
 
 ## 8. One-minute topology rollup
 
@@ -529,9 +539,9 @@ Per-minute cardinalities are useful within an individual minute bucket. They mus
 
 For topology rendering, observation counts and topology identity are the primary rollup metrics. Exact long-window route/source/destination cardinalities should use an appropriate dedicated query or future mergeable sketch strategy rather than naïve summation.
 
-### Rollup retention is provisional
+### Rollup retention
 
-The current transform configuration contains a 90-day retention policy. That value is a development placeholder, not an approved production retention target. The cluster administrator estimates that the one-minute rollup could still produce roughly one-third to one-half as many documents as the observation stream, so the actual daily document count and primary/replica storage must be measured before retaining 90 days of data.
+The transform keeps 7 days (`retention_policy.time.max_age: 7d` in `topology-analyzer/elasticsearch/tracer-edges-1m-transform.json`). Measured rollup storage is about 0.37 GiB/day primary (§3).
 
 ### Continuous-transform late-arrival semantics
 
@@ -608,27 +618,31 @@ The first API is under:
 backend-v2/
 ```
 
-Current endpoints:
+Current endpoints (full parameters in [TRACER API v2](../backend-v2/README.md)):
 
 ```text
-GET /api/v2/status
-
-GET /api/v2/topology
-    start=
-    end=
-    coverage=
-    ipv6=
-    src=
-    dest=
-    include_gaps=
+GET /api/v2/status              Elasticsearch reachability and index presence
+GET /api/v2/health              persisted production health snapshot
+GET /api/v2/sites               recent site directory (CRIC, overrides, fallbacks)
+GET /api/v2/corridors           measured site corridors
+GET /api/v2/corridor/summary    one corridor: host pairs, AS paths, routes, timeline
+GET /api/v2/corridor/compare    before/after comparison of one corridor
+GET /api/v2/endpoints           endpoint profiles (IP, host, site metadata)
+GET /api/v2/topology            router topology
+GET /api/v2/topology/asn        ASN topology
+GET /api/v2/routes              canonical route summaries
+GET /api/v2/traces              trace summaries
+GET /api/v2/traces/{trace_id}   authoritative raw trace detail
+GET /api/v2/asn/labels          ASN holder names (ps_asns first, then RIPEstat)
 ```
+
+Site-aware endpoints take `src_site`/`dest_site` or `src_netsite`/`dest_netsite` (one selector per side; site wins over netsite, netsite over IP).
 
 The normal topology path queries `tracer-edges-1m`.
 
-Requests needing dimensions intentionally omitted from that rollup currently fall back to `tracer-edge-observations`, including:
+Requests needing dimensions intentionally omitted from that rollup fall back to `tracer-edge-observations`, including:
 
-- source filter
-- destination filter
+- source or destination filter (IP, site or netsite)
 - gap relationships
 
 The response contract remains normalized regardless of the Elasticsearch source:
@@ -650,16 +664,9 @@ The response contract remains normalized regardless of the Elasticsearch source:
 
 API details: [TRACER API v2](../backend-v2/README.md)
 
-### Planned API expansion
+### Drill-down contract
 
-Likely next endpoints:
-
-```text
-GET /api/v2/routes
-GET /api/v2/traces
-```
-
-The planned request/response and drill-down semantics are defined in [TRACER API v2 drill-down contract](../backend-v2/API_DRILLDOWN_CONTRACT.md).
+The route, trace and raw-detail request/response semantics are defined in [TRACER API v2 drill-down contract](../backend-v2/API_DRILLDOWN_CONTRACT.md).
 
 The topology endpoint should remain optimized for graph construction. Raw Elasticsearch responses should not become the public API contract.
 
@@ -687,6 +694,8 @@ Gaps            hidden by default
 ```
 
 This keeps browser graph size approximately stable even when the time window grows dramatically.
+
+The frontend default is **Auto** (#178): 90% for the unscoped overview, and 100% once a source or destination site, netsite or IP is selected, where the graph is small and rare links (a minority route, a reroute) are often the point. A fixed 90/95/99/100% choice overrides it.
 
 ## 12. Visualization hierarchy
 
@@ -745,7 +754,18 @@ Selecting a node or edge should expose useful metrics and route/trace drill-down
 
 Credentials must come from environment/configuration, never source code.
 
-Development currently uses an existing user credential. Production should use a dedicated, minimally privileged service identity or Elasticsearch API key.
+Production still uses one shared, broad Elasticsearch user for the API, the edge worker and the health check (verified 2026-12-04; it is not one of the `tracer-*` identities). The intended split is four least-privilege identities, with role descriptors and verify/cutover/handoff tooling in [`deploy/capsrv3/elasticsearch-roles/`](../deploy/capsrv3/elasticsearch-roles/README.md) and [`deploy/capsrv3/DEVOPS.md`](../deploy/capsrv3/DEVOPS.md#elasticsearch-least-privilege):
+
+```text
+tracer-worker           ps_trace-* read; tracer-edge-observations* create_doc, view_index_metadata
+tracer-api              read + view_index_metadata on ps_trace-*, observations, rollup; ps_asns read
+tracer-health           cluster monitor_transform only
+tracer-transform-owner  manage_transform; rollup write/manage/delete
+```
+
+None of them has cluster `monitor`; `/api/v2/status` reports the cluster name and version as null under `tracer-api` (#181). River-dev already runs on its own scoped API key.
+
+The sections below record the privileges verified during the original pipeline bring-up.
 
 Required resource families currently include:
 
@@ -867,14 +887,10 @@ validation/lifecycle additions:
 
 If the pipeline minimum is true but one of the validation/lifecycle additions is false, bounded extraction can still be tested, but template updates, empirical store-size measurements, or lifecycle configuration may require an additional grant.
 
-A future deployment should consider separating:
-
-- extractor credentials
-- transform privileges
-- read-only API credentials
+The per-component separation is now defined by the role descriptors above; the cutover is still pending.
 
 ## 15. Deployment model
-The v2 components are intentionally isolated from the legacy Django/React application so they can be validated independently.
+TRACER v2 is the only application in the repository; the legacy Django/React v1 application was removed in `bbd9fed`.
 
 Target operational components:
 
@@ -887,7 +903,7 @@ reverse proxy / TLS
 monitoring and health checks
 ```
 
-The legacy application can remain available during migration.
+Deployment targets: `capsrv3.aglt2.org` (canonical production, [`deploy/capsrv3/`](../deploy/capsrv3/README.md)) and river-dev (`https://tracer.atlas-ml.org/`, Kubernetes, rolled out automatically from master by the image workflow, [`deploy/river-dev/`](../deploy/river-dev/)).
 
 ## 16. Completed milestones
 
@@ -912,8 +928,16 @@ The legacy application can remain available during migration.
 
 ### Compatibility / CI
 
-- Python 3.9 support retained for the current deployment host
-- PR #59: Python 3.9 CI pinned to Ubuntu 24.04; Python 3.12 remains on current Ubuntu; obsolete branch runs are cancelled by workflow concurrency
+- Python 3.12 only since the 2026-12-01 production migration ([PYTHON312_MIGRATION.md](../deploy/capsrv3/PYTHON312_MIGRATION.md)); Python 3.9 support (PR #59) was dropped
+- frontend `package-lock.json` tracked and installed with `npm ci` (#179)
+- obsolete branch runs are cancelled by workflow concurrency
+
+### Site-to-site investigation
+
+- endpoint metadata, site directory and corridor APIs; CRIC snapshot builder with provenance (#176) and reviewed overrides (#177)
+- corridor summary, AS-path-first ranking, timeline; before/after comparison API and UI (#170, #172)
+- netsite selectors and the ps-triage deep-link contract (#173, [TRACER_DEEP_LINKS.md](TRACER_DEEP_LINKS.md))
+- Auto topology coverage (#178)
 
 ## 17. Current operational status
 
@@ -964,11 +988,11 @@ Conclusion: all requested development privileges are present, including observat
 
 The production lifecycle, checkpointed continuous extractor, managed systemd timer, end-to-end worker validation, managed FastAPI service, steady-state storage/load baselines, route/trace drill-down backend, frontend browser validation, nginx/TLS public service, CheckMK integration, and worker cutover to `capsrv3` are complete. The two-stage observation-to-rollup design is retained based on measured storage and performance. Production health thresholds are implemented by `tracer-health-check`, persisted as a read-only health snapshot, and surfaced in both CheckMK and the frontend operations drawer.
 
-The current product gap is no longer primarily renderer capability. The v2 UI still presents endpoint identity mostly as IP addresses, which is insufficient for the dominant operational workflows. The next primary functional milestone is site-to-site investigation: recognizable site/FQDN metadata, corridor selection, host-pair context, and route-change comparison over time. The design intentionally aligns with concepts already implemented in `sand-ci/triage_dashboard`, including CRIC-backed site names, ordered site corridors, host-pair drill-down, and before/after path comparison.
+Site-to-site investigation is now the primary workflow: CRIC-backed site identity, corridor selection, host pairs, AS-path-first route ranking, before/after comparison and ps-triage deep links. It aligns with `sand-ci/triage_dashboard` concepts (CRIC site names, ordered corridors, host-pair drill-down, before/after paths).
 
-Remaining production hardening is primarily least-privilege Elasticsearch identity separation, longer-retention benchmark follow-up, site-to-site functionality, and representative v1/v2 workflow comparison before final legacy-retirement decisions.
+Remaining production hardening is the least-privilege Elasticsearch identity cutover and longer-window benchmarks once the 10-day retention has filled (about 2026-12-09).
 
-The updated validation sequence is:
+The historical bring-up validation sequence was:
 
 ```text
 1. Effective Elasticsearch privileges verified: bounded validation privileges are satisfied; production cutover is waiting only on observation-stream `manage` and `delete`.
@@ -1080,7 +1104,7 @@ raw-data queries                     bounded and paginated
 browser raw trace materialization    never required for overview topology
 ```
 
-The bounded rollup benchmark currently satisfies the sub-second API target for the tested 1-minute through 24-hour requested windows. A fully populated 24-hour production rollup still needs measurement before treating that target as validated for steady-state production.
+The sub-second API target is validated for the overview topology on a fully populated 24-hour production rollup (2026-11-30, §3).
 
 ## 19. Near-term milestones
 
@@ -1108,9 +1132,11 @@ Additional production evidence completed:
 - representative high-traffic-edge `/api/v2/routes` benchmark passed the interactive gate on `umansb`: at `limit=25`, page-1 median was 0.068 s, page-2 median was 0.087 s, maximum observed latency was 0.126 s, and responses were about 10.3 KB/page with cursor continuation; `limit=50` remained about 0.07 s median and about 20 KB/page
 - the production route benchmark cleared bounded trace drill-down to proceed
 
+Completed: the fully populated 24-hour production topology benchmark (2026-11-30, §3).
+
 Remaining architecture-decision measurement:
 
-- benchmark a representative fully populated 24-hour production topology before deciding whether 15-minute/hourly rollup tiers are necessary
+- benchmark 3-day to 10-day windows once retention has filled before deciding whether 15-minute/hourly rollup tiers are necessary
 
 ### Milestone B: harden ingestion
 
@@ -1121,7 +1147,7 @@ Completed:
 - bounded safety-delayed processing windows
 - atomic checkpoint persistence and single-instance locking
 - incomplete-window retry protection across observation-stream rollovers
-- 48-hour lifecycle on `tracer-edge-observations`
+- data stream lifecycle on `tracer-edge-observations` (48 hours, raised to 10 days on 2026-12-01, #175)
 - 7-day retention on `tracer-edges-1m`
 - two-run production worker validation from raw ingest through FastAPI
 - managed systemd service/timer deployment files prepared
@@ -1135,10 +1161,12 @@ Completed:
 - structured `tracer-health-check` command with monitoring-friendly exit codes
 - managed five-minute systemd health-check service/timer
 
+- CheckMK integration of the health check (Ansible/SVN r1832)
+- a running oneshot worker (`activating`) is treated as running (#180)
+
 Remaining:
 
-- connect health-check failures to the selected notification/monitoring destination
-- decide whether a dedicated service API key is used
+- decide between dedicated service users and API keys for the least-privilege identities (§14)
 
 ### Milestone C: harden topology API
 
@@ -1178,7 +1206,7 @@ Completed:
 - ForceAtlas2 worker layout
 - 2D router topology
 - ASN overview for observed inter-AS transitions with holder enrichment
-- 90/95/99/100 coverage control
+- Auto/90/95/99/100 coverage control (Auto: 100% when scoped, 90% overview; #178)
 - off-by-default gap overlay
 - IPv4/IPv6 filtering
 - source/destination workspace controls
@@ -1199,19 +1227,21 @@ Completed:
 - synthetic renderer acceptance profiles and live-renderer benchmark tooling
 - production browser validation for router and ASN drill-down flows
 
-Remaining — primary functional phase:
+Completed — primary functional phase (#156-#178):
 
-- make site identity first-class using source/destination site, host/FQDN, IP, CRIC resource-centre, institution, and country metadata
-- add site/endpoint autocomplete and discovery so users do not need to know endpoint IP addresses
-- make an ordered site corridor the primary investigation object
-- expose measured host pairs underneath each corridor
-- add site-filtered topology, route, trace, and raw-trace workflows
-- add a corridor route-state timeline over the selected time range
-- add before/after route comparison with shared/gained/lost routers, ASNs, and observed relationships
-- distinguish AS-path changes from router-only changes inside the same AS sequence
-- preserve per-period route shares and source-to-hop RTT context
-- support stable deep-link parameters for ps-triage / triage_dashboard findings
-- add end-to-end browser tests for concrete site-to-site troubleshooting scenarios
+- first-class site identity from CRIC host mappings, reviewed overrides and labelled fallbacks, with site, host/FQDN, institution and country
+- site autocomplete and measured-destination discovery
+- ordered site corridors as the primary investigation object, with host pairs
+- site- and netsite-filtered topology, route, trace and raw-trace workflows
+- corridor route-state timeline (fixed buckets, route and AS-path counts)
+- before/after comparison with shared/gained/lost routers, links, ASNs and gaps, an AS-path-change vs router-only verdict, per-period shares and median source-to-hop RTT, and a diff graph
+- stable deep-link parameters for ps-triage (`src_netsite`/`dest_netsite`, windows, comparison periods)
+- mocked Playwright tests for the site-to-site scenarios (corridor, compare, netsite, coverage)
+
+Remaining — functional:
+
+- automatic stable route-period / change-point detection (the split is manual or comes from ps-triage)
+- live end-to-end test of the ps-triage → TRACER round trip once `triage_dashboard#1` is deployed
 
 Secondary:
 
@@ -1242,24 +1272,25 @@ Completed:
 - remote Elasticsearch benchmark coverage for router, ASN, and gap topology
 - operations/deployment runbooks
 
+- legacy v1 application removed (`bbd9fed`)
+- Python 3.12 production runtime (2026-12-01)
+
 Remaining:
 
-- replace development credentials with separate least-privilege `tracer-worker`, transform-owner, and read-only `tracer-api` identities
-- compare v1/v2 results on representative user workflows
-- retire or retain the remaining legacy application based on that validation
+- replace the shared broad credential with the least-privilege `tracer-worker`, `tracer-api`, `tracer-health` and transform-owner identities (§14); `/status` already works without cluster `monitor` (#181)
 - continue restart/network-interruption drills if operational evidence indicates a need
 
 ## 20. Open questions
 
 The following should be decided from measurements rather than assumption:
 
-1. Is `tracer-edges-1m` alone sufficient for week/month queries, or are 15-minute/hourly rollups needed after a fully populated 24-hour benchmark?
+1. Is `tracer-edges-1m` alone sufficient for week-long queries, or are 15-minute/hourly rollups needed? (The 24-hour benchmark passed; 3- to 10-day windows are measured once retention has filled.)
 2. How should exact cross-window unique route/source/destination counts be exposed, if at all?
 3. How much filtered-query traffic can be served directly from edge observations before another summary dimension is needed?
 4. What is the best ASN topology representation when a traceroute contains TTL gaps?
 5. Should 3D remain a supported alternate view or be treated as a legacy visualization mode?
-6. What is the durable normalized site identifier for TRACER when raw records contain historical `src_site`/`dest_site`, newer `src_netsite`/`dest_netsite`, CRIC resource-centre names, and multiple perfSONAR hosts?
-7. Should a compact corridor/time summary index be added after measuring site-filtered observation queries, or are the existing edge observations sufficient?
+6. *(Resolved)* Durable site identifier: `site_id` precedence CRIC host → reviewed override → raw rcsite → raw netsite → raw site → host → IP, with `identity_source` exposed (`backend-v2/src/tracer_api/sites.py`).
+7. *(Resolved for now)* Corridor summaries are served from the edge observations; no summary index is needed at current volumes.
 8. What late-arrival window is appropriate for continuously extracted traceroutes?
 
 ## 21. Design principles

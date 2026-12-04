@@ -29,7 +29,8 @@ The visualization should explain evidence, not just render a large graph.
   (venv scripts hard-code their real path). The system `python3` stays 3.9 for
   the OS and the CheckMK wrapper.
 - `frontend-v2/` — React 19 + TypeScript + Sigma.js 4 / Graphology (Node >= 20.19).
-  State lives in `src/App.tsx`; API calls in `src/api.ts`; types in `src/types.ts`.
+  State lives in `src/App.tsx`; API calls in `src/api.ts`; types in `src/types.ts`;
+  deep-link URL state and the Auto coverage rule in `src/urlState.ts`.
 - `topology-analyzer/` — edge-observation worker, analyzer, Elasticsearch
   templates and the `tracer-edges-1m` transform definition.
 - `deploy/capsrv3/` — canonical production deployment (systemd units, nginx,
@@ -67,15 +68,16 @@ ps_trace-* (raw, authoritative)
 
 - The rollup keeps only observed edges grouped by minute/from_ip/to_ip/ipv6.
   Anything needing src/dest, site, gaps, ASN, routes or traces is served from
-  the observation stream and is therefore limited to its retention (target
-  **10 days**, initially 48h). The API reads the effective retention from the
+  the observation stream and is therefore limited to its retention (**10 days**
+  since 2026-12-01, initially 48h; full from about 2026-12-09). The API reads the effective retention from the
   data stream lifecycle at runtime; never hard-code it.
 - Observation docs carry `src`, `dest`, `ipv6`, `canonical_route_id`,
   `route_sha1`, `source_trace_id`, `from_ip/to_ip`, `from_ttl/to_ttl`,
   `ttl_delta`, `adjacency`, `missing_hops`, `from_asn/to_asn`, `to_rtt_ms`,
   `destination_reached`, and endpoint metadata `src_host/dest_host`,
-  `src_site/dest_site`, `src_netsite/dest_netsite`, `src_rcsite/dest_rcsite`
-  (keywords, case-sensitive). One doc per hop observation, so trace counts must
+  `src_site/dest_site`, `src_netsite/dest_netsite`, `src_rcsite/dest_rcsite`,
+  `measurement_agent` (keywords, case-sensitive), plus `event.ingested` (the
+  transform's sync field). One doc per hop observation, so trace counts must
   use distinct `source_trace_id`.
 
 ## Invariants (never violate)
@@ -95,8 +97,8 @@ ps_trace-* (raw, authoritative)
 
 ## Site identity
 
-- `site_id` precedence: CRIC host -> raw rcsite -> raw netsite -> raw site ->
-  host -> IP. Every result exposes `identity_source`; fallbacks must never look
+- `site_id` precedence: CRIC host -> reviewed override -> raw rcsite -> raw
+  netsite -> raw site -> host -> IP. Every result exposes `identity_source`; fallbacks must never look
   like CRIC matches.
 - CRIC snapshot: `backend-v2/src/tracer_api/data/cric_sites.json`, built by
   `python -m tracer_api.cric_snapshot --fetch --cacert <CERN Root CA 2 PEM>`
@@ -134,9 +136,14 @@ npx playwright install chromium && CI=1 npm run test:renderer
 
 Backend tests mock Elasticsearch (`unittest.mock`) and use FastAPI `TestClient`.
 Every API change needs mocked-ES unit tests plus README/contract updates. Live
-validators (`python -m tracer_api.drilldown_validation`, `asn_validation`,
+validators (`python -m tracer_api.corridor_validation` (add `--compare-split` to
+cover `/corridor/compare`), `drilldown_validation`, `asn_validation`,
 `benchmark`, `route_benchmark`, `composite_benchmark`) run against a deployed API
 and are the pattern for new live checks.
+
+`backend-v2/pyproject.toml` holds `opentelemetry-api<1.46` (#182): fastapi's
+telemetry layer fails every request with 1.46.0. Lift it once a fastapi release
+supports 1.46.
 
 ## Production (capsrv3.aglt2.org) — safety rules
 
@@ -155,8 +162,13 @@ and are the pattern for new live checks.
   master and the deployed production checkout before proposing a deployment.**
 - Authorized deploys only:
   `sudo bash /opt/tracer/TRACe-ExploRer-TRACER/deploy/capsrv3/bin/deploy-master.sh`
-  (pulls master as `tracer`, runs tests, builds the frontend, restarts only
-  `tracer-api`; it does not touch the worker timer or checkpoint).
+  (pulls master as `tracer`, runs tests, builds the frontend, reinstalls the
+  health-check unit (per the health-env cutover marker), restarts only
+  `tracer-api`, then runs one health check; it does not touch the worker timer
+  or checkpoint).
+- Elasticsearch identity: the API, worker and health check still share one
+  broad user (verified 2026-12-04); the least-privilege `tracer-*` cutover is
+  pending (`deploy/capsrv3/elasticsearch-roles/README.md`).
 
 ## Git workflow
 
