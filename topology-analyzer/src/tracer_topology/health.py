@@ -27,6 +27,17 @@ DEFAULT_TOPOLOGY_CRITICAL_SECONDS = 5.0
 
 LEVELS = {"ok": 0, "warning": 1, "critical": 2}
 
+# The edge worker is a Type=oneshot unit, so while an interval is being
+# processed systemd reports it as "activating", not "active". Every state in
+# which the unit's process may still be running counts as running.
+WORKER_RUNNING_STATES = frozenset({
+    "active",
+    "activating",
+    "deactivating",
+    "reloading",
+    "refreshing",
+})
+
 
 def write_health_snapshot(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -69,6 +80,7 @@ def evaluate_worker_state(
     worker_service_active: bool,
     warning_lag_seconds: float,
     critical_lag_seconds: float,
+    worker_service_state: str | None = None,
 ) -> dict[str, Any]:
     watermark = state.get("watermark")
     if not watermark:
@@ -92,7 +104,10 @@ def evaluate_worker_state(
 
     if in_progress and not worker_service_active:
         level = "critical"
-        message = "worker has an in-progress interval while service is inactive"
+        message = (
+            "worker has an in-progress interval while service is "
+            f"{worker_service_state or 'inactive'}"
+        )
     elif in_progress and worker_service_active:
         message += "; worker service is currently processing an interval"
 
@@ -106,6 +121,7 @@ def evaluate_worker_state(
         "critical_lag_seconds": critical_lag_seconds,
         "in_progress": in_progress,
         "worker_service_active": worker_service_active,
+        "worker_service_state": worker_service_state,
     }
 
 
@@ -244,35 +260,51 @@ def _systemctl_active(unit: str) -> bool:
     return result.returncode == 0
 
 
+def _systemctl_state(unit: str) -> str:
+    """Return the unit's ActiveState as printed by ``systemctl is-active``.
+
+    ``is-active`` exits nonzero for every state except "active" but still
+    prints the state, so the exit code is deliberately ignored.
+    """
+    result = subprocess.run(
+        ["systemctl", "is-active", unit],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() or "unknown"
+
+
 def _read_worker_snapshot(
     state_path: Path,
     worker_service: str,
     *,
     attempts: int = 3,
     settle_seconds: float = 0.2,
-) -> tuple[dict[str, Any], bool]:
-    """Read worker state and service status with a small race-retry window.
+) -> tuple[dict[str, Any], str]:
+    """Read worker state and the worker unit's ActiveState with a race-retry window.
 
     The worker writes an in-progress marker before bulk indexing and clears it
-    after a successful interval. Retrying avoids a false stranded-interval
-    alert while the oneshot service is transitioning.
+    after a successful interval. An in-progress marker is only suspicious when
+    the oneshot unit is not running (see ``WORKER_RUNNING_STATES``); retrying
+    covers the instant between the marker being cleared and the unit exiting.
     """
     if attempts <= 0:
         raise ValueError("attempts must be > 0")
 
     state: dict[str, Any] = {}
-    active = False
+    unit_state = "unknown"
     for attempt in range(attempts):
         state = load_state(state_path)
-        active = _systemctl_active(worker_service)
+        unit_state = _systemctl_state(worker_service)
 
-        if not state.get("in_progress") or active:
-            return state, active
+        if not state.get("in_progress") or unit_state in WORKER_RUNNING_STATES:
+            return state, unit_state
 
         if attempt + 1 < attempts:
             time.sleep(settle_seconds)
 
-    return state, active
+    return state, unit_state
 
 
 def _fetch_json(url: str, timeout: float) -> tuple[dict[str, Any], float]:
@@ -355,14 +387,15 @@ def main(argv=None) -> int:
     })
 
     try:
-        state, worker_active = _read_worker_snapshot(
+        state, worker_unit_state = _read_worker_snapshot(
             Path(args.state_file),
             args.worker_service,
         )
         checks.append(evaluate_worker_state(
             state,
             now=now,
-            worker_service_active=worker_active,
+            worker_service_active=worker_unit_state in WORKER_RUNNING_STATES,
+            worker_service_state=worker_unit_state,
             warning_lag_seconds=args.worker_warning_lag_seconds,
             critical_lag_seconds=args.worker_critical_lag_seconds,
         ))

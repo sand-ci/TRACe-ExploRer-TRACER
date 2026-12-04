@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tracer_topology.health import (
+    WORKER_RUNNING_STATES,
     _read_worker_snapshot,
+    _systemctl_state,
     evaluate_api_status,
     evaluate_topology_latency,
     evaluate_transform_stats,
@@ -20,12 +22,12 @@ class HealthCheckTests(unittest.TestCase):
         self.now = datetime(2026, 11, 29, 20, 0, 0, tzinfo=timezone.utc)
 
     @patch("tracer_topology.health.time.sleep")
-    @patch("tracer_topology.health._systemctl_active")
+    @patch("tracer_topology.health._systemctl_state")
     @patch("tracer_topology.health.load_state")
     def test_worker_snapshot_retries_transition_race(
         self,
         load_state_mock,
-        active_mock,
+        state_mock,
         sleep_mock,
     ):
         load_state_mock.side_effect = [
@@ -41,27 +43,29 @@ class HealthCheckTests(unittest.TestCase):
                 "in_progress": None,
             },
         ]
-        active_mock.side_effect = [False, False]
+        # The unit exits between the two reads: the stale marker is retried
+        # and the next read sees it cleared.
+        state_mock.side_effect = ["inactive", "inactive"]
 
-        state, active = _read_worker_snapshot(
+        state, unit_state = _read_worker_snapshot(
             Path("/tmp/tracer-state.json"),
             "tracer-edge-worker.service",
             attempts=3,
             settle_seconds=0.2,
         )
 
-        self.assertFalse(active)
+        self.assertEqual(unit_state, "inactive")
         self.assertIsNone(state["in_progress"])
         self.assertEqual(load_state_mock.call_count, 2)
         sleep_mock.assert_called_once_with(0.2)
 
     @patch("tracer_topology.health.time.sleep")
-    @patch("tracer_topology.health._systemctl_active")
+    @patch("tracer_topology.health._systemctl_state")
     @patch("tracer_topology.health.load_state")
     def test_worker_snapshot_keeps_persistent_stranded_interval_critical(
         self,
         load_state_mock,
-        active_mock,
+        state_mock,
         sleep_mock,
     ):
         stranded = {
@@ -72,9 +76,9 @@ class HealthCheckTests(unittest.TestCase):
             },
         }
         load_state_mock.return_value = stranded
-        active_mock.return_value = False
+        state_mock.return_value = "failed"
 
-        state, active = _read_worker_snapshot(
+        state, unit_state = _read_worker_snapshot(
             Path("/tmp/tracer-state.json"),
             "tracer-edge-worker.service",
             attempts=3,
@@ -83,15 +87,77 @@ class HealthCheckTests(unittest.TestCase):
         result = evaluate_worker_state(
             state,
             now=self.now,
-            worker_service_active=active,
+            worker_service_active=unit_state in WORKER_RUNNING_STATES,
+            worker_service_state=unit_state,
             warning_lag_seconds=240,
             critical_lag_seconds=600,
         )
 
         self.assertEqual(result["status"], "critical")
+        self.assertEqual(
+            result["message"],
+            "worker has an in-progress interval while service is failed",
+        )
         self.assertEqual(load_state_mock.call_count, 3)
         self.assertEqual(sleep_mock.call_count, 2)
 
+
+    @patch("tracer_topology.health.time.sleep")
+    @patch("tracer_topology.health._systemctl_state")
+    @patch("tracer_topology.health.load_state")
+    def test_oneshot_worker_mid_run_is_not_stranded(
+        self,
+        load_state_mock,
+        state_mock,
+        sleep_mock,
+    ):
+        # A Type=oneshot unit reads "activating" for the whole run.
+        load_state_mock.return_value = {
+            "watermark": "2026-11-29T19:57:57Z",
+            "in_progress": {
+                "start": "2026-11-29T19:57:57Z",
+                "end": "2026-11-29T19:58:57Z",
+            },
+        }
+        state_mock.return_value = "activating"
+
+        state, unit_state = _read_worker_snapshot(
+            Path("/tmp/tracer-state.json"),
+            "tracer-edge-worker.service",
+        )
+        result = evaluate_worker_state(
+            state,
+            now=self.now,
+            worker_service_active=unit_state in WORKER_RUNNING_STATES,
+            worker_service_state=unit_state,
+            warning_lag_seconds=240,
+            critical_lag_seconds=600,
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("currently processing", result["message"])
+        self.assertEqual(result["worker_service_state"], "activating")
+        self.assertEqual(load_state_mock.call_count, 1)
+        sleep_mock.assert_not_called()
+
+    def test_running_states_cover_oneshot_transitions_only(self):
+        for unit_state in ("active", "activating", "deactivating", "reloading"):
+            self.assertIn(unit_state, WORKER_RUNNING_STATES)
+        for unit_state in ("inactive", "failed", "maintenance", "unknown"):
+            self.assertNotIn(unit_state, WORKER_RUNNING_STATES)
+
+    @patch("tracer_topology.health.subprocess.run")
+    def test_systemctl_state_reads_state_despite_nonzero_exit(self, run_mock):
+        run_mock.return_value.returncode = 3
+        run_mock.return_value.stdout = "activating\n"
+        self.assertEqual(_systemctl_state("tracer-edge-worker.service"), "activating")
+        self.assertEqual(
+            run_mock.call_args.args[0],
+            ["systemctl", "is-active", "tracer-edge-worker.service"],
+        )
+
+        run_mock.return_value.stdout = ""
+        self.assertEqual(_systemctl_state("tracer-edge-worker.service"), "unknown")
 
     def test_health_snapshot_is_written_as_json(self):
         with tempfile.TemporaryDirectory() as tmpdir:
