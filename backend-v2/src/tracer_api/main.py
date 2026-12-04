@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
-from elasticsearch import NotFoundError
+from elasticsearch import AuthorizationException, NotFoundError
 
 from .asn_directory import (
     ASN_LABEL_CACHE_TTL_SECONDS,
@@ -141,26 +141,41 @@ def _site_selection(
 
 @app.get("/api/v2/status")
 def status():
+    """Elasticsearch reachability and the presence of the three indices.
+
+    Cluster name and version are optional: ``GET /`` needs the cluster ``monitor``
+    privilege, which the least-privilege ``tracer-api`` role deliberately lacks.
+    Without it they are null and ``cluster_info`` says why. The index checks need
+    only ``view_index_metadata``, which the role grants.
+    """
     es = es_client()
-    info = es.info()
     cfg = settings()
 
-    def exists(index: str) -> bool:
+    elasticsearch = {"cluster_name": None, "version": None, "cluster_info": "ok"}
+    try:
+        info = es.info()
+        elasticsearch["cluster_name"] = info.get("cluster_name")
+        elasticsearch["version"] = (info.get("version") or {}).get("number")
+    except AuthorizationException:
+        elasticsearch["cluster_info"] = "not_permitted"
+
+    def index_state(index: str) -> dict:
+        state = {"name": index, "exists": False}
         try:
-            return bool(es.indices.exists(index=index))
-        except Exception:
-            return False
+            state["exists"] = bool(es.indices.exists(index=index))
+        except AuthorizationException:
+            state["error"] = "not_permitted"
+        except Exception as exc:  # reported, never raised: the health check reads "exists"
+            state["error"] = type(exc).__name__
+        return state
 
     return {
         "status": "ok",
-        "elasticsearch": {
-            "cluster_name": info.get("cluster_name"),
-            "version": (info.get("version") or {}).get("number"),
-        },
+        "elasticsearch": elasticsearch,
         "indices": {
-            "raw": {"name": cfg.es_index_raw, "exists": exists(cfg.es_index_raw)},
-            "edges": {"name": cfg.es_index_edges, "exists": exists(cfg.es_index_edges)},
-            "rollup": {"name": cfg.es_index_rollup, "exists": exists(cfg.es_index_rollup)},
+            "raw": index_state(cfg.es_index_raw),
+            "edges": index_state(cfg.es_index_edges),
+            "rollup": index_state(cfg.es_index_rollup),
         },
     }
 

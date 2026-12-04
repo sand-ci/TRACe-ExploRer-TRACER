@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from elasticsearch import NotFoundError
+from elasticsearch import AuthorizationException, NotFoundError
 from fastapi.testclient import TestClient
 
 from tracer_api.config import Settings
@@ -111,9 +111,70 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["status"], "ok")
         self.assertEqual(body["elasticsearch"]["cluster_name"], "atlas")
         self.assertEqual(body["elasticsearch"]["version"], "9.4.4")
+        self.assertEqual(body["elasticsearch"]["cluster_info"], "ok")
         self.assertTrue(body["indices"]["raw"]["exists"])
         self.assertTrue(body["indices"]["edges"]["exists"])
         self.assertTrue(body["indices"]["rollup"]["exists"])
+
+    @staticmethod
+    def _forbidden():
+        meta = MagicMock(status=403)
+        return AuthorizationException("action [cluster:monitor/main] is unauthorized", meta, {})
+
+    def test_status_without_cluster_monitor_privilege(self):
+        # The least-privilege tracer-api role has no cluster privileges, so GET / is
+        # forbidden while index metadata stays readable.
+        es = MagicMock()
+        es.info.side_effect = self._forbidden()
+        es.indices.exists.return_value = True
+
+        with patch("tracer_api.main.es_client", return_value=es), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ):
+            response = self.client.get("/api/v2/status")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(
+            body["elasticsearch"],
+            {"cluster_name": None, "version": None, "cluster_info": "not_permitted"},
+        )
+        for name in ("raw", "edges", "rollup"):
+            self.assertTrue(body["indices"][name]["exists"])
+            self.assertNotIn("error", body["indices"][name])
+
+    def test_status_reports_why_an_index_could_not_be_checked(self):
+        es = MagicMock()
+        es.info.return_value = {"cluster_name": "atlas", "version": {"number": "9.4.4"}}
+
+        def exists(index):
+            if index == "tracer-edges-1m":
+                raise self._forbidden()
+            if index == "tracer-edge-observations":
+                raise ConnectionError("unreachable")
+            return True
+
+        es.indices.exists.side_effect = exists
+        with patch("tracer_api.main.es_client", return_value=es), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ):
+            body = self.client.get("/api/v2/status").json()
+
+        self.assertEqual(body["indices"]["raw"], {"name": "ps_trace-*", "exists": True})
+        self.assertEqual(body["indices"]["rollup"]["error"], "not_permitted")
+        self.assertFalse(body["indices"]["rollup"]["exists"])
+        self.assertEqual(body["indices"]["edges"]["error"], "ConnectionError")
+        self.assertFalse(body["indices"]["edges"]["exists"])
+
+    def test_status_still_fails_when_elasticsearch_rejects_the_credential(self):
+        # Only a missing privilege is tolerated; other errors are not hidden.
+        es = MagicMock()
+        es.info.side_effect = RuntimeError("authentication failed")
+        with patch("tracer_api.main.es_client", return_value=es), patch(
+            "tracer_api.main.settings", return_value=self.settings
+        ), self.assertRaises(RuntimeError):
+            self.client.get("/api/v2/status")
 
     def test_topology_uses_rollup_by_default(self):
         edges = [
