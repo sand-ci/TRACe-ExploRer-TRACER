@@ -341,6 +341,33 @@ class HealthCheckTests(unittest.TestCase):
         self.assertEqual(result["status"], "critical")
         self.assertEqual(result["missing_indices"], ["rollup"])
 
+    def test_api_status_without_cluster_info_is_healthy(self):
+        # The least-privilege tracer-api role cannot read cluster name/version.
+        result = evaluate_api_status({
+            "status": "ok",
+            "elasticsearch": {"cluster_name": None, "version": None, "cluster_info": "not_permitted"},
+            "indices": {
+                "raw": {"name": "ps_trace-*", "exists": True},
+                "edges": {"name": "tracer-edge-observations", "exists": True},
+                "rollup": {"name": "tracer-edges-1m", "exists": True},
+            },
+        })
+        self.assertEqual(result["status"], "ok")
+        self.assertIsNone(result["cluster_name"])
+
+    def test_api_status_index_that_could_not_be_checked_is_missing(self):
+        result = evaluate_api_status({
+            "status": "ok",
+            "elasticsearch": {"cluster_name": "atlas", "version": "9.4.4", "cluster_info": "ok"},
+            "indices": {
+                "raw": {"exists": True},
+                "edges": {"exists": True},
+                "rollup": {"exists": False, "error": "not_permitted"},
+            },
+        })
+        self.assertEqual(result["status"], "critical")
+        self.assertEqual(result["missing_indices"], ["rollup"])
+
     def test_topology_latency_thresholds(self):
         self.assertEqual(
             evaluate_topology_latency(

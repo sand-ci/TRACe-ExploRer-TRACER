@@ -34,7 +34,10 @@ Required operations:
 - read one-minute rollups for normal router topology;
 - read `ps_asns` (ASN -> holder name) for `/api/v2/asn/labels`; without it the
   API falls back to the slower external RIPEstat lookup;
-- inspect index existence/metadata for `/api/v2/status`.
+- inspect index existence/metadata for `/api/v2/status`. The role deliberately has
+  no cluster `monitor` privilege, so under it `/status` reports the cluster name
+  and version as null with `"cluster_info": "not_permitted"`; that is expected and
+  the health check still treats it as healthy.
 
 Role descriptor: [tracer-api.json](tracer-api.json)
 

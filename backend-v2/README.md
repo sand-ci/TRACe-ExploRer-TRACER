@@ -48,6 +48,13 @@ GET /api/v2/traces/<trace-id>
 GET /api/v2/asn/labels?asn=64500
 ```
 
+`/api/v2/status` reports Elasticsearch reachability and whether the raw,
+observation and rollup indices exist. The cluster name and version need the
+cluster `monitor` privilege; without it (the least-privilege `tracer-api` role)
+they are null and `elasticsearch.cluster_info` is `not_permitted`. An index that
+could not be checked reports `exists: false` with an `error` (`not_permitted` or
+the exception type), which the health check treats as missing.
+
 ## Site-to-site investigation
 
 The site workflow is built on one invariant:
